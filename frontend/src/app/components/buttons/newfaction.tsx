@@ -1,28 +1,17 @@
 import { useState } from "react";
-import { useAuth } from "../../utils/authprovider";
-import axios from "axios";
-
 import { useForm } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
+
+import axios from "axios";
 import * as yup from "yup";
 
-import { yupResolver } from "@hookform/resolvers/yup";
+import { useAuth } from "../../utils/authprovider";
 import { useMe } from "../hooks/me";
+
+import type { FactionType, FactionFormData } from "../../types/factions";
 
 import "../../../assets/css/components/modals.css";
 import "../../../assets/css/components/buttons.css";
-
-type FactionFormData = {
-    name: string;
-    description: string | null;
-    is_approved: boolean;
-};
-
-interface FactionResponse {
-    faction_id: number;
-    name: string;
-    description?: string | null;
-    currency_name?: string | null;
-}
 
 const factionSchema = yup.object().shape({
     name: yup.string().required("Le nom de la faction est obligatoire"),
@@ -37,16 +26,7 @@ const factionSchema = yup.object().shape({
 
 export function NewFaction() {
     const { token } = useAuth() ?? {};
-
     const { user } = useMe();
-
-    if (!user) {
-        return <></>;
-    }
-
-    if (user.faction_id) {
-        return <></>;
-    }
 
     const [isOpen, setIsOpen] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(false);
@@ -72,12 +52,15 @@ export function NewFaction() {
                 );
             }
 
+            if (user?.faction_id) {
+                throw new Error("Vous appartenez déjà à une faction.");
+            }
             const payload = {
                 ...data,
-                is_approved: false, // default for new factions
+                is_approved: false,
             };
 
-            const res = await axios.post<FactionResponse>(
+            const res = await axios.post<FactionType>(
                 "http://localhost:8000/factions/create",
                 payload
             );
