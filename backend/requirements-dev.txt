@@ -2,6 +2,6 @@
 # formatters run by the Claude Code hook (black then isort).
 -r requirements.txt
 pytest==9.2.0
-httpx==0.28.1
+httpx==0.29.0
 black==26.10.1
 isort==9.0.2
