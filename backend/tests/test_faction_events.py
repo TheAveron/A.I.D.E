@@ -217,6 +217,7 @@ def test_a_role_still_in_use_is_not_deleted_nor_recorded(fenv):
     r = fenv.client.patch(
         "/users/update/10", json={"role_id": 32}, headers=fenv.h("alice")
     )
+    assert r.status_code == 200, r.text
     r = fenv.client.delete("/roles/delete/30", headers=fenv.h("alice"))
     assert r.status_code == 204
     assert _kinds(fenv)[0] == "role_deleted"
