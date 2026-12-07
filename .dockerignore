@@ -1,9 +1,26 @@
-# The images only need the dependency lists and the docker/ scripts: the code
-# is mounted by compose.yaml. Everything else stays out of the build context,
-# in particular backend/documents/maps (map tiles), .venv and node_modules.
+# Build context of the images (docker/). Only the code goes in: never the
+# server's data, in particular backend/documents/maps (map tiles), faction
+# documents, uploads, backups, configuration or local environments.
 *
-!backend/requirements.txt
-!backend/requirements-dev.txt
-!frontend/package.json
-!frontend/package-lock.json
+!backend/
+!frontend/
 !docker/
+
+backend/.venv
+backend/app/config
+backend/documents/maps
+backend/documents/AOS
+backend/documents/AgeOfSteam/factions
+backend/uploads
+backend/backups
+backend/logs
+backend/tests
+**/__pycache__
+**/.pytest_cache
+**/*.log
+frontend/node_modules
+frontend/build
+frontend/build.*
+frontend/.react-router
+**/.env
+**/.env.*

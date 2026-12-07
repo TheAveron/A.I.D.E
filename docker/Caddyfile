@@ -1,0 +1,16 @@
+# HTTPS in front of A.I.D.E in the Docker deployment (compose.prod.yaml).
+# Same settings as the Caddyfile at the root of the repository (Windows
+# deployment); only the backend's address differs.
+
+{$AIDE_DOMAIN} {
+	# The parent domain belongs to No-IP: never add includeSubDomains or
+	# preload here, they would apply to hostnames we do not control.
+	header Strict-Transport-Security "max-age=31536000"
+
+	encode zstd gzip
+
+	# Caddy sets X-Forwarded-For / X-Forwarded-Proto; the backend trusts them
+	# (FORWARDED_ALLOW_IPS in compose.prod.yaml), so the login limiter sees the
+	# real client address instead of Caddy's.
+	reverse_proxy backend:8000
+}

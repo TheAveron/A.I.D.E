@@ -1,6 +1,11 @@
 #!/bin/sh
-# Entrypoint of the development backend container (see compose.yaml).
+# Entrypoint of the backend containers: development (compose.yaml, docker/
+# backend.Dockerfile) and production (compose.prod.yaml, docker/Dockerfile).
 set -eu
+
+# Files written by the server (documents, schematics, backups, database.ini)
+# are not readable by other users, whatever the Docker daemon's umask.
+umask 027
 
 # database.ini for the compose database, at the path given by AIDE_DATABASE_INI
 # (read by app/database/database.py instead of app/config/database.ini).
