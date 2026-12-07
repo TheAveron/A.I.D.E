@@ -53,6 +53,7 @@ Plusieurs règles globales visent des **balises** et s'appliquent partout :
   - `components/common/form_dialog.tsx` : formulaire de création dans un `<dialog>` natif, derrière un bouton. Ne pas laisser un formulaire de création ouvert en permanence sous une liste.
   - `components/common/markdown_table.tsx` : tableaux Markdown pleine largeur qui défilent sur mobile.
 - **Requêtes authentifiées** : `useApiGet` (`utils/useapiget.ts`). Une image ou un fichier réservé aux comptes connectés ne peut pas être une simple URL dans `<img>` ou `<a>` (pas d'en-tête `Authorization`) : passer par axios en `blob` (voir `hooks/schematics/schematics.ts`).
+- **Content-Security-Policy** (`backend/app/core/csp.py`, sur les pages servies par le backend) : seuls le site, Google Fonts, `data:` et `blob:` sont autorisés, et les scripts en ligne de `index.html` par leur empreinte. Pas de script ni de `<style>` en ligne ajouté à la main, pas de ressource d'un autre domaine sans l'ajouter à la politique. `CSP_MODE=report-only` pour diagnostiquer.
 - **Animations** : seulement dans `@media (prefers-reduced-motion: no-preference)`, sur `opacity` et `transform`/`translate`. Rien ne doit bouger en continu.
 
 ## Domaine

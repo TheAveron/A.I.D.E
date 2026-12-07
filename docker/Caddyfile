@@ -7,16 +7,17 @@
 	# preload here, they would apply to hostnames we do not control.
 	header {
 		Strict-Transport-Security "max-age=31536000"
-		# No sniffing of content types, no framing by other sites (clickjacking),
-		# no full URL sent to other sites, no browser features the site doesn't use.
+		# No sniffing of content types, no framing by other sites (clickjacking;
+		# the site frames its own archived maps), no full URL sent to other
+		# sites, no browser features the site doesn't use.
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
+		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		Cross-Origin-Opener-Policy "same-origin"
-		# Restrictions that can't break the pages: scripts, styles, fonts and
-		# images are not limited here (Google Fonts, map tiles...).
-		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+		# The Content-Security-Policy is set by the backend on the pages
+		# (backend/app/core/csp.py): it allows the inline scripts of each build
+		# by their hash, which only the backend knows.
 		-Server
 	}
 
