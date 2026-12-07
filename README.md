@@ -404,7 +404,7 @@ Pour signaler une faille, ouvrez une issue sans détails sensibles ou contactez 
 ## Contribuer
 
 1. Créez une branche à partir de `main`.
-2. Lancez `pytest` (backend) et `npm run lint` (frontend) avant d'ouvrir une pull request.
+2. Lancez les tests backend (voir [Tests](#tests)) et `npm run lint` (frontend) avant d'ouvrir une pull request. Le workflow `Tests` les relance sur chaque pull request, avec le typecheck et le build du frontend.
 3. Respectez le [code de conduite](CODE_OF_CONDUCT.md).
 
 Rangement du frontend : un fichier va dans le dossier de son domaine (`factions`, `offers`, `currencies`, `transactions`, `admin`, `network`, `users`, `common`, `layout`). Deux fichiers de même nom mais de contenu différent gardent leur nom, c'est le dossier qui les distingue.
