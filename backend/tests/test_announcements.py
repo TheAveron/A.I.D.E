@@ -7,8 +7,7 @@ from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app.api import admin, announcements, preferences
 from app.crud.faction_role import create_default_faction_roles
-from app.database import (Announcement, AuditLog, Faction, Notification, Role,
-                          User)
+from app.database import Announcement, AuditLog, Faction, Notification, Role, User
 from app.database.clock import utcnow
 
 
@@ -94,37 +93,49 @@ def test_the_leader_and_a_manage_announcements_member_write_for_their_faction(ae
 
 
 def test_a_plain_member_or_another_faction_cannot_write(aenv):
-    assert _post(aenv, "bob").status_code == 403
-    assert _post(aenv, "carl").status_code == 403
-    assert _post(aenv, "newbie").status_code == 403
+    r = _post(aenv, "bob")
+    assert r.status_code == 403
+    r = _post(aenv, "carl")
+    assert r.status_code == 403
+    r = _post(aenv, "newbie")
+    assert r.status_code == 403
 
 
 def test_the_leader_role_works_without_the_permission_flag(aenv):
     # carl's "Chef" role has no manage_announcements, yet leads Beta
-    assert _post(aenv, "carl", faction_id=2).status_code == 201
+    r = _post(aenv, "carl", faction_id=2)
+    assert r.status_code == 201
 
 
 def test_only_admins_write_server_announcements(aenv):
-    assert _post(aenv, "alice", faction_id=None).status_code == 403
-    assert _post(aenv, "dora", faction_id=None).status_code == 403
+    r = _post(aenv, "alice", faction_id=None)
+    assert r.status_code == 403
+    r = _post(aenv, "dora", faction_id=None)
+    assert r.status_code == 403
     r = _post(aenv, "root", faction_id=None)
     assert r.status_code == 201
     assert r.json()["faction_id"] is None
 
 
 def test_an_unknown_faction_is_a_404_and_anonymous_is_refused(aenv):
-    assert _post(aenv, "root", faction_id=999).status_code == 404
+    r = _post(aenv, "root", faction_id=999)
+    assert r.status_code == 404
     r = aenv.client.post("/announcements", json={"title": "a", "content": "b"})
     assert r.status_code in (401, 403)
 
 
 def test_input_is_validated(aenv):
-    assert _post(aenv, title="  ").status_code == 422
-    assert _post(aenv, content="").status_code == 422
-    assert _post(aenv, title="x" * 121).status_code == 422
-    assert _post(aenv, content="x" * 5001).status_code == 422
+    r = _post(aenv, title="  ")
+    assert r.status_code == 422
+    r = _post(aenv, content="")
+    assert r.status_code == 422
+    r = _post(aenv, title="x" * 121)
+    assert r.status_code == 422
+    r = _post(aenv, content="x" * 5001)
+    assert r.status_code == 422
     past = (utcnow() - timedelta(hours=1)).isoformat()
-    assert _post(aenv, ends_at=past).status_code == 422
+    r = _post(aenv, ends_at=past)
+    assert r.status_code == 422
 
 
 # --- reading ---------------------------------------------------------------
@@ -150,7 +161,8 @@ def test_server_announcements_are_public_pinned_first_and_expiry_hides_them(aenv
     assert [a["title"] for a in r.json()] == ["Épinglée", "Récente", "Ancienne"]
 
     # the admins managing them see the expired one too
-    assert aenv.client.get("/announcements/all").status_code in (401, 403)
+    r = aenv.client.get("/announcements/all")
+    assert r.status_code in (401, 403)
     assert (
         aenv.client.get("/announcements/all", headers=aenv.h("alice")).status_code
         == 403
@@ -168,9 +180,11 @@ def test_faction_announcements_are_for_its_members_and_admins(aenv):
     for who in ("carl", "newbie"):
         r = aenv.client.get("/announcements/faction/1", headers=aenv.h(who))
         assert r.status_code == 403, who
-    assert aenv.client.get("/announcements/faction/1").status_code in (401, 403)
+    r = aenv.client.get("/announcements/faction/1")
+    assert r.status_code in (401, 403)
     # and they don't leak into the server list
-    assert aenv.client.get("/announcements").json() == []
+    r = aenv.client.get("/announcements")
+    assert r.json() == []
 
 
 def test_expired_faction_announcements_only_for_those_who_write_them(aenv):
@@ -186,7 +200,8 @@ def test_expired_faction_announcements_only_for_those_who_write_them(aenv):
     s.commit()
     s.close()
     url = "/announcements/faction/1"
-    assert aenv.client.get(url, headers=aenv.h("bob")).json() == []
+    r = aenv.client.get(url, headers=aenv.h("bob"))
+    assert r.json() == []
     r = aenv.client.get(url + "?include_expired=true", headers=aenv.h("bob"))
     assert r.status_code == 403
     r = aenv.client.get(url + "?include_expired=true", headers=aenv.h("dora"))
@@ -201,21 +216,27 @@ def test_update_and_delete_follow_the_same_rights(aenv):
     put = lambda who, **b: aenv.client.put(  # noqa: E731
         f"/announcements/{aid}", json=b, headers=aenv.h(who)
     )
-    assert put("bob", title="Hack").status_code == 403
-    assert put("carl", title="Hack").status_code == 403
+    r = put("bob", title="Hack")
+    assert r.status_code == 403
+    r = put("carl", title="Hack")
+    assert r.status_code == 403
 
     r = put("dora", title="Nouveau titre", pinned=True, ends_at=None)
     assert r.status_code == 200
     assert r.json()["title"] == "Nouveau titre"
     assert r.json()["pinned"] is True
-    assert put("alice", title=None).status_code == 422
+    r = put("alice", title=None)
+    assert r.status_code == 422
 
     delete = lambda who: aenv.client.delete(  # noqa: E731
         f"/announcements/{aid}", headers=aenv.h(who)
     )
-    assert delete("bob").status_code == 403
-    assert delete("dora").status_code == 204
-    assert delete("dora").status_code == 404
+    r = delete("bob")
+    assert r.status_code == 403
+    r = delete("dora")
+    assert r.status_code == 204
+    r = delete("dora")
+    assert r.status_code == 404
     assert _audit(aenv) == []  # members acting on their own faction: no trail
 
 
@@ -258,7 +279,8 @@ def test_an_admin_who_leads_the_faction_is_not_audited(aenv):
     s.get(User, 40).role_id = 31
     s.commit()
     s.close()
-    assert _post(aenv, "root").status_code == 201
+    r = _post(aenv, "root")
+    assert r.status_code == 201
     assert _audit(aenv) == []
 
 
