@@ -14,6 +14,7 @@ from ..misc import FactionPermission, OfferAction, OfferStatus, OfferType
 from ..schemas import OfferAccept, OfferCreate, OfferUpdate
 from .notification import members_with_permission, notify_many
 from .offer_history import create_offer_history
+from .offer_watch import notify_watchers
 
 logger = logging.getLogger("aide")
 
@@ -238,6 +239,7 @@ def create_offer(db: Session, offer_in: OfferCreate) -> Offer:
             notes="Offer created",
             commit=False,
         )
+        notify_watchers(db, offer)
         db.commit()
     except IntegrityError:
         db.rollback()

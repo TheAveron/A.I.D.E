@@ -11,6 +11,7 @@ THEMES = ("system", "dark", "light")
 # your offers...) always arrives: it is about security or about moderation.
 OPTIONAL_KINDS: dict[str, frozenset[str]] = {
     "notify_market": frozenset({"offer_accepted", "offer_expired"}),
+    "notify_watches": frozenset({"offer_watch"}),
     "notify_faction": frozenset(
         {
             "join_request",
@@ -29,7 +30,11 @@ def get_preferences(db: Session, user_id: int) -> UserPreferences:
     row = db.get(UserPreferences, user_id)
     if row is None:
         row = UserPreferences(
-            user_id=user_id, theme="dark", notify_market=True, notify_faction=True
+            user_id=user_id,
+            theme="dark",
+            notify_market=True,
+            notify_faction=True,
+            notify_watches=True,
         )
     return row
 
@@ -48,7 +53,11 @@ def save_preferences(db: Session, user_id: int, changes: dict) -> UserPreference
     row = db.get(UserPreferences, user_id)
     if row is None:
         row = UserPreferences(
-            user_id=user_id, theme="dark", notify_market=True, notify_faction=True
+            user_id=user_id,
+            theme="dark",
+            notify_market=True,
+            notify_faction=True,
+            notify_watches=True,
         )
         db.add(row)
     for name, value in changes.items():
