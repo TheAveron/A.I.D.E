@@ -7,6 +7,7 @@ for ORM operations and dependency injection.
 """
 
 import configparser
+import os
 from pathlib import Path
 
 from sqlalchemy import create_engine
@@ -19,9 +20,13 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 def load_db_config(filename=None, section="postgresql") -> dict:
     """
     Reads database configuration from a .ini file.
+
+    AIDE_DATABASE_INI, when set, replaces the default app/config/database.ini
+    (used by the development containers of compose.yaml).
     """
     filename = (
         filename
+        or os.getenv("AIDE_DATABASE_INI")
         or Path(__file__).parent.parent.parent / "app" / "config" / "database.ini"
     )
 

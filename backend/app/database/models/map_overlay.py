@@ -94,7 +94,6 @@ class MapMarker(Base):
             "map_name",
             unique=True,
             postgresql_where=text("kind = 'spawn'"),
-            sqlite_where=text("kind = 'spawn'"),
         ),
     )
 

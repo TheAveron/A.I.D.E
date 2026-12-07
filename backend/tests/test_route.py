@@ -5,7 +5,8 @@ from test_hardening import env  # noqa: F401  (pytest fixture, used by tenv)
 from test_trains import tenv  # noqa: F401  (pytest fixture)
 
 from app.api import line_notices, network
-from app.crud.route import EXPRESS, OMNIBUS, RouteLine, RouteStation, plan_route
+from app.crud.route import (EXPRESS, OMNIBUS, RouteLine, RouteStation,
+                            plan_route)
 
 # ---------------------------------------------------------------- the algorithm
 
