@@ -4,8 +4,8 @@ import pytest
 from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app.api import documentation, search
-from app.database import (Currency, Faction, Line, Offer, OfferStatus,
-                          OfferType, Schematic, Station, Train, User)
+from app.database import (Faction, Line, Offer, OfferStatus, OfferType,
+                          Schematic, Station, Train, User)
 from app.database.clock import utcnow
 
 
