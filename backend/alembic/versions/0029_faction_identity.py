@@ -1,7 +1,7 @@
 """faction colour and emblem
 
-Revision ID: 0028
-Revises: 0027
+Revision ID: 0029
+Revises: 0028 (faction_events)
 Create Date: 2026-12-07 23:30:00.000000
 
 - factions.color: "#rrggbb", also the default colour of its territories;
@@ -18,8 +18,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0028"
-down_revision: Union[str, Sequence[str], None] = "0027"
+revision: str = "0029"
+down_revision: Union[str, Sequence[str], None] = "0028"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
