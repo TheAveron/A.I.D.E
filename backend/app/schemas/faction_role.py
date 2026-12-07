@@ -17,6 +17,7 @@ class RoleBase(BaseModel):
     manage_docs: bool = False
     manage_trains: bool = False
     manage_territory: bool = False
+    manage_announcements: bool = False
     view_transactions: bool = False
 
 
@@ -36,6 +37,7 @@ class RoleUpdate(PartialUpdate):
         "manage_docs",
         "manage_trains",
         "manage_territory",
+        "manage_announcements",
         "view_transactions",
     )
 
@@ -50,6 +52,7 @@ class RoleUpdate(PartialUpdate):
     manage_docs: Optional[bool] = None
     manage_trains: Optional[bool] = None
     manage_territory: Optional[bool] = None
+    manage_announcements: Optional[bool] = None
     view_transactions: Optional[bool] = None
 
 

@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import ServerAnnouncements from "../components/announcements/server_announcements";
 import SectionIcon from "../components/common/section_icon";
 
 import { usePublicStats } from "../hooks/common/public_stats";
@@ -167,6 +168,8 @@ function Home() {
                 </div>
                 <RailwayArt lines={lines} />
             </section>
+
+            <ServerAnnouncements />
 
             {stats && (
                 <dl className="home-stats">

@@ -42,6 +42,7 @@ function RolesList({
                 role.manage_docs,
                 role.manage_trains,
                 role.manage_territory,
+                role.manage_announcements,
                 role.view_transactions,
             ].filter(Boolean).length;
         return countPermissions(a) - countPermissions(b);
@@ -58,6 +59,7 @@ function RolesList({
             <td>{role.manage_docs ? "✅" : "❌"}</td>
             <td>{role.manage_trains ? "✅" : "❌"}</td>
             <td>{role.manage_territory ? "✅" : "❌"}</td>
+            <td>{role.manage_announcements ? "✅" : "❌"}</td>
             <td>{role.handle_members ? "✅" : "❌"}</td>
             <td>{role.manage_roles ? "✅" : "❌"}</td>
             {canManage && (
@@ -162,6 +164,7 @@ export default function RolesTable() {
                             <th>Gérer les Documents</th>
                             <th>Gérer les Trains</th>
                             <th>Gérer la Carte</th>
+                            <th>Publier les Annonces</th>
                             <th>Gérer les Membres</th>
                             <th>Gérer les Rôles</th>
                             {canManage && <th>Action</th>}
