@@ -55,6 +55,15 @@ class TrainAction(str, Enum):
     RETIRED = "RETIRED"
 
 
+class LineStatus(str, Enum):
+    """How a line is running, from best to worst."""
+
+    NORMAL = "NORMAL"
+    DISRUPTED = "DISRUPTED"
+    WORKS = "WORKS"
+    CLOSED = "CLOSED"
+
+
 class StationDimension(str, Enum):
     """The world a station is built in."""
 
