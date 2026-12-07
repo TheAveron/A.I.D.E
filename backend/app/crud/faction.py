@@ -136,7 +136,8 @@ def archive_faction(db: Session, faction: Faction, actor: User) -> None:
       unique name - and stamped `deleted_at`. Its row stays because closed
       offers and transactions refer to it.
     """
-    from ..database import CurrencyLinkRequest, MapMarker, MapTerritory, Offer
+    from ..database import (CurrencyLinkRequest, FactionEmblem, MapMarker,
+                            MapTerritory, Offer)
     from ..misc import MEMBER_ROLE_NAME, OfferAction, OfferStatus
     from .currencies import is_currency_referenced
     from .notification import notify
@@ -185,6 +186,12 @@ def archive_faction(db: Session, faction: Faction, actor: User) -> None:
                 f"{actor.username} a supprimé la faction {faction.name}",
                 "/factions",
             )
+
+    # Its emblem: nobody sees an archived faction's identity any more
+    db.query(FactionEmblem).filter(
+        FactionEmblem.faction_id == faction.faction_id
+    ).delete(synchronize_session=False)
+    faction.emblem_token = None
 
     # What it drew on the maps goes with it
     db.query(MapTerritory).filter(MapTerritory.faction_id == faction.faction_id).delete(
