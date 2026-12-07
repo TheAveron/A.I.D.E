@@ -348,6 +348,24 @@ unmined-cli web render --world="chemin/du/monde" --output="backend/documents/map
 - La première lettre du dossier donne la dimension : `O` pour l'Overworld, `N` pour le Nether, `E` pour l'End. Les gares affichées sont celles de cette dimension.
 - Un nouveau dossier se déclare dans `frontend/src/app/utils/maps.ts` : `MAP_LABELS` pour son nom, et `CURRENT_MAP_VARIANTS` pour ajouter une dimension à `/actual` (le sélecteur de dimension apparaît dès qu'il y en a deux).
 
+### Docker (production, Linux)
+
+Pas encore utilisé : le serveur actuel tourne sous Windows avec `deploy.bat` et `start.bat`. `compose.prod.yaml` prépare un futur passage sous Linux : PostgreSQL, le backend (image `docker/Dockerfile`, qui contient le frontend compilé) et Caddy pour le HTTPS. Les migrations Alembic s'appliquent au démarrage du backend.
+
+```bash
+cp .env.prod.example .env.prod      # SECRET_KEY, POSTGRES_PASSWORD, domaine, dossiers
+mkdir -p backups && sudo chown 10001 backups   # le backend tourne sous l'utilisateur 10001
+docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
+```
+
+- **Ports** : seul Caddy est exposé (80 et 443). La base et le backend ne sont joignables que par le réseau interne du compose. Si la machine fait aussi tourner autre chose sur 80/443 (par exemple le panel d'administration Minecraft servi par Tailscale, qui n'est pas géré par ce dépôt), mettez dans `AIDE_BIND_IP` l'adresse locale de la machine : Caddy n'écoutera que sur celle-ci. Ce compose ne touche ni à Tailscale ni au panel.
+- **Sécurité** : réseau interne isolé pour la base (aucun accès à Internet ni depuis l'extérieur), conteneurs en lecture seule sauf leurs volumes, aucun privilège superflu (`cap_drop`, `no-new-privileges`), backend sous un utilisateur sans droits, limites de mémoire, de CPU et de processus pour ne pas gêner le serveur Minecraft, journaux Docker plafonnés. Caddy ajoute les en-têtes de sécurité et refuse les requêtes de plus de 10 Mo. Le backend envoie avec chaque page une politique de sécurité du contenu (CSP) stricte ; en cas de page cassée, `CSP_MODE=report-only` dans l'environnement (ou `app/config/.env`) la fait seulement signaler dans la console du navigateur, `CSP_MODE=off` la retire. Les images sont épinglées (version et empreinte), Dependabot propose les mises à jour.
+- **Données** : la base, les documents des factions, les schematics, les journaux et les certificats de Caddy sont dans des volumes Docker (`docker volume ls`), conservés d'une mise à jour à l'autre. Les cartes (`AIDE_MAPS_DIR`) sont montées en lecture seule, jamais copiées dans l'image.
+- **Mettre à jour** : sauvegarde, `git checkout vX.Y.Z`, puis la même commande `up -d --build`. Pour revenir en arrière, restaurez la sauvegarde avant de relancer l'ancienne version.
+- **Sauvegardes** : `docker compose -f compose.prod.yaml --env-file .env.prod exec -T backend python -m scripts.backup` écrit la base et les fichiers dans `AIDE_BACKUP_HOST_DIR`, avec la même rotation que `backup.sh`. À planifier avec cron.
+- **Compte administrateur** : `docker compose -f compose.prod.yaml --env-file .env.prod exec backend python -m scripts.create_admin --username votre_pseudo`.
+- **Reprendre les données du serveur Windows** : restaurer un `pg_dump` dans le conteneur `db` (`pg_restore` via `docker compose exec -T db`), puis copier `documents/AgeOfSteam/factions` et les schematics dans les volumes avec `docker compose cp` (vers `backend:/srv/backend/documents/AgeOfSteam/factions/` et `backend:/srv/data/schematics/`), et les rendre au backend : `docker compose ... exec -u root backend chown -R aide: /srv/backend/documents/AgeOfSteam/factions /srv/data/schematics`.
+
 ## HTTPS
 
 Le site est servi en HTTPS par [Caddy](https://caddyserver.com/), placé devant le backend. Caddy obtient le certificat tout seul (Let's Encrypt, ou ZeroSSL en secours), le renouvelle avant son expiration et redirige `http://` vers `https://`. La configuration est dans le [`Caddyfile`](Caddyfile) à la racine du dépôt.

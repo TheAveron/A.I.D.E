@@ -1,0 +1,51 @@
+# Production image (compose.prod.yaml): the backend serving the compiled
+# frontend. Not used by the current Windows deployment (deploy.bat, start.bat).
+
+# ---- frontend build ----
+FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS frontend
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# ---- backend ----
+FROM python:3.13.18-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# pg_dump for scripts/backup.py (same major version as the db service).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-17 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+
+RUN useradd --system --uid 10001 --home-dir /srv aide
+
+COPY --chown=root:root backend/ /srv/backend/
+COPY --from=frontend --chown=root:root /build/frontend/build/ /srv/frontend/build/
+COPY docker/backend-entrypoint.sh /usr/local/bin/aide-backend-entrypoint
+
+# The code belongs to root and is read-only for the server. Writable folders
+# only, each a volume in compose.prod.yaml (created here so that the volumes
+# start empty and owned by the server's user).
+RUN chmod 755 /usr/local/bin/aide-backend-entrypoint \
+    && mkdir -p /srv/backend/documents/maps \
+                /srv/backend/documents/AgeOfSteam/factions \
+                /srv/backend/logs \
+                /srv/data/schematics \
+                /srv/backups \
+    && chown aide:aide /srv/backend/documents/AgeOfSteam/factions \
+                       /srv/backend/logs \
+                       /srv/data/schematics \
+                       /srv/backups
+
+USER aide
+WORKDIR /srv/backend
+EXPOSE 8000
+ENTRYPOINT ["aide-backend-entrypoint"]
+CMD ["fastapi", "run", "main.py", "--host", "0.0.0.0", "--port", "8000"]

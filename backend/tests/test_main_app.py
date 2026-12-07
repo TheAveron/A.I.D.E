@@ -234,3 +234,38 @@ def test_without_a_frontend_build_html_requests_reach_the_api(
     client = TestClient(main_app, raise_server_exceptions=False)
     r = client.get("/notifications", headers={"Accept": "text/html"})
     assert r.status_code == 401
+
+
+def test_the_api_documentation_is_public_in_development(main_app):
+    client = TestClient(main_app, raise_server_exceptions=False)
+    r = client.get("/openapi.json")
+    assert r.status_code == 200
+    r = client.get("/docs", headers={"Accept": "text/html"})
+    assert r.status_code == 200
+
+
+def test_the_api_documentation_is_hidden_in_production(monkeypatch, tmp_path):
+    from app.core import settings
+
+    monkeypatch.setattr(settings, "ENV", "production")
+    monkeypatch.chdir(tmp_path)
+    original_init = StaticFiles.__init__
+
+    def lenient_init(self, *args, **kwargs):
+        kwargs["check_dir"] = False
+        original_init(self, *args, **kwargs)
+
+    monkeypatch.setattr(StaticFiles, "__init__", lenient_init)
+    sys.modules.pop("main", None)
+    try:
+        app = importlib.import_module("main").app
+        client = TestClient(app, raise_server_exceptions=False)
+        r = client.get("/openapi.json")
+        assert r.status_code == 404
+        r = client.get("/redoc", headers={"Accept": "application/json"})
+        assert r.status_code == 404
+    finally:
+        sys.modules.pop("main", None)
+        for handler in list(logging.getLogger("aide").handlers):
+            logging.getLogger("aide").removeHandler(handler)
+            handler.close()
