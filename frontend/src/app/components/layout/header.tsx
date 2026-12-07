@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Link, useLocation } from "react-router";
 
+import SearchDialog from "./search_dialog";
 import { useAuth } from "../../utils/authcontext";
 import { useMe } from "../../hooks/users/me";
 import { useUnreadCount } from "../../hooks/users/notifications";
@@ -313,6 +314,7 @@ function LoggedInNav() {
                 ))}
             </div>
             <div className="nav-account">
+                <SearchDialog />
                 <NotificationsLink count={count} />
                 <AccountMenu />
             </div>
@@ -334,6 +336,7 @@ function LoggedOutNav() {
                 ))}
             </div>
             <div className="nav-account">
+                <SearchDialog />
                 <Link className="button" id="signin" to="/login">
                     Connexion
                 </Link>

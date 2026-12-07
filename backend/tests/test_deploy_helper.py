@@ -4,8 +4,7 @@ import subprocess
 
 import pytest
 
-from scripts.deploy_helper import (downgrade_target, migrations_of,
-                                   parse_migration)
+from scripts.deploy_helper import downgrade_target, migrations_of, parse_migration
 
 CHAIN = {"a1": set(), "0001": {"a1"}, "0002": {"0001"}, "0003": {"0002"}}
 

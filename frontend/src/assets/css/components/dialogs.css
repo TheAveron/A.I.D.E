@@ -86,3 +86,81 @@ dialog.form-dialog form {
     gap: 1rem;
     padding: 1.25rem;
 }
+
+/* ── Global search (components/layout/search_dialog.tsx) ── */
+
+dialog.search-dialog {
+    /* Near the top so the list can grow downward without moving the field */
+    margin-top: 8vh;
+    width: min(100% - 2rem, 40rem);
+}
+
+.search-form {
+    padding: 0.75rem 1.25rem;
+}
+
+.search-form input {
+    width: 100%;
+}
+
+.search-results {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 0 1.25rem 1.25rem;
+    overflow-y: auto;
+}
+
+.search-status {
+    margin: 0;
+    color: var(--muted);
+}
+
+.search-status:empty {
+    display: none;
+}
+
+.search-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.search-group h2 {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.search-results ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.search-results li {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+}
+
+.search-results li a {
+    display: block;
+    padding: 0.5rem 0.6rem;
+    overflow-wrap: anywhere;
+    border-radius: var(--radius-md, 0.5rem);
+}
+
+.search-results li a small {
+    color: var(--muted);
+}
+
+.search-results li a:hover,
+.search-results li a:focus-visible {
+    background-color: var(--surface-2);
+}
