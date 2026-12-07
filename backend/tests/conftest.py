@@ -17,7 +17,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import close_all_sessions, sessionmaker
 from sqlalchemy_utils import create_database, database_exists
 
-from app.api.auth import login_limiter
+from app.api.auth import login_limiter, register_limiter
 from app.database import Base
 
 DEFAULT_TEST_DATABASE_URL = "postgresql+psycopg://aide:aide@localhost:5433/aide_test"
@@ -99,10 +99,13 @@ def db_engine(pg_engine):
 
 @pytest.fixture(autouse=True)
 def _fresh_login_limiter():
-    """Failed-login counters are process-wide: every test starts from zero."""
+    """Login and registration counters are process-wide: every test starts
+    from zero."""
     login_limiter.clear()
+    register_limiter.clear()
     yield
     login_limiter.clear()
+    register_limiter.clear()
 
 
 @pytest.fixture(scope="function")

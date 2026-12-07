@@ -6,6 +6,8 @@ from .base import UTCDatetime
 
 USERNAME_MAX_LENGTH = 50  # users.username is a String(50)
 PASSWORD_MAX_BYTES = 72  # bcrypt only looks at the first 72 bytes
+# New passwords only: existing accounts keep logging in with shorter ones.
+PASSWORD_MIN_LENGTH = 8
 
 
 class UserLogin(BaseModel):
@@ -23,7 +25,7 @@ class UserCreate(BaseModel):
     """Registration body: the limits match what the database and bcrypt accept."""
 
     username: str = Field(..., min_length=1, max_length=USERNAME_MAX_LENGTH)
-    password: str = Field(..., min_length=1)
+    password: str = Field(..., min_length=PASSWORD_MIN_LENGTH)
 
     @field_validator("username")
     @classmethod
@@ -46,7 +48,7 @@ class PasswordChange(BaseModel):
     """Body of POST /auth/change-password."""
 
     current_password: str
-    new_password: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=PASSWORD_MIN_LENGTH)
 
     @field_validator("new_password")
     @classmethod

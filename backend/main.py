@@ -16,12 +16,19 @@ from app.api import (admin, admin_market, announcements, auth, currencies,
                      trains, transactions, user)
 from app.core.errors import register_error_handlers
 from app.core.logger import log_safe, setup_logger
-from app.core.settings import ORIGINS
+from app.core.settings import ENV, ORIGINS
 
 version = "1.7.0"
 
+# The interactive API documentation is for development: in production it would
+# hand anybody a map of every route.
+_PUBLIC_DOCS = ENV != "production"
+
 app = FastAPI(
     title="A.I.D.E API",
+    docs_url="/docs" if _PUBLIC_DOCS else None,
+    redoc_url="/redoc" if _PUBLIC_DOCS else None,
+    openapi_url="/openapi.json" if _PUBLIC_DOCS else None,
     root_path="",
     description="API for the A.I.D.E game system",
     version=version,

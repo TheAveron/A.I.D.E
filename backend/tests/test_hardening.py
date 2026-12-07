@@ -124,7 +124,7 @@ def env(db_engine):
 
 # registration
 class TestRegistration:
-    def register(self, env, username="fresh", password="pw12345"):
+    def register(self, env, username="fresh", password="pw123456"):
         return env.client.post(
             "/auth/register", json={"username": username, "password": password}
         )
@@ -153,6 +153,22 @@ class TestRegistration:
     def test_blank_username_is_a_422(self, env):
         assert self.register(env, "   ").status_code == 422
         assert self.register(env, "").status_code == 422
+
+    def test_password_shorter_than_8_characters_is_a_422(self, env):
+        assert self.register(env, "short", "a" * 7).status_code == 422
+        assert self.register(env, "long_enough", "a" * 8).status_code == 201
+
+    def test_an_address_creates_at_most_5_accounts_an_hour(self, env):
+        for i in range(5):
+            assert self.register(env, f"user{i}").status_code == 201
+        r = self.register(env, "user5")
+        assert r.status_code == 429
+        assert "Retry-After" in r.headers
+
+    def test_refused_registrations_do_not_count(self, env):
+        for _ in range(6):
+            assert self.register(env, "alice").status_code == 409
+        assert self.register(env).status_code == 201
 
     def test_password_longer_than_bcrypt_accepts_is_a_422(self, env):
         assert self.register(env, "p72", "a" * 72).status_code == 201
