@@ -69,10 +69,15 @@ export async function downloadVersion(schematicId: number, number: number) {
         res.headers["content-disposition"] as string | undefined,
         `schematic-v${number}.nbt`,
     );
-    const url = URL.createObjectURL(res.data);
+    saveBlob(name, res.data);
+}
+
+/** Make the browser save `blob` as a file. */
+function saveBlob(fileName: string, blob: Blob) {
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = name;
+    link.download = fileName;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -102,4 +107,46 @@ export function previewProblem(file: File | null): string {
         return `L'aperçu dépasse ${formatBytes(MAX_PREVIEW_BYTES)}.`;
     }
     return "";
+}
+
+/** A stack of most blocks in Minecraft. */
+export const STACK_SIZE = 64;
+
+/**
+ * A readable block name: "minecraft:iron_block" -> "iron block",
+ * "create:andesite_casing" -> "andesite casing (create)".
+ */
+export function blockLabel(name: string): string {
+    const colon = name.indexOf(":");
+    const namespace = colon >= 0 ? name.slice(0, colon) : "";
+    const path = (colon >= 0 ? name.slice(colon + 1) : name).replace(/_/g, " ");
+    return namespace && namespace !== "minecraft"
+        ? `${path} (${namespace})`
+        : path;
+}
+
+/** 140 -> "2 × 64 + 12", 128 -> "2 × 64", 12 -> "" (less than a stack). */
+export function formatStacks(count: number): string {
+    const stacks = Math.floor(count / STACK_SIZE);
+    if (stacks === 0) return "";
+    const rest = count % STACK_SIZE;
+    return `${stacks} × ${STACK_SIZE}${rest ? ` + ${rest}` : ""}`;
+}
+
+/** The list as plain text, one block per line, to paste anywhere. */
+export function materialsText(
+    title: string,
+    version: number,
+    materials: { name: string; count: number }[],
+): string {
+    const lines = materials.map((m) => {
+        const stacks = formatStacks(m.count);
+        return `${m.count} × ${blockLabel(m.name)}${stacks ? ` (${stacks})` : ""}`;
+    });
+    return [`${title} (v${version})`, "", ...lines, ""].join("\n");
+}
+
+/** Save a text file in the browser. */
+export function downloadText(fileName: string, text: string) {
+    saveBlob(fileName, new Blob([text], { type: "text/plain;charset=utf-8" }));
 }

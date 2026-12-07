@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { useSchematic } from "../../hooks/schematics/schematics";
 import ComplianceBadge from "../../components/schematics/compliance_badge";
+import MaterialList from "../../components/schematics/material_list";
 import SchematicPreview from "../../components/schematics/schematic_preview";
 import TagInput from "../../components/schematics/tag_input";
 import { getErrorMessage } from "../../utils/apierror";
@@ -138,6 +139,8 @@ export default function SchematicPage() {
                 )}
                 {actionError && <p role="alert">{actionError}</p>}
             </div>
+
+            <MaterialList schematic={schematic} />
 
             <div className="snippet-container">
                 <h2>Versions</h2>
