@@ -1,0 +1,30 @@
+.route-form {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 1rem;
+}
+
+.snippet-container .route-steps {
+    list-style: decimal;
+    margin: 0.5rem 0 0;
+    padding-left: 1.5rem;
+}
+
+.snippet-container .route-steps li {
+    display: list-item;
+    border: 0;
+    padding: 0.5rem 0;
+}
+
+.route-step-head {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.route-step-warning {
+    margin: 0;
+    font-style: italic;
+}

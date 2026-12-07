@@ -93,3 +93,33 @@ export interface LineNoticeType {
     // The notice applies now (false: it starts later)
     active: boolean;
 }
+
+export interface RouteStationType {
+    station_id: number;
+    name: string;
+    dimension: "overworld" | "nether" | "end";
+}
+
+export interface RouteStepType {
+    line_code: string;
+    line_name: string | null;
+    line_color: string | null;
+    // O = omnibus, E = express
+    service: "O" | "E";
+    from_station: RouteStationType;
+    to_station: RouteStationType;
+    stops: number;
+    distance: number;
+    line_status: LineStatus | null;
+    line_message: string | null;
+}
+
+export interface RouteType {
+    from_station: RouteStationType;
+    to_station: RouteStationType;
+    found: boolean;
+    transfers: number;
+    stops: number;
+    distance: number;
+    steps: RouteStepType[];
+}
