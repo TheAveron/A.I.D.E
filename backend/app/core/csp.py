@@ -18,12 +18,31 @@ console) or "off".
 import base64
 import hashlib
 import os
-import re
+from html.parser import HTMLParser
 from pathlib import Path
 
-_INLINE_SCRIPT = re.compile(
-    r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL
-)
+
+class _InlineScripts(HTMLParser):
+    """Collects the text of the <script> elements without a src attribute."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.scripts: list[str] = []
+        self._current: list[str] | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script" and not any(name == "src" for name, _ in attrs):
+            self._current = []
+
+    def handle_data(self, data):
+        if self._current is not None:
+            self._current.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self._current is not None:
+            self.scripts.append("".join(self._current))
+            self._current = None
+
 
 _POLICY = (
     "default-src 'self'",
@@ -49,8 +68,15 @@ def inline_script_hashes(html: str) -> list[str]:
         "'sha256-"
         + base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode()
         + "'"
-        for body in _INLINE_SCRIPT.findall(html)
+        for body in _scripts_of(html)
     ]
+
+
+def _scripts_of(html: str) -> list[str]:
+    parser = _InlineScripts()
+    parser.feed(html)
+    parser.close()
+    return parser.scripts
 
 
 def policy_for(index_html: Path) -> str:
