@@ -25,6 +25,8 @@ export const AUDIT_LABELS: Record<string, string> = {
     currency_faction_added: "Faction ajoutée à une monnaie",
     currency_faction_removed: "Faction retirée d'une monnaie",
     currency_issuer_changed: "Émetteur de monnaie changé",
+    announcement_changed: "Annonce de faction modifiée",
+    announcement_deleted: "Annonce de faction supprimée",
     schematic_compliance: "Conformité aux normes d'un schematic",
     schematic_changed: "Schematic modifié",
     schematic_deleted: "Schematic supprimé",
@@ -51,6 +53,7 @@ export const TARGET_LABELS: Record<string, string> = {
     transaction: "Transaction",
     currency: "Monnaie",
     schematic: "Schematic",
+    announcement: "Annonce",
 };
 
 /**

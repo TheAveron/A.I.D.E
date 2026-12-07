@@ -12,7 +12,7 @@ export interface PreferencesType {
     theme: ThemePreference;
     // Notifications about offers (accepted, expired)
     notify_market: boolean;
-    // Notifications about factions (join requests and answers, roles, leadership)
+    // Notifications about factions (join requests and answers, roles, leadership, announcements)
     notify_faction: boolean;
     map_display: MapDisplay | null;
 }

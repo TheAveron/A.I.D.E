@@ -133,6 +133,7 @@ class FactionPermission(str, Enum):
     MANAGE_DOCS = "manage_docs"
     MANAGE_TRAINS = "manage_trains"
     MANAGE_TERRITORY = "manage_territory"
+    MANAGE_ANNOUNCEMENTS = "manage_announcements"
     VIEW_TRANSACTIONS = "view_transactions"
 
 

@@ -1,0 +1,62 @@
+/* ── Announcements (components/announcements/) ── */
+
+/* A faction page is a grid of cards: announcements take the whole width */
+.information-container > .announcement-board {
+    grid-column: 1 / -1;
+}
+
+.announcement-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.announcement {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 1rem 1.25rem;
+    background-color: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md, 0.5rem);
+}
+
+/* Pinned ones stand out by their border, not by color alone (the pin is in
+   the title) */
+.announcement-pinned {
+    border-color: var(--border-strong);
+    border-left-width: 4px;
+}
+
+.announcement > h3 {
+    font-size: 1.15rem;
+}
+
+.announcement-meta {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* Players write the text: nothing may overflow the card */
+.announcement-text {
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.announcement-text > * + * {
+    margin-top: 0.6rem;
+}
+
+.announcement-text ul,
+.announcement-text ol {
+    padding-left: 1.4rem;
+    list-style: revert;
+}
+
+.announcement .announcement-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}

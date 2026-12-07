@@ -23,6 +23,7 @@ def create_role(db: Session, faction_id: int, role_in: RoleCreate) -> Role:
         manage_docs=role_in.manage_docs,
         manage_trains=role_in.manage_trains,
         manage_territory=role_in.manage_territory,
+        manage_announcements=role_in.manage_announcements,
         view_transactions=role_in.view_transactions,
     )
     db.add(role)
@@ -98,6 +99,7 @@ def create_default_faction_roles(
                 FactionPermission.MANAGE_DOCS: True,
                 FactionPermission.MANAGE_TRAINS: True,
                 FactionPermission.MANAGE_TERRITORY: True,
+                FactionPermission.MANAGE_ANNOUNCEMENTS: True,
                 FactionPermission.VIEW_TRANSACTIONS: True,
             },
         },
@@ -113,6 +115,7 @@ def create_default_faction_roles(
                 FactionPermission.MANAGE_DOCS: True,
                 FactionPermission.MANAGE_TRAINS: True,
                 FactionPermission.MANAGE_TERRITORY: True,
+                FactionPermission.MANAGE_ANNOUNCEMENTS: True,
                 FactionPermission.VIEW_TRANSACTIONS: True,
             },
         },
@@ -128,6 +131,7 @@ def create_default_faction_roles(
                 FactionPermission.MANAGE_DOCS: False,
                 FactionPermission.MANAGE_TRAINS: False,
                 FactionPermission.MANAGE_TERRITORY: False,
+                FactionPermission.MANAGE_ANNOUNCEMENTS: False,
                 FactionPermission.VIEW_TRANSACTIONS: True,
             },
         },
@@ -143,6 +147,7 @@ def create_default_faction_roles(
                 FactionPermission.MANAGE_DOCS: False,
                 FactionPermission.MANAGE_TRAINS: False,
                 FactionPermission.MANAGE_TERRITORY: False,
+                FactionPermission.MANAGE_ANNOUNCEMENTS: False,
                 FactionPermission.VIEW_TRANSACTIONS: True,
             },
         },
@@ -158,6 +163,7 @@ def create_default_faction_roles(
                 FactionPermission.MANAGE_DOCS: False,
                 FactionPermission.MANAGE_TRAINS: False,
                 FactionPermission.MANAGE_TERRITORY: False,
+                FactionPermission.MANAGE_ANNOUNCEMENTS: False,
                 FactionPermission.VIEW_TRANSACTIONS: True,
             },
         },
@@ -177,6 +183,9 @@ def create_default_faction_roles(
             manage_trains=role_data["permissions"][FactionPermission.MANAGE_TRAINS],
             manage_territory=role_data["permissions"][
                 FactionPermission.MANAGE_TERRITORY
+            ],
+            manage_announcements=role_data["permissions"][
+                FactionPermission.MANAGE_ANNOUNCEMENTS
             ],
             view_transactions=role_data["permissions"][
                 FactionPermission.VIEW_TRANSACTIONS

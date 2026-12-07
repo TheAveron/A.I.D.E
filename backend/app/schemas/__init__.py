@@ -3,6 +3,8 @@ from .admin import (AdminCurrencyOut, AdminFactionOut, AdminFactionState,
                     AdminRoleState, AdminTransactionCancelled,
                     AdminTransactionOut, AdminUserOut, AdminUserState,
                     AuditLogOut)
+from .announcement import (AnnouncementCreate, AnnouncementOut,
+                           AnnouncementUpdate)
 from .auth import Auth
 from .currency import (CurrencyBase, CurrencyCreate, CurrencyFactionOut,
                        CurrencyInvite, CurrencyLinkRequestOut, CurrencyOut,

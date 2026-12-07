@@ -1,3 +1,4 @@
+import FactionAnnouncements from "../../components/announcements/faction_announcements";
 import FactionInfo from "../../components/factions/faction_infos";
 import CurrencyInfo from "../../components/currencies/currency_info";
 import RolesTable from "../../components/factions/roles_table";
@@ -35,6 +36,7 @@ export default function FactionDashboard() {
     return (
         <div className="information-container">
             <FactionInfo factionId={factionid ?? null} />
+            {factionid && <FactionAnnouncements factionId={factionid} />}
             <CurrencyInfo />
             <UsersTable state={active} />
             {role &&
