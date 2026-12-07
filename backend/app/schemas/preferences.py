@@ -25,6 +25,7 @@ class PreferencesOut(BaseModel):
     theme: Theme
     notify_market: bool
     notify_faction: bool
+    notify_watches: bool
     map_display: Optional[MapDisplay] = None
 
     model_config = ConfigDict(from_attributes=True)
@@ -34,6 +35,7 @@ class PreferencesUpdate(PartialUpdate):
     theme: Optional[Theme] = None
     notify_market: Optional[bool] = None
     notify_faction: Optional[bool] = None
+    notify_watches: Optional[bool] = None
     map_display: Optional[MapDisplay] = None
 
-    non_nullable = ("theme", "notify_market", "notify_faction")
+    non_nullable = ("theme", "notify_market", "notify_faction", "notify_watches")
