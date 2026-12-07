@@ -2,33 +2,11 @@ import os
 import time
 from pathlib import Path
 
-from app.api import (
-    admin,
-    admin_market,
-    announcements,
-    auth,
-    currencies,
-    dashboard,
-    documentation,
-    faction,
-    global_roles,
-    join_requests,
-    line_notices,
-    lines,
-    map_overlay,
-    network,
-    notifications,
-    offer,
-    offer_history,
-    preferences,
-    role,
-    schematics,
-    stations,
-    stats,
-    trains,
-    transactions,
-    user,
-)
+from app.api import (admin, admin_market, announcements, auth, currencies,
+                     dashboard, documentation, faction, global_roles,
+                     join_requests, line_notices, lines, map_overlay, network,
+                     notifications, offer, offer_history, preferences, role,
+                     schematics, stations, stats, trains, transactions, user)
 from app.core.errors import register_error_handlers
 from app.core.logger import log_safe, setup_logger
 from app.core.settings import ORIGINS
