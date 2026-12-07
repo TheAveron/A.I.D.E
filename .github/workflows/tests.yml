@@ -47,6 +47,19 @@ jobs:
         run: pip install -r requirements-dev.txt
         working-directory: backend
 
+      # Same commands, in the same order, as the Claude Code hook
+      # (.claude/hooks/format_python.sh): black, then isort in its default
+      # style. Nothing is pushed: the job fails if they would change a file.
+      - name: Formatting (black + isort)
+        run: |
+          black -q .
+          isort -q .
+          git diff --exit-code --stat -- . || {
+            echo "::error::Run black then isort in backend/ and commit the result."
+            exit 1
+          }
+        working-directory: backend
+
       - name: Settings
         run: |
           printf '[postgresql]\nhost=localhost\nport=5432\ndatabase=aide\nuser=aide\npassword=aide\n' > "$AIDE_DATABASE_INI"

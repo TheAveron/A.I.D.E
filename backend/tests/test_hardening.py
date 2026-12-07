@@ -15,20 +15,13 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
-from app.api import (
-    auth,
-    currencies,
-    documentation,
-    faction,
-    offer,
-    offer_history,
-    role,
-    user,
-)
+from app.api import (auth, currencies, documentation, faction, offer,
+                     offer_history, role, user)
 from app.core.errors import register_error_handlers
 from app.core.security import create_access_token, hash_password
 from app.crud import faction as faction_crud
-from app.database import Currency, CurrencyFaction, Faction, Offer, Role, User, get_db
+from app.database import (Currency, CurrencyFaction, Faction, Offer, Role,
+                          User, get_db)
 from app.database.database import build_database_url
 from app.misc import OfferStatus, OfferType
 

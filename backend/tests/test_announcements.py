@@ -7,7 +7,8 @@ from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app.api import admin, announcements, preferences
 from app.crud.faction_role import create_default_faction_roles
-from app.database import Announcement, AuditLog, Faction, Notification, Role, User
+from app.database import (Announcement, AuditLog, Faction, Notification, Role,
+                          User)
 from app.database.clock import utcnow
 
 
