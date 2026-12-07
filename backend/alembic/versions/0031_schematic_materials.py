@@ -1,7 +1,7 @@
 """schematic materials: the blocks each version is made of
 
-Revision ID: 0028
-Revises: 0027
+Revision ID: 0031
+Revises: 0030
 Create Date: 2026-12-07 23:30:00.000000
 
 schematic_versions.materials: {block name: how many}, air excluded, read from
@@ -18,8 +18,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0028"
-down_revision: Union[str, Sequence[str], None] = "0027"
+revision: str = "0031"
+down_revision: Union[str, Sequence[str], None] = "0030"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
