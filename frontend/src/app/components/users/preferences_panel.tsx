@@ -60,6 +60,22 @@ export default function PreferencesPanel() {
                         <label>
                             <input
                                 type="checkbox"
+                                checked={preferences.notify_watches}
+                                disabled={saving}
+                                onChange={(e) =>
+                                    void save({
+                                        notify_watches: e.target.checked,
+                                    })
+                                }
+                            />{" "}
+                            Alertes du marché (nouvelle offre qui correspond à
+                            une de vos alertes)
+                        </label>
+                    </div>
+                    <div className="modal-field">
+                        <label>
+                            <input
+                                type="checkbox"
                                 checked={preferences.notify_faction}
                                 disabled={saving}
                                 onChange={(e) =>

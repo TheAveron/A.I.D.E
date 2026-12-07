@@ -143,3 +143,48 @@ p.empty-state {
     font-size: 0.9rem;
     color: var(--muted);
 }
+
+/* ── Offer alerts (components/offers/offer_watches.tsx) ── */
+
+.offer-watches-form {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.offer-watches-form > input {
+    flex: 1 1 12rem;
+}
+
+/* More specific than .snippet-container ul/li, which draws bordered rows */
+.snippet-container .offer-watches-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.snippet-container .offer-watches-list li {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.offer-watches-details > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.offer-watches {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}

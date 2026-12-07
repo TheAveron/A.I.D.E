@@ -14,5 +14,7 @@ export interface PreferencesType {
     notify_market: boolean;
     // Notifications about factions (join requests and answers, roles, leadership, announcements)
     notify_faction: boolean;
+    // Alerts on new offers ("Mes alertes" on the market)
+    notify_watches: boolean;
     map_display: MapDisplay | null;
 }
