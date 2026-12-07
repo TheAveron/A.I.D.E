@@ -5,8 +5,13 @@ from sqlalchemy.orm import Session
 from ..core import create_user_token, get_current_user, hash_password
 from ..core.ratelimit import LoginLimiter
 from ..core.security import verify_password
-from ..crud import (authenticate_user, create_user, get_faction_by_name,
-                    get_roles_by_faction, username_taken)
+from ..crud import (
+    authenticate_user,
+    create_user,
+    get_faction_by_name,
+    get_roles_by_faction,
+    username_taken,
+)
 from ..database import User, get_db
 from ..schemas import Auth, PasswordChange, UserCreate, UserLogin
 
@@ -152,3 +157,17 @@ def change_password(
         user_id=current_user.user_id,
         username=current_user.username,
     )
+
+
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+def logout_all(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Sign out every session of the account, this one included.
+
+    Same mechanism as a password change: the token version goes up, so every
+    token issued so far is refused. The client drops its own token afterwards.
+    """
+    current_user.token_version = (current_user.token_version or 0) + 1
+    db.commit()
