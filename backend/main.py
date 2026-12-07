@@ -10,9 +10,9 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import (admin, admin_market, announcements, auth, currencies,
                      documentation, faction, global_roles, join_requests,
-                     line_notices, lines, map_overlay, notifications, offer,
-                     offer_history, preferences, role, schematics, stations,
-                     stats, trains, transactions, user)
+                     line_notices, lines, map_overlay, network, notifications,
+                     offer, offer_history, preferences, role, schematics,
+                     stations, stats, trains, transactions, user)
 from app.core.errors import register_error_handlers
 from app.core.logger import log_safe, setup_logger
 from app.core.settings import ORIGINS
@@ -157,6 +157,7 @@ app.include_router(join_requests.router)
 app.include_router(stations.router)
 app.include_router(lines.router)
 app.include_router(line_notices.router)
+app.include_router(network.router)
 app.include_router(trains.router)
 app.include_router(schematics.router)
 app.include_router(announcements.router)

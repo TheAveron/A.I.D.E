@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { useLineNotices } from "../../hooks/network/linenotices";
 import { usePublicLines } from "../../hooks/network/map";
 import LineNotices from "../../components/network/line_notices";
+import RoutePlanner from "../../components/network/route_planner";
 import LineDiagram from "../../components/network/line_diagram";
 import PageHeader from "../../components/common/page_header";
 
@@ -26,6 +27,8 @@ export default function NetworkPage() {
                     </Link>
                 }
             />
+            <RoutePlanner lines={lines} />
+
             <div className="snippet-container network-header">
                 <label>
                     Ligne{" "}

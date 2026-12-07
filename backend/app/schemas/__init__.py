@@ -27,6 +27,7 @@ from .offer_history import OfferHistoryCreate, OfferHistoryOut
 from .preferences import PreferencesOut, PreferencesUpdate
 from .schematic import (ComplianceUpdate, SchematicOut, SchematicSummary,
                         SchematicUpdate, TagCount, VersionOut)
+from .route import RouteOut, RouteStationOut, RouteStepOut
 from .station import (PlatformCreate, PlatformOut, PlatformUpdate,
                       StationCreate, StationOut, StationUpdate)
 from .train import (LineCreate, LineOut, LineUpdate, StopsUpdate, TrainCreate,
