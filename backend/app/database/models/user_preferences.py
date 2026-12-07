@@ -30,6 +30,10 @@ class UserPreferences(Base):
         Boolean, nullable=False, default=True, server_default=true()
     )
 
+    notify_watches: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+
     # What the map shows, as the person left it (layers, kinds, factions
     # hidden): the front's own shape, kept as given. Empty: everything shown.
     map_display: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)

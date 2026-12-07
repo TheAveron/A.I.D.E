@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 
 import { NewOffer } from "./newoffer";
+import OfferWatches from "./offer_watches";
 import { useOffersList } from "../../hooks/offers/offers";
 
 import type { OfferType } from "../../types/offers";
@@ -317,6 +318,20 @@ export default function OfferList({
                     />
                 }
             />
+
+            {canCreate && user && (
+                <details className="offer-watches-details">
+                    <summary>Mes alertes</summary>
+                    <OfferWatches
+                        currencies={knownCurrencies}
+                        suggestion={{
+                            keyword: search,
+                            offerType: typeFilter,
+                            currency: currencyFilter,
+                        }}
+                    />
+                </details>
+            )}
 
             <div className="table-container">
                 <table>

@@ -24,10 +24,11 @@ from .map_overlay import (MarkerCreate, MarkerExplored, MarkerOut,
 from .offer import (OfferAccept, OfferAcceptOut, OfferBase, OfferCreate,
                     OfferOut, OfferStatus, OfferType, OfferUpdate)
 from .offer_history import OfferHistoryCreate, OfferHistoryOut
+from .offer_watch import OfferWatchCreate, OfferWatchOut
 from .preferences import PreferencesOut, PreferencesUpdate
+from .route import RouteOut, RouteStationOut, RouteStepOut
 from .schematic import (ComplianceUpdate, SchematicOut, SchematicSummary,
                         SchematicUpdate, TagCount, VersionOut)
-from .route import RouteOut, RouteStationOut, RouteStepOut
 from .station import (PlatformCreate, PlatformOut, PlatformUpdate,
                       StationCreate, StationOut, StationUpdate)
 from .train import (LineCreate, LineOut, LineUpdate, StopsUpdate, TrainCreate,
