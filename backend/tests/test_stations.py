@@ -213,17 +213,18 @@ def test_platform_cap(env, monkeypatch):  # noqa: F811
 
 def test_search_filter_and_paging(env):  # noqa: F811
     _mount(env)
-    for name, dim in [("Alpha_1", "overworld"), ("Alpha%2", "nether"), ("Beta", "end")]:
+    for name, dim in [("Alpha_2", "overworld"), ("Alpha%1", "nether"), ("Beta", "end")]:
         assert _create(env, name=name, dimension=dim).status_code == 201
+    # %1 before _2 under any collation (PostgreSQL may ignore punctuation).
     names = lambda **p: [
         s["name"] for s in env.client.get("/stations", params=p).json()
     ]  # noqa: E731
-    assert names() == ["Alpha%2", "Alpha_1", "Beta"]
-    assert names(q="alpha") == ["Alpha%2", "Alpha_1"]
-    assert names(q="%") == ["Alpha%2"]  # wildcards are plain characters
-    assert names(q="_") == ["Alpha_1"]
+    assert names() == ["Alpha%1", "Alpha_2", "Beta"]
+    assert names(q="alpha") == ["Alpha%1", "Alpha_2"]
+    assert names(q="%") == ["Alpha%1"]  # wildcards are plain characters
+    assert names(q="_") == ["Alpha_2"]
     assert names(dimension="end") == ["Beta"]
-    assert names(limit=1, skip=1) == ["Alpha_1"]
+    assert names(limit=1, skip=1) == ["Alpha_2"]
     assert env.client.get("/stations", params={"limit": 0}).status_code == 422
     assert env.client.get("/stations", params={"dimension": "x"}).status_code == 422
 

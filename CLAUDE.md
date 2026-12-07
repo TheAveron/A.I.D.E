@@ -12,7 +12,8 @@ Le README décrit l'installation ; ce fichier liste les conventions et les pièg
 ## Vérifier avant de dire « c'est fait »
 
 ```bash
-cd backend && .venv/bin/python -m pytest -q -p no:warnings   # ~3 min, SQLite en mémoire
+docker compose up -d db                                     # PostgreSQL des tests (base aide_test)
+cd backend && .venv/bin/python -m pytest -q -p no:warnings   # ~3 min
 cd frontend && npx tsc --noEmit -p . && npx eslint .
 ```
 
@@ -22,7 +23,7 @@ Pour un test connecté, créer un compte temporaire directement en base (mot de 
 
 ## Backend
 
-- **Tests** : fixture `env` de `tests/test_hardening.py` (SQLite, `env.client`, `env.h("alice")` pour les en-têtes). Ajouter les routeurs nécessaires dans une fixture dérivée (voir `tests/test_trains.py`, `tests/test_schematics.py`).
+- **Tests** : fixture `env` de `tests/test_hardening.py` (PostgreSQL, base `aide_test` vidée après chaque test, voir `tests/conftest.py` ; `env.client`, `env.h("alice")` pour les en-têtes). Ajouter les routeurs nécessaires dans une fixture dérivée (voir `tests/test_trains.py`, `tests/test_schematics.py`).
 - **CodeQL refuse les effets de bord dans un `assert`** (`py/side-effect-in-assert`) : jamais `assert client.put(...).status_code == 200`. Écrire `r = client.put(...)` puis `assert r.status_code == 200`.
 - **Fichiers gzip dans les tests** : `gzip.compress(data, mtime=0)`, sinon deux appels donnent des octets différents.
 - **Migrations** : numérotées `00NN_nom.py` dans `alembic/versions/`, `down_revision` = la précédente.

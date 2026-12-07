@@ -177,7 +177,7 @@ docker compose up --build
 - La base vit dans le volume `aide-dev_db-data` (`docker compose down -v` l'efface). Elle est indépendante de votre `database.ini`, que les conteneurs ignorent.
 - `backend/documents/maps` est lu à travers le montage, jamais copié dans une image ; s'il n'existe pas, il est créé vide.
 - Compte administrateur : `docker compose exec backend python -m scripts.create_admin --username votre_pseudo`.
-- Tests backend : `docker compose run --rm backend python -m pytest -q` (ils utilisent SQLite en mémoire, pas le PostgreSQL du compose).
+- Tests backend : `docker compose run --rm backend python -m pytest -q` (base `aide_test` du même PostgreSQL, voir [Tests](#tests)).
 - Après un changement de `package-lock.json` ou des `requirements*.txt` : `docker compose up --build -V`.
 
 ### Production locale
@@ -193,12 +193,19 @@ Le backend sert alors le frontend compilé (`/assets` et le reste du build), les
 
 ## Tests
 
+Les tests backend tournent sur PostgreSQL, comme la production, dans une base dédiée dont le nom doit finir par `_test` : elle est créée au premier lancement, puis **vidée après chaque test**. Ne la faites jamais pointer vers une vraie base.
+
+Le plus simple est d'utiliser le PostgreSQL du compose (voir [Docker](#docker-développement)) :
+
 ```bash
+docker compose up -d db
 cd backend
-pytest
+python -m pytest -q
 ```
 
-Les tests utilisent une base SQLite en mémoire : aucune configuration PostgreSQL n'est nécessaire.
+Sans réglage, les tests utilisent `postgresql+psycopg://aide:aide@localhost:5433/aide_test`. Pour une autre base (PostgreSQL local, CI), définissez `AIDE_TEST_DATABASE_URL`, par exemple `postgresql+psycopg://aide:mot_de_passe@localhost:5432/aide_test`. L'utilisateur doit avoir le droit de créer la base, ou elle doit déjà exister. Les tests ne se connectent jamais à la base de `database.ini`, mais le fichier doit exister (ou `AIDE_DATABASE_INI` pointer vers un autre fichier).
+
+Dans le conteneur : `docker compose run --rm backend python -m pytest -q`.
 
 Côté frontend :
 

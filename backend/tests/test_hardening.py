@@ -2,8 +2,8 @@
 public user data, atomic faction creation, documents, offers listing and the
 database URL.
 
-Self-contained like test_bug_fixes.py: SQLite in memory, a small FastAPI app
-with only the routers under test, real JWTs.
+Self-contained like test_bug_fixes.py: the PostgreSQL test database
+(conftest.py), a small FastAPI app with only the routers under test, real JWTs.
 """
 
 from datetime import datetime, timedelta
@@ -11,11 +11,9 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api import (
     auth,
@@ -30,16 +28,7 @@ from app.api import (
 from app.core.errors import register_error_handlers
 from app.core.security import create_access_token, hash_password
 from app.crud import faction as faction_crud
-from app.database import (
-    Base,
-    Currency,
-    CurrencyFaction,
-    Faction,
-    Offer,
-    Role,
-    User,
-    get_db,
-)
+from app.database import Currency, CurrencyFaction, Faction, Offer, Role, User, get_db
 from app.database.database import build_database_url
 from app.misc import OfferStatus, OfferType
 
@@ -47,12 +36,8 @@ PW_HASH = hash_password("pw")
 
 
 @pytest.fixture
-def env():
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+def env(db_engine):
+    Session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
 
     s = Session()
     s.add_all(

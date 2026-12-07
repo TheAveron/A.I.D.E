@@ -19,7 +19,6 @@ class JoinRequest(Base):
             "user_id",
             unique=True,
             postgresql_where=text("status = 'PENDING'"),
-            sqlite_where=text("status = 'PENDING'"),
         ),
     )
 

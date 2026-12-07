@@ -47,6 +47,9 @@ services:
       # backend/app/config/database.ini, which points at the host's database.
       AIDE_DATABASE_INI: /tmp/aide/database.ini
       SCHEMATICS_DIR: /srv/backend/uploads/schematics
+      # Tests (docker compose run --rm backend python -m pytest -q): their own
+      # database, created on first run and emptied after every test.
+      AIDE_TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-aide}:${POSTGRES_PASSWORD:-aide}@db:5432/aide_test
     volumes:
       # The code is mounted, never copied: hot reload, and documents/maps
       # (map tiles) is only read through this mount.

@@ -1,7 +1,6 @@
 """Lines, trains, numbering, ownership and history."""
 
 import pytest
-from sqlalchemy import event
 from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app.api import global_roles, lines, stations, trains
@@ -13,10 +12,6 @@ from app.database import Faction, Line, Role, Train, User
 def tenv(env):  # noqa: F811
     """env + train routers + a train admin ("rails"), an ordinary member of
     Alpha ("rory", no manage_trains) and a manager of Alpha ("mina")."""
-    # SQLite needs this to honour SAVEPOINTs (PostgreSQL does natively)
-    engine = env.Session.kw["bind"]
-    engine.raw_connection().driver_connection.isolation_level = None
-    event.listen(engine, "begin", lambda conn: conn.exec_driver_sql("BEGIN"))
     for module in (global_roles, stations, lines, trains):
         env.client.app.include_router(module.router)
     s = env.Session()
