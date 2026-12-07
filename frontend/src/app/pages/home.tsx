@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import Dashboard from "../components/home/dashboard";
 import ServerAnnouncements from "../components/announcements/server_announcements";
 import SectionIcon from "../components/common/section_icon";
 
@@ -168,6 +169,8 @@ function Home() {
                 </div>
                 <RailwayArt lines={lines} />
             </section>
+
+            {loggedIn && <Dashboard />}
 
             <ServerAnnouncements />
 
