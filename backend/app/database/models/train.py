@@ -49,6 +49,10 @@ class Line(Base):
         order_by="LineStop.position",
         lazy="selectin",
     )
+    # Deleted with the line (read through LineNotice, never through here)
+    notices = relationship(
+        "LineNotice", back_populates="line", cascade="all, delete-orphan"
+    )
 
     def __repr__(self) -> str:
         return f"<Line(code={self.code})>"

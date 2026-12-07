@@ -75,3 +75,21 @@ export const DIMENSIONS = {
     nether: "Nether",
     end: "End",
 } as const;
+
+export type LineStatus = "NORMAL" | "DISRUPTED" | "WORKS" | "CLOSED";
+
+export interface LineNoticeType {
+    notice_id: number;
+    line_code: string;
+    line_name: string | null;
+    line_color: string | null;
+    status: LineStatus;
+    message: string;
+    starts_at: string;
+    ends_at: string | null;
+    closed_at: string | null;
+    author_name: string | null;
+    created_at: string;
+    // The notice applies now (false: it starts later)
+    active: boolean;
+}

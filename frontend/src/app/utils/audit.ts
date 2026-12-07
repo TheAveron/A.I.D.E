@@ -11,6 +11,7 @@ export const AUDIT_LABELS: Record<string, string> = {
     train_retired: "Train retiré",
     line_changed: "Ligne modifiée",
     line_deleted: "Ligne supprimée",
+    line_notice_changed: "Avis de ligne modifié",
     station_changed: "Gare modifiée",
     station_deleted: "Gare supprimée",
     territory_changed: "Territoire modifié",
