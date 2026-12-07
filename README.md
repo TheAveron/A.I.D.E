@@ -50,7 +50,7 @@ A.I.D.E/
 │   │   ├── database/        # Connexion et modèles SQLAlchemy
 │   │   └── schemas/         # Schémas Pydantic
 │   ├── documents/           # Markdown : archives figées (CubeCrusaders), pages d'Age of Steam (AgeOfSteam), documents des factions (AOS/, non versionné)
-│   ├── scripts/             # Utilitaires en ligne de commande (create_admin.py, deploy_helper.py)
+│   ├── scripts/             # Utilitaires en ligne de commande (create_admin.py, deploy_helper.py, backup.py)
 │   └── tests/               # Tests pytest
 ├── frontend/
 │   └── src/
@@ -62,6 +62,7 @@ A.I.D.E/
 │           ├── types/       # Types TypeScript
 │           └── utils/       # Utilitaires (dont la garde d'authentification)
 ├── deploy.bat / deploy.sh   # Mise à jour d'une installation à partir d'une release
+├── backup.bat / backup.sh   # Sauvegarde automatique (base, documents des factions, schematics)
 ├── start.bat                # Lancement en production sous Windows (Caddy + backend)
 ├── Caddyfile                # HTTPS (Caddy)
 └── .github/                 # CodeQL, Dependabot et build du frontend des releases
@@ -284,6 +285,33 @@ Une sauvegarde peut aussi être prise à la main, depuis `backend/` avec le venv
 ```bash
 python -m scripts.deploy_helper backup manuel
 ```
+
+### Sauvegardes automatiques
+
+`backup.sh` (Linux/macOS) et `backup.bat` (Windows) lancent `backend/scripts/backup.py`. Chaque exécution écrit deux fichiers de même horodatage :
+
+- `aide_AAAAMMJJ-HHMMSS_db.dump` : la base (`pg_dump`, format personnalisé, configuration lue dans `database.ini`) ;
+- `aide_AAAAMMJJ-HHMMSS_files.tar.gz` : les documents des factions (`backend/documents/AgeOfSteam/factions` et `backend/documents/AOS`) et le dossier des schematics (`SCHEMATICS_DIR`). Les cartes (`documents/maps`) n'y sont jamais.
+
+Le dossier de destination est, dans l'ordre : l'option `--dest`, la variable `AIDE_BACKUP_DIR` (environnement ou `backend/app/config/.env`), puis `backend/backups/auto`. **Choisissez un dossier hors du dépôt, idéalement sur un autre disque.**
+
+La rotation garde la dernière sauvegarde de chacun des 7 derniers jours et de chacune des 4 dernières semaines ; le reste est supprimé. Les fichiers qui ne suivent pas ce nommage (par exemple ceux du déploiement) ne sont jamais touchés.
+
+Codes de sortie : `0` terminé, `1` `pg_dump` introuvable ou en échec, `2` configuration (dossier de destination, `database.ini`), `3` archive impossible. En cas d'échec, les fichiers de l'exécution sont supprimés et rien n'est effacé par la rotation.
+
+**Planifier**
+
+- Linux (cron, tous les jours à 4 h) : `0 4 * * * /chemin/vers/A.I.D.E/backup.sh --dest /mnt/sauvegardes/aide >> /var/log/aide-backup.log 2>&1`
+- Windows : `schtasks /create /tn "AIDE sauvegarde" /sc daily /st 04:00 /tr "C:\chemin\vers\A.I.D.E\backup.bat --dest D:\sauvegardes\aide"` (ou le Planificateur de tâches, qui permet d'être alerté d'un code de sortie non nul).
+
+**Restaurer** (backend arrêté)
+
+```bash
+pg_restore --clean --if-exists -h HOTE -p PORT -U UTILISATEUR -d BASE aide_20261207-040000_db.dump
+tar -xzf aide_20261207-040000_files.tar.gz -C /dossier/temporaire
+```
+
+Puis recopiez `documents/AgeOfSteam/factions`, `documents/AOS` et `schematics` extraits à leur place (`backend/documents/...` et le dossier `SCHEMATICS_DIR`). Vérifiez régulièrement qu'une restauration fonctionne.
 
 ### Cartes
 
