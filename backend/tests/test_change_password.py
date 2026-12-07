@@ -44,8 +44,20 @@ def test_a_wrong_current_password_changes_nothing(env):  # noqa: F811
 
 
 def test_the_same_password_is_refused(env):  # noqa: F811
-    r = _change(env, "pw", "pw")
+    first = _change(env, "pw", "a-better-one")
+    assert first.status_code == 200
+    # The change ends the other sessions: go on with the token it returned.
+    r = env.client.post(
+        "/auth/change-password",
+        json={"current_password": "a-better-one", "new_password": "a-better-one"},
+        headers={"Authorization": f"Bearer {first.json()['access_token']}"},
+    )
     assert r.status_code == 400
+
+
+def test_a_new_password_shorter_than_8_characters_is_refused(env):  # noqa: F811
+    assert _change(env, "pw", "a" * 7).status_code == 422
+    assert _login(env, "pw") == 202
 
 
 def test_a_new_password_over_the_bcrypt_limit_is_refused(env):  # noqa: F811
@@ -64,8 +76,8 @@ def test_it_needs_a_login(env):  # noqa: F811
 def test_guessing_the_current_password_is_limited(env):  # noqa: F811
     auth.login_limiter.reset("password|1")
     for _ in range(10):
-        assert _change(env, "nope", "other").status_code == 400
-    r = _change(env, "pw", "other")
+        assert _change(env, "nope", "other-password").status_code == 400
+    r = _change(env, "pw", "other-password")
     assert r.status_code == 429
     assert "Retry-After" in r.headers
     auth.login_limiter.reset("password|1")

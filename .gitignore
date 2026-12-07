@@ -235,3 +235,7 @@ backend/backups/
 
 # Uploaded schematics (backend/uploads/schematics by default)
 backend/uploads/
+
+# Docker production deployment (compose.prod.yaml)
+.env.prod
+/backups/

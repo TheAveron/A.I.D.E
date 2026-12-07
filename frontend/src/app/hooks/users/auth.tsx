@@ -22,7 +22,7 @@ import type { AuthType } from "../../types/hooks";
 
 // The server's limits: 50 characters for a name, 72 bytes for a password.
 const USERNAME_MAX = 50;
-const PASSWORD_MIN = 4;
+const PASSWORD_MIN = 8; // PASSWORD_MIN_LENGTH in backend/app/schemas/user.py
 const PASSWORD_MAX = 40;
 
 const LoginSchema = Yup.object().shape({

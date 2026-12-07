@@ -7,7 +7,7 @@ import { getErrorMessage } from "../../utils/apierror";
 import type { AuthType } from "../../types/hooks";
 
 // Same limits as the registration form.
-const PASSWORD_MIN = 4;
+const PASSWORD_MIN = 8; // PASSWORD_MIN_LENGTH in backend/app/schemas/user.py
 const PASSWORD_MAX = 40;
 
 /** Change the logged-in user's password; the session continues on a new token. */

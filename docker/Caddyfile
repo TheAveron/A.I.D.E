@@ -1,0 +1,36 @@
+# HTTPS in front of A.I.D.E in the Docker deployment (compose.prod.yaml).
+# Same settings as the Caddyfile at the root of the repository (Windows
+# deployment); only the backend's address differs.
+
+{$AIDE_DOMAIN} {
+	# The parent domain belongs to No-IP: never add includeSubDomains or
+	# preload here, they would apply to hostnames we do not control.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		# No sniffing of content types, no framing by other sites (clickjacking;
+		# the site frames its own archived maps), no full URL sent to other
+		# sites, no browser features the site doesn't use.
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		# The Content-Security-Policy is set by the backend on the pages
+		# (backend/app/core/csp.py): it allows the inline scripts of each build
+		# by their hash, which only the backend knows.
+		-Server
+	}
+
+	# Largest legitimate request: a schematic (5 MB) with its preview (2 MB).
+	# Anything bigger is refused before reaching the backend.
+	request_body {
+		max_size 10MB
+	}
+
+	encode zstd gzip
+
+	# Caddy sets X-Forwarded-For / X-Forwarded-Proto; the backend trusts them
+	# (FORWARDED_ALLOW_IPS in compose.prod.yaml), so the login limiter sees the
+	# real client address instead of Caddy's.
+	reverse_proxy backend:8000
+}

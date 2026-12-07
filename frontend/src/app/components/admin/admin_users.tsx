@@ -10,7 +10,7 @@ import { GLOBAL_ROLES, GLOBAL_ROLE_LABELS } from "../../utils/audit";
 import type { AdminUserType } from "../../types/admin";
 import { LEADER_ROLE } from "../../utils/roles";
 
-const PASSWORD_MIN = 4;
+const PASSWORD_MIN = 8; // PASSWORD_MIN_LENGTH in backend/app/schemas/user.py
 const PASSWORD_MAX = 40;
 
 function PasswordReset({

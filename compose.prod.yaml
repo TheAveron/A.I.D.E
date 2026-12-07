@@ -1,0 +1,152 @@
+# Production with Docker, for a Linux server. Not used yet: the current
+# server runs Windows with deploy.bat, start.bat and Caddy (see the README).
+#
+#   cp .env.prod.example .env.prod      # then fill it in
+#   docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
+#
+# See the "Docker (production)" section of the README.
+
+name: aide-prod
+
+# Hardening shared by every service: no privilege escalation (setuid
+# binaries), Docker's logs rotated so they can't fill the disk.
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  db:
+    <<: *hardening
+    # Pinned version and digest; Dependabot proposes updates.
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    # Only what the entrypoint needs to set up the data folder and switch to
+    # the postgres user.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql:size=1m
+      - /tmp:size=64m
+    shm_size: 128m
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 200
+    networks: [internal]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-aide}
+      POSTGRES_USER: ${POSTGRES_USER:-aide}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.prod}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # No published port: only the backend reaches the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: aide:latest
+    <<: *hardening
+    # Runs as an unprivileged user (docker/Dockerfile), needs no capability.
+    cap_drop: [ALL]
+    # Only the volumes below and /tmp are writable; the code is not.
+    read_only: true
+    tmpfs:
+      # database.ini and the uploads being received (bounded by Caddy).
+      - /tmp:size=64m
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 200
+    networks: [internal, edge]
+    environment:
+      ENV: production
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env.prod}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-aide}
+      POSTGRES_USER: ${POSTGRES_USER:-aide}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # Written by the entrypoint from the variables above.
+      AIDE_DATABASE_INI: /tmp/aide/database.ini
+      SCHEMATICS_DIR: /srv/data/schematics
+      AIDE_BACKUP_DIR: /srv/backups
+      # Trust X-Forwarded-For from any address: the backend publishes no port,
+      # so only Caddy, on the compose network, can reach it.
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      # Server data, kept across updates of the image.
+      - faction-docs:/srv/backend/documents/AgeOfSteam/factions
+      - schematics:/srv/data/schematics
+      - logs:/srv/backend/logs
+      # Map tiles: read-only, never copied into the image.
+      - ${AIDE_MAPS_DIR:-./backend/documents/maps}:/srv/backend/documents/maps:ro
+      # Backups written by scripts/backup.py (see the README).
+      - ${AIDE_BACKUP_HOST_DIR:-./backups}:/srv/backups
+    healthcheck:
+      # A TCP connection, not an HTTP request: it would be logged every time.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; socket.create_connection(('127.0.0.1', 8000), timeout=3).close()"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      db:
+        condition: service_healthy
+
+  caddy:
+    <<: *hardening
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 200
+    networks: [edge]
+    environment:
+      AIDE_DOMAIN: ${AIDE_DOMAIN:-cubecrusader.serveminecraft.net}
+    ports:
+      # AIDE_BIND_IP: the address listened on. 0.0.0.0 = every interface; set
+      # the LAN address if another service (e.g. Tailscale serve) uses
+      # 80/443 on another interface of the same machine.
+      - "${AIDE_BIND_IP:-0.0.0.0}:80:80"
+      - "${AIDE_BIND_IP:-0.0.0.0}:443:443"
+      - "${AIDE_BIND_IP:-0.0.0.0}:443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates: kept so that a restart doesn't ask for new ones.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+
+networks:
+  # The database and the backend: no access to or from the outside.
+  internal:
+    internal: true
+  # Caddy and the backend; the only published ports are Caddy's.
+  edge:
+
+volumes:
+  db-data:
+  faction-docs:
+  schematics:
+  logs:
+  caddy-data:
+  caddy-config:
