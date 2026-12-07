@@ -5,7 +5,26 @@
 {$AIDE_DOMAIN} {
 	# The parent domain belongs to No-IP: never add includeSubDomains or
 	# preload here, they would apply to hostnames we do not control.
-	header Strict-Transport-Security "max-age=31536000"
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		# No sniffing of content types, no framing by other sites (clickjacking),
+		# no full URL sent to other sites, no browser features the site doesn't use.
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		# Restrictions that can't break the pages: scripts, styles, fonts and
+		# images are not limited here (Google Fonts, map tiles...).
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+		-Server
+	}
+
+	# Largest legitimate request: a schematic (5 MB) with its preview (2 MB).
+	# Anything bigger is refused before reaching the backend.
+	request_body {
+		max_size 10MB
+	}
 
 	encode zstd gzip
 
