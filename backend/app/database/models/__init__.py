@@ -1,3 +1,4 @@
+from .announcement import Announcement
 from .audit_log import AuditLog
 from .currency import Currency, CurrencyFaction, CurrencyLinkRequest
 from .currency_history import CurrencyHistory

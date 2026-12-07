@@ -18,6 +18,7 @@ OPTIONAL_KINDS: dict[str, frozenset[str]] = {
             "join_refused",
             "role_changed",
             "leadership",
+            "faction_announcement",
         }
     ),
 }

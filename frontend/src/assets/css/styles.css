@@ -26,6 +26,7 @@
 @import "./components/tables.css";
 @import "./components/trains.css";
 @import "./components/schematics.css";
+@import "./components/announcements.css";
 
 /* layout */
 @import "./layout/header.css";

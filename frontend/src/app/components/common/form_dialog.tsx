@@ -35,7 +35,8 @@ export default function FormDialog({
 }: {
     label: string;
     title: string;
-    children: ReactNode;
+    /** The form; a function receives `close`, to shut the dialog once saved. */
+    children: ReactNode | ((close: () => void) => ReactNode);
 }) {
     const ref = useRef<HTMLDialogElement>(null);
     const titleId = useId();
@@ -56,6 +57,11 @@ export default function FormDialog({
             ?.focus();
     }, [open]);
 
+    // `close` from a function child only clears `open`: shut the dialog too
+    useEffect(() => {
+        if (!open && ref.current?.open) ref.current.close();
+    }, [open]);
+
     return (
         <>
             <button
@@ -73,12 +79,14 @@ export default function FormDialog({
                 {...{ closedby: "any" }}
                 onClose={() => setOpen(false)}
                 onPointerDown={(e) => {
-                    pressedOutside.current = !NATIVE_LIGHT_DISMISS && outside(e);
+                    pressedOutside.current =
+                        !NATIVE_LIGHT_DISMISS && outside(e);
                 }}
                 onPointerUp={(e) => {
                     // Press and release outside: a text selection dragged out
                     // of the dialog does not close it
-                    if (pressedOutside.current && outside(e)) ref.current?.close();
+                    if (pressedOutside.current && outside(e))
+                        ref.current?.close();
                     pressedOutside.current = false;
                 }}
             >
@@ -95,7 +103,9 @@ export default function FormDialog({
                                 ×
                             </button>
                         </div>
-                        {children}
+                        {typeof children === "function"
+                            ? children(() => setOpen(false))
+                            : children}
                     </>
                 )}
             </dialog>
