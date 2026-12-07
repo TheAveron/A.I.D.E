@@ -358,7 +358,7 @@ mkdir -p backups && sudo chown 10001 backups   # le backend tourne sous l'utilis
 docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
 ```
 
-- **Ports** : seul Caddy est exposé (80 et 443). La base et le backend ne sont joignables que par le réseau interne du compose.
+- **Ports** : seul Caddy est exposé (80 et 443). La base et le backend ne sont joignables que par le réseau interne du compose. Si la machine fait aussi tourner autre chose sur 80/443 (par exemple le panel d'administration Minecraft servi par Tailscale, qui n'est pas géré par ce dépôt), mettez dans `AIDE_BIND_IP` l'adresse locale de la machine : Caddy n'écoutera que sur celle-ci. Ce compose ne touche ni à Tailscale ni au panel.
 - **Données** : la base, les documents des factions, les schematics, les journaux et les certificats de Caddy sont dans des volumes Docker (`docker volume ls`), conservés d'une mise à jour à l'autre. Les cartes (`AIDE_MAPS_DIR`) sont montées en lecture seule, jamais copiées dans l'image.
 - **Mettre à jour** : sauvegarde, `git checkout vX.Y.Z`, puis la même commande `up -d --build`. Pour revenir en arrière, restaurez la sauvegarde avant de relancer l'ancienne version.
 - **Sauvegardes** : `docker compose -f compose.prod.yaml --env-file .env.prod exec -T backend python -m scripts.backup` écrit la base et les fichiers dans `AIDE_BACKUP_HOST_DIR`, avec la même rotation que `backup.sh`. À planifier avec cron.

@@ -75,9 +75,12 @@ services:
     environment:
       AIDE_DOMAIN: ${AIDE_DOMAIN:-cubecrusader.serveminecraft.net}
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      # AIDE_BIND_IP: the address listened on. 0.0.0.0 = every interface; set
+      # the LAN address if another service (e.g. Tailscale serve) uses
+      # 80/443 on another interface of the same machine.
+      - "${AIDE_BIND_IP:-0.0.0.0}:80:80"
+      - "${AIDE_BIND_IP:-0.0.0.0}:443:443"
+      - "${AIDE_BIND_IP:-0.0.0.0}:443:443/udp"
     volumes:
       - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
       # Certificates: kept so that a restart doesn't ask for new ones.
