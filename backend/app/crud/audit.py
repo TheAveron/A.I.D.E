@@ -40,6 +40,7 @@ class AuditAction(str, Enum):
     TRAIN_RETIRED = "train_retired"
     LINE_CHANGED = "line_changed"
     LINE_DELETED = "line_deleted"
+    LINE_NOTICE_CHANGED = "line_notice_changed"
     STATION_CHANGED = "station_changed"
     STATION_DELETED = "station_deleted"
     # Admins acting on the announcements of a faction

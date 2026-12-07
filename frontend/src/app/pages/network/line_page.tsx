@@ -2,6 +2,11 @@ import { Link, useParams } from "react-router";
 
 import { useLines, useTrains } from "../../hooks/network/trains";
 import { useTrainRights } from "../../hooks/network/trainrights";
+import LineNoticeForm from "../../components/network/line_notice_form";
+import LineNotices from "../../components/network/line_notices";
+import LineStatusBadge from "../../components/network/line_status_badge";
+import { useLineNoticesOf } from "../../hooks/network/linenotices";
+import { lineStatus } from "../../utils/linestatus";
 import LineEditor from "../../components/network/line_editor";
 import LineStopsEditor from "../../components/network/line_stops_editor";
 import LineSwatch from "../../components/network/line_swatch";
@@ -13,6 +18,7 @@ export default function LinePage() {
     const { code } = useParams();
     const { lines, loading, error, refresh } = useLines();
     const { trains } = useTrains({ line: code }, !!code);
+    const { notices, refresh: refreshNotices } = useLineNoticesOf(code);
     const rights = useTrainRights();
 
     if (error) return <p role="alert">{error}</p>;
@@ -46,6 +52,9 @@ export default function LinePage() {
                     <LineSwatch code={line.code} color={line.color} />
                     {line.name ? ` - ${line.name}` : ""}
                 </h2>
+                <p>
+                    <LineStatusBadge status={lineStatus(notices, line.code)} />
+                </p>
                 {line.description && <p>{line.description}</p>}
                 {line.owner_faction_id && (
                     <p>
@@ -61,6 +70,28 @@ export default function LinePage() {
                     Toutes les lignes
                 </Link>
             </div>
+
+            {!isMaintenance && (notices.length > 0 || canManage) && (
+                <div className="snippet-container">
+                    <h2>État de la ligne</h2>
+                    {notices.length === 0 && (
+                        <p className="empty-state">
+                            Aucun avis : le trafic est normal.
+                        </p>
+                    )}
+                    <LineNotices
+                        notices={notices}
+                        canManage={canManage}
+                        onChanged={refreshNotices}
+                    />
+                    {canManage && (
+                        <LineNoticeForm
+                            code={line.code}
+                            onChanged={refreshNotices}
+                        />
+                    )}
+                </div>
+            )}
 
             {!isMaintenance && (
                 <LineStopsEditor
