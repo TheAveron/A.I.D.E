@@ -1,7 +1,7 @@
 """line_notices: disruptions, works and closures announced on a line
 
 Revision ID: 0026
-Revises: 0024
+Revises: 0025
 Create Date: 2026-12-07 00:30:00.000000
 
 One table: a notice gives a line a status (NORMAL, DISRUPTED, WORKS, CLOSED)
