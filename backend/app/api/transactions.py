@@ -5,7 +5,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
-from ..core.csvexport import csv_response, utc_cell
+from ..core.csvexport import csv_response, decimal_cell, utc_cell
 from ..crud import transaction as crud_transaction
 from ..database import Faction, User, get_db
 from ..database.clock import utcnow
@@ -84,7 +84,7 @@ def export_transactions(
             party_name(t.offer.user, t.offer.faction) if t.offer else "",
             party_name(t.buyer_user, t.buyer_faction),
             t.quantity if t.quantity is not None else "",
-            t.amount,
+            decimal_cell(t.amount),
             t.currency_name or "",
             utc_cell(t.cancelled_at),
             t.cancel_reason or "",

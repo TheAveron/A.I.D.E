@@ -110,7 +110,7 @@ def read(response):
     assert response.status_code == 200, response.text
     text = response.content.decode("utf-8")
     assert text.startswith("﻿")  # Excel reads accents only with a BOM
-    rows = list(csv.reader(io.StringIO(text[1:])))
+    rows = list(csv.reader(io.StringIO(text[1:]), delimiter=";"))
     return rows[0], rows[1:]
 
 
@@ -148,7 +148,7 @@ def test_transactions_csv_content(xenv):
     assert newest["Créateur"] == "Alpha (faction)"
     assert newest["Acceptant"] == "Sans Faction (faction)"
     assert newest["Quantité"] == "3"
-    assert float(newest["Montant"]) == 3
+    assert newest["Montant"] == "3,00"  # decimal comma for a French Excel
     assert newest["Monnaie"] == "Diamant"
     assert newest["Annulée le (UTC)"] == "2026-01-03 09:30:00"
     # A reason starting with "-" would be a formula
@@ -158,7 +158,7 @@ def test_transactions_csv_content(xenv):
     assert oldest["Type d'offre"] == "Vente"
     assert oldest["Créateur"] == "alice"
     assert oldest["Acceptant"] == "newbie"
-    assert float(oldest["Montant"]) == 12.5
+    assert oldest["Montant"] == "12,50"
     assert oldest["Annulée le (UTC)"] == ""
 
 
@@ -259,3 +259,23 @@ def test_history_filters(xenv):
 )
 def test_safe_cell(value, expected):
     assert safe_cell(value) == expected
+
+
+def test_cells_are_separated_by_semicolons(xenv):
+    # A French Excel splits a CSV on ";" only; the BOM makes it read UTF-8
+    r = xenv.client.get("/transactions/export?offer_id=2", headers=xenv.h("alice"))
+    lines = r.content.decode("utf-8").splitlines()
+    assert lines[0].startswith("\ufeffTransaction;Date (UTC);Offre;")
+    # A comma inside a cell needs no quoting, ";" would
+    assert ";Planches, chêne;" in lines[1]
+    assert ";3,00;" in lines[1]
+
+
+def test_decimal_cell():
+    from decimal import Decimal
+
+    from app.core.csvexport import decimal_cell
+
+    assert decimal_cell(Decimal("12.50")) == "12,50"
+    assert decimal_cell(3) == "3"
+    assert decimal_cell(None) == ""

@@ -1,5 +1,9 @@
 """CSV downloads of data a user may already see (transactions, offer history).
 
+The files are made for a French Excel, which reads a CSV with its regional
+settings: ";" between cells and "," before decimals. LibreOffice and Google
+Sheets read them too.
+
 Cells come partly from players (item descriptions, notes, names): a spreadsheet
 would run one starting with "=" as a formula ("CSV injection"). Such text is
 prefixed with an apostrophe, which spreadsheets show as plain text.
@@ -25,6 +29,11 @@ def safe_cell(value: Any) -> Any:
     return value
 
 
+def decimal_cell(value: Any) -> str:
+    """A number with a decimal comma ("12,50"), as a French spreadsheet reads it."""
+    return "" if value is None else str(value).replace(".", ",")
+
+
 def utc_cell(value: Optional[datetime]) -> str:
     """A stored (naive UTC) datetime as a date spreadsheets recognise."""
     return value.strftime("%Y-%m-%d %H:%M:%S") if value else ""
@@ -32,7 +41,7 @@ def utc_cell(value: Optional[datetime]) -> str:
 
 def _lines(header: list[str], rows: Iterable[Iterable[Any]]) -> Iterator[str]:
     buffer = io.StringIO()
-    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
 
     def flush() -> str:
         text = buffer.getvalue()
