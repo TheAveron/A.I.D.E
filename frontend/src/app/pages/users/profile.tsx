@@ -4,6 +4,7 @@ import Profile from "../../components/users/profile";
 import OfferList from "../../components/offers/offerslist";
 import { LeaveFactionButton } from "../../components/factions/leavefaction";
 import ChangePassword from "../../components/users/change_password";
+import LogoutAll from "../../components/users/logout_all";
 import PreferencesPanel from "../../components/users/preferences_panel";
 import TransactionsTable from "../../components/transactions/transaction_table";
 
@@ -18,6 +19,7 @@ function ProfileComponent() {
                     <LeaveFactionButton />
                     <PreferencesPanel />
                     <ChangePassword />
+                    <LogoutAll />
 
                     <TransactionsTable userId={user?.user_id.toString()} />
                     <OfferList userId={user.user_id.toString()} />
