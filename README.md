@@ -162,7 +162,23 @@ npm run dev
 - API : http://localhost:8000
 - Documentation interactive de l'API : http://localhost:8000/docs
 
-En mode `development`, le CORS n'autorise que `http://localhost:5173` et `http://127.0.0.1:5173`.
+En mode `development`, le CORS n'autorise que `http://localhost:5173` et `http://127.0.0.1:5173`. Le serveur de dev Vite transmet au backend (`AIDE_API_URL`, par défaut `http://localhost:8000`) toutes les requêtes qui ne sont ni une page, ni un module Vite, ni un fichier de `public/`.
+
+### Docker (développement)
+
+`compose.yaml` lance PostgreSQL, le backend (`fastapi dev`, migrations Alembic au démarrage) et le serveur de dev Vite, avec rechargement à chaud : le code est monté, pas copié. **Développement et tests uniquement** : la production reste sur `deploy.bat` / `start.bat` et Caddy.
+
+```bash
+cp .env.example .env            # puis renseignez SECRET_KEY (et AIDE_UID/AIDE_GID si id -u ne donne pas 1000)
+docker compose up --build
+```
+
+- Frontend : http://localhost:5173, API : http://localhost:8000/docs, PostgreSQL : `localhost:5433` (base, utilisateur et mot de passe `aide` par défaut).
+- La base vit dans le volume `aide-dev_db-data` (`docker compose down -v` l'efface). Elle est indépendante de votre `database.ini`, que les conteneurs ignorent.
+- `backend/documents/maps` est lu à travers le montage, jamais copié dans une image ; s'il n'existe pas, il est créé vide.
+- Compte administrateur : `docker compose exec backend python -m scripts.create_admin --username votre_pseudo`.
+- Tests backend : `docker compose run --rm backend python -m pytest -q` (ils utilisent SQLite en mémoire, pas le PostgreSQL du compose).
+- Après un changement de `package-lock.json` ou des `requirements*.txt` : `docker compose up --build -V`.
 
 ### Production locale
 

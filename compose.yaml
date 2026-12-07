@@ -1,0 +1,80 @@
+# Development and tests only: never use this file in production
+# (production runs on Windows with deploy.bat, start.bat and Caddy).
+#
+#   cp .env.example .env
+#   docker compose up --build
+#
+# Frontend (Vite, hot reload): http://localhost:5173
+# API (fastapi dev, hot reload): http://localhost:8000/docs
+# See the "Docker (développement)" section of the README.
+
+name: aide-dev
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-aide}
+      POSTGRES_USER: ${POSTGRES_USER:-aide}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aide}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      # 5433 on the host so it doesn't clash with a local PostgreSQL.
+      - "127.0.0.1:${AIDE_DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    # Same user as on the host, so the files the backend writes in the mounted
+    # folder (logs, uploads, caches) stay yours.
+    user: "${AIDE_UID:-1000}:${AIDE_GID:-1000}"
+    environment:
+      ENV: development
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env (see .env.example)}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-aide}
+      POSTGRES_USER: ${POSTGRES_USER:-aide}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aide}
+      # Written by the entrypoint from the variables above; replaces
+      # backend/app/config/database.ini, which points at the host's database.
+      AIDE_DATABASE_INI: /tmp/aide/database.ini
+      SCHEMATICS_DIR: /srv/backend/uploads/schematics
+    volumes:
+      # The code is mounted, never copied: hot reload, and documents/maps
+      # (map tiles) is only read through this mount.
+      - ./backend:/srv/backend
+      # Read-only, for the tests that read the git tags (test_deploy_helper).
+      - ./.git:/srv/.git:ro
+    ports:
+      - "127.0.0.1:${AIDE_API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    user: "${AIDE_UID:-1000}:${AIDE_GID:-1000}"
+    environment:
+      # Target of the dev server's API proxy (vite.config.ts).
+      AIDE_API_URL: http://backend:8000
+    volumes:
+      - ./frontend:/srv/frontend
+      # node_modules from the image, not the host's.
+      - /srv/frontend/node_modules
+    ports:
+      - "127.0.0.1:${AIDE_FRONT_PORT:-5173}:5173"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:

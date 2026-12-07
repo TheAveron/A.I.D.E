@@ -16,7 +16,7 @@ cd backend && .venv/bin/python -m pytest -q -p no:warnings   # ~3 min, SQLite en
 cd frontend && npx tsc --noEmit -p . && npx eslint .
 ```
 
-Pour voir le site réel : `npm run build` dans `frontend/`, puis le backend sert `frontend/build/client` (il n'y a pas de proxy Vite). Un changement du frontend ou de `public/` n'est visible qu'après un nouveau build.
+Pour voir le site réel : `npm run build` dans `frontend/`, puis le backend sert `frontend/build/client`. Le serveur de dev Vite (`npm run dev`, ou `docker compose up`, développement seulement) transmet au backend tout ce qui n'est ni une page, ni un module, ni un fichier de `public/` (`vite.config.ts`). Un changement du frontend ou de `public/` n'est visible qu'après un nouveau build.
 
 Pour un test connecté, créer un compte temporaire directement en base (mot de passe aléatoire jamais affiché, jeton via `create_access_token`), puis **le supprimer** à la fin, avec ses données. La base locale est celle de l'utilisateur.
 
