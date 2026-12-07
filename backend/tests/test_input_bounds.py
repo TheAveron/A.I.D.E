@@ -1,7 +1,7 @@
 """Third backend pass: bounded inputs, error messages that don't leak server
 paths, and the limit on failed logins.
 
-Uses the `env` fixture of test_hardening.py (SQLite in memory, a few routers).
+Uses the `env` fixture of test_hardening.py (PostgreSQL test database, a few routers).
 """
 
 import json

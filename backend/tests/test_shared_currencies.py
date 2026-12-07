@@ -5,15 +5,8 @@ import pytest
 from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app.api import admin, admin_market
-from app.database import (
-    AuditLog,
-    CurrencyFaction,
-    CurrencyHistory,
-    Faction,
-    GlobalRole,
-    Role,
-    User,
-)
+from app.database import (AuditLog, CurrencyFaction, CurrencyHistory, Faction,
+                          GlobalRole, Role, User)
 
 DIAMANT = 1  # the currency of the fixture, issued by Alpha (1)
 

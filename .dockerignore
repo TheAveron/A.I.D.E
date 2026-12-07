@@ -1,0 +1,9 @@
+# The images only need the dependency lists and the docker/ scripts: the code
+# is mounted by compose.yaml. Everything else stays out of the build context,
+# in particular backend/documents/maps (map tiles), .venv and node_modules.
+*
+!backend/requirements.txt
+!backend/requirements-dev.txt
+!frontend/package.json
+!frontend/package-lock.json
+!docker/

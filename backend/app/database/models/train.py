@@ -104,14 +104,12 @@ class Train(Base):
             "number",
             unique=True,
             postgresql_where=text("retired_at IS NULL"),
-            sqlite_where=text("retired_at IS NULL"),
         ),
         Index(
             "uq_trains_active_legacy_id",
             "legacy_id",
             unique=True,
             postgresql_where=text("retired_at IS NULL AND legacy_id IS NOT NULL"),
-            sqlite_where=text("retired_at IS NULL AND legacy_id IS NOT NULL"),
         ),
     )
 

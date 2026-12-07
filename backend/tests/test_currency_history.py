@@ -1,50 +1,19 @@
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.api import currencies as api
 from app.crud import currencies as crud
 from app.crud import currency_history as crud_hist
-from app.database import (
-    Base,
-    Currency,
-    CurrencyFaction,
-    CurrencyHistory,
-    CurrencyLinkRequest,
-    Faction,
-    GlobalRole,
-    Offer,
-    OfferHistory,
-    Role,
-    Transaction,
-    User,
-    UserPreferences,
-)
-from app.database.models import currency, currency_history, faction, faction_role, user
+from app.database import Currency, CurrencyHistory, Faction, Role, User
+from app.database.models import (currency, currency_history, faction,
+                                 faction_role, user)
 from app.schemas import CurrencyCreate, CurrencyUpdate
-
-TABLES = [
-    Faction.__table__,
-    Role.__table__,
-    User.__table__,
-    GlobalRole.__table__,
-    Currency.__table__,
-    CurrencyFaction.__table__,
-    CurrencyLinkRequest.__table__,
-    CurrencyHistory.__table__,
-    Offer.__table__,
-    OfferHistory.__table__,
-    Transaction.__table__,
-    UserPreferences.__table__,
-]
 
 
 @pytest.fixture
-def db():
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine, tables=TABLES)
-    s = sessionmaker(bind=engine)()
+def db(db_engine):
+    s = sessionmaker(bind=db_engine)()
     s.add_all([Faction(faction_id=1, name="A"), Faction(faction_id=2, name="B")])
     s.add(Role(role_id=1, name="Tresorier", faction_id=1, manage_funds=True))
     s.add(Role(role_id=2, name="Membre", faction_id=1))

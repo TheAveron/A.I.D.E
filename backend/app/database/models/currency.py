@@ -137,7 +137,6 @@ class CurrencyLinkRequest(Base):
             "faction_id",
             unique=True,
             postgresql_where=text("status = 'PENDING'"),
-            sqlite_where=text("status = 'PENDING'"),
         ),
     )
 

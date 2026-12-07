@@ -162,7 +162,23 @@ npm run dev
 - API : http://localhost:8000
 - Documentation interactive de l'API : http://localhost:8000/docs
 
-En mode `development`, le CORS n'autorise que `http://localhost:5173` et `http://127.0.0.1:5173`.
+En mode `development`, le CORS n'autorise que `http://localhost:5173` et `http://127.0.0.1:5173`. Le serveur de dev Vite transmet au backend (`AIDE_API_URL`, par défaut `http://localhost:8000`) toutes les requêtes qui ne sont ni une page, ni un module Vite, ni un fichier de `public/`.
+
+### Docker (développement)
+
+`compose.yaml` lance PostgreSQL, le backend (`fastapi dev`, migrations Alembic au démarrage) et le serveur de dev Vite, avec rechargement à chaud : le code est monté, pas copié. **Développement et tests uniquement** : la production reste sur `deploy.bat` / `start.bat` et Caddy.
+
+```bash
+cp .env.example .env            # puis renseignez SECRET_KEY (et AIDE_UID/AIDE_GID si id -u ne donne pas 1000)
+docker compose up --build
+```
+
+- Frontend : http://localhost:5173, API : http://localhost:8000/docs, PostgreSQL : `localhost:5433` (base, utilisateur et mot de passe `aide` par défaut).
+- La base vit dans le volume `aide-dev_db-data` (`docker compose down -v` l'efface). Elle est indépendante de votre `database.ini`, que les conteneurs ignorent.
+- `backend/documents/maps` est lu à travers le montage, jamais copié dans une image ; s'il n'existe pas, il est créé vide.
+- Compte administrateur : `docker compose exec backend python -m scripts.create_admin --username votre_pseudo`.
+- Tests backend : `docker compose run --rm backend python -m pytest -q` (base `aide_test` du même PostgreSQL, voir [Tests](#tests)).
+- Après un changement de `package-lock.json` ou des `requirements*.txt` : `docker compose up --build -V`.
 
 ### Production locale
 
@@ -177,12 +193,19 @@ Le backend sert alors le frontend compilé (`/assets` et le reste du build), les
 
 ## Tests
 
+Les tests backend tournent sur PostgreSQL, comme la production, dans une base dédiée dont le nom doit finir par `_test` : elle est créée au premier lancement, puis **vidée après chaque test**. Ne la faites jamais pointer vers une vraie base.
+
+Le plus simple est d'utiliser le PostgreSQL du compose (voir [Docker](#docker-développement)) :
+
 ```bash
+docker compose up -d db
 cd backend
-pytest
+python -m pytest -q
 ```
 
-Les tests utilisent une base SQLite en mémoire : aucune configuration PostgreSQL n'est nécessaire.
+Sans réglage, les tests utilisent `postgresql+psycopg://aide:aide@localhost:5433/aide_test`. Pour une autre base (PostgreSQL local, CI), définissez `AIDE_TEST_DATABASE_URL`, par exemple `postgresql+psycopg://aide:mot_de_passe@localhost:5432/aide_test`. L'utilisateur doit avoir le droit de créer la base, ou elle doit déjà exister. Les tests ne se connectent jamais à la base de `database.ini`, mais le fichier doit exister (ou `AIDE_DATABASE_INI` pointer vers un autre fichier).
+
+Dans le conteneur : `docker compose run --rm backend python -m pytest -q`.
 
 Côté frontend :
 
@@ -381,7 +404,7 @@ Pour signaler une faille, ouvrez une issue sans détails sensibles ou contactez 
 ## Contribuer
 
 1. Créez une branche à partir de `main`.
-2. Lancez `pytest` (backend) et `npm run lint` (frontend) avant d'ouvrir une pull request.
+2. Lancez les tests backend (voir [Tests](#tests)) et `npm run lint` (frontend) avant d'ouvrir une pull request. Le workflow `Tests` les relance sur chaque pull request, avec le typecheck et le build du frontend.
 3. Respectez le [code de conduite](CODE_OF_CONDUCT.md).
 
 Rangement du frontend : un fichier va dans le dossier de son domaine (`factions`, `offers`, `currencies`, `transactions`, `admin`, `network`, `users`, `common`, `layout`). Deux fichiers de même nom mais de contenu différent gardent leur nom, c'est le dossier qui les distingue.
