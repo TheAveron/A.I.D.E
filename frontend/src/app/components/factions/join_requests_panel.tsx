@@ -5,6 +5,7 @@ import {
 import { useMembers } from "../../hooks/factions/factionmembers";
 import { useMemberCounts } from "../../hooks/factions/member_counts";
 import { Link } from "react-router";
+import { formatDate } from "../../utils/dates";
 
 /**
  * Pending requests to join a faction, for the members who handle members:
@@ -71,9 +72,7 @@ export default function JoinRequestsPanel({
                                     </td>
                                     <td>{request.message ?? ""}</td>
                                     <td>
-                                        {new Date(
-                                            request.created_at,
-                                        ).toLocaleDateString()}
+                                        {formatDate(request.created_at)}
                                     </td>
                                     <td>
                                         <button
@@ -91,7 +90,7 @@ export default function JoinRequestsPanel({
                                         </button>{" "}
                                         <button
                                             type="button"
-                                            className="button"
+                                            className="button button-quiet button-danger"
                                             disabled={acting}
                                             onClick={() =>
                                                 decide(

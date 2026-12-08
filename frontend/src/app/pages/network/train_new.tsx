@@ -217,7 +217,7 @@ export default function TrainNewPage() {
                     >
                         {saving ? "Enregistrement..." : "Enregistrer le train"}
                     </button>{" "}
-                    <Link className="button" to="/trains">
+                    <Link className="button button-quiet" to="/trains">
                         Annuler
                     </Link>
                 </form>

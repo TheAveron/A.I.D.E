@@ -163,7 +163,7 @@ export default function DocumentEditorPage() {
                     </button>{" "}
                     <button
                         type="button"
-                        className="button"
+                        className="button button-quiet"
                         disabled={saving}
                         onClick={back}
                     >
@@ -174,7 +174,7 @@ export default function DocumentEditorPage() {
                             {" "}
                             <button
                                 type="button"
-                                className="button"
+                                className="button button-quiet button-danger"
                                 disabled={saving}
                                 onClick={remove}
                             >

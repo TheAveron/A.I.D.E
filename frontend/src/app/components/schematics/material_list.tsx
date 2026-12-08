@@ -158,7 +158,7 @@ export default function MaterialList({
                                 {rows.map((m) => (
                                     <tr key={m.name}>
                                         <td title={m.name}>{m.label}</td>
-                                        <td>{m.count.toLocaleString()}</td>
+                                        <td>{m.count.toLocaleString("fr-FR")}</td>
                                         <td>{formatStacks(m.count)}</td>
                                     </tr>
                                 ))}
@@ -169,13 +169,13 @@ export default function MaterialList({
                         {canCopy && (
                             <button
                                 type="button"
-                                className="button"
+                                className="button button-quiet"
                                 onClick={() => void copy()}
                             >
                                 Copier la liste
                             </button>
                         )}
-                        <button type="button" className="button" onClick={save}>
+                        <button type="button" className="button button-quiet" onClick={save}>
                             Enregistrer en .txt
                         </button>
                     </div>

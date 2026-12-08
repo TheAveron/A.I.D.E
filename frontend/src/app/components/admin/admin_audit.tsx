@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import ToolbarPanels from "../network/toolbar_panels";
 import { ADMIN_PAGE, useAuditLog } from "../../hooks/admin/admin";
 import { AUDIT_LABELS, TARGET_LABELS, targetLink } from "../../utils/audit";
+import { formatDateTime } from "../../utils/dates";
 
 /** The staff audit trail, newest first. */
 export default function AdminAudit() {
@@ -89,9 +90,7 @@ export default function AdminAudit() {
                                 return (
                                     <tr key={e.log_id}>
                                         <td>
-                                            {new Date(
-                                                e.created_at,
-                                            ).toLocaleString()}
+                                            {formatDateTime(e.created_at)}
                                         </td>
                                         <td>{e.actor_name}</td>
                                         <td>
@@ -120,7 +119,7 @@ export default function AdminAudit() {
             <div className="pagination-controls">
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet"
                     disabled={page <= 1}
                     onClick={() => setPage(page - 1)}
                 >
@@ -129,7 +128,7 @@ export default function AdminAudit() {
                 <span>Page {page}</span>
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet"
                     disabled={entries.length < ADMIN_PAGE}
                     onClick={() => setPage(page + 1)}
                 >

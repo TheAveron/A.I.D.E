@@ -5,6 +5,7 @@ import Factionname from "../factions/factionname";
 import { Pagination } from "../common/pagination";
 import { usePagination } from "../../hooks/common/pagination";
 import ExportCsvButton from "../common/export_button";
+import { formatDateTime } from "../../utils/dates";
 
 function Actor({
     userId,
@@ -50,9 +51,7 @@ export function OfferRow({ transaction }: { transaction: TransactionType }) {
                 )}
             </td>
             <td>
-                {new Date(transaction.timestamp).toLocaleDateString() +
-                    ", " +
-                    new Date(transaction.timestamp).toLocaleTimeString()}
+                {formatDateTime(transaction.timestamp)}
             </td>
         </tr>
     );

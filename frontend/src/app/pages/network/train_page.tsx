@@ -6,6 +6,7 @@ import TrainBoard from "../../components/network/train_board";
 import TrainEditor from "../../components/network/train_editor";
 import TrainOwner from "../../components/network/train_owner";
 import Username from "../../components/users/username";
+import { formatDate, formatDateTime } from "../../utils/dates";
 
 const ACTIONS = {
     CREATED: "Enregistré",
@@ -49,16 +50,16 @@ export default function TrainPage() {
                     </li>
                     <li>
                         Enregistré le{" "}
-                        {new Date(train.created_at).toLocaleDateString()}
+                        {formatDate(train.created_at)}
                     </li>
                     {train.retired_at && (
                         <li>
                             Retiré le{" "}
-                            {new Date(train.retired_at).toLocaleDateString()}
+                            {formatDate(train.retired_at)}
                         </li>
                     )}
                 </ul>
-                <Link className="button" to="/trains">
+                <Link className="button button-quiet" to="/trains">
                     Tous les trains
                 </Link>
             </div>
@@ -80,9 +81,7 @@ export default function TrainPage() {
                             {history.map((h) => (
                                 <tr key={h.history_id}>
                                     <td>
-                                        {new Date(
-                                            h.created_at,
-                                        ).toLocaleString()}
+                                        {formatDateTime(h.created_at)}
                                     </td>
                                     <td>{ACTIONS[h.action]}</td>
                                     <td>{h.old_name ?? "-"}</td>

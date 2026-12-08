@@ -115,7 +115,7 @@ export default function PlatformsPanel({
                                                     </button>{" "}
                                                     <button
                                                         type="button"
-                                                        className="button"
+                                                        className="button button-quiet"
                                                         onClick={() =>
                                                             setEditing(null)
                                                         }
