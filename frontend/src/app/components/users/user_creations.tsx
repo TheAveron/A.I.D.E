@@ -31,7 +31,7 @@ export default function UserCreations({ userId }: { userId: number }) {
         projectList.length === 0;
 
     return (
-        <div className="snippet-container">
+        <div className="snippet-container creations-container">
             <h2>Réalisations</h2>
             {errors.map((e) => (
                 <p role="alert" key={e}>

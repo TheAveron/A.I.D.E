@@ -153,7 +153,7 @@ def reset_password(
         "password_reset",
         "Un administrateur a réinitialisé votre mot de passe : changez-le dès "
         "votre connexion.",
-        "/profile",
+        "/parametres",
     )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -185,7 +185,7 @@ def clear_profile(
         "profile_cleared",
         "Un administrateur a effacé le pseudo Minecraft et la présentation de "
         "votre profil.",
-        "/profile",
+        "/parametres",
     )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

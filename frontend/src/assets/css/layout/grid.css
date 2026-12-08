@@ -82,14 +82,17 @@
     border: 1px solid var(--border);
 }
 
-/* Own profile: identity and transactions on top, then offers */
-.user-page .user-container,
-.user-page .transactions-container {
-    grid-row: 1;
+/* A player's page: details and creations on top, then offers and trades */
+.information-container.player-page > .creations-container {
+    grid-column: 3 / span 2;
 }
 
-.user-page .offers-container {
-    grid-row: 2;
+.information-container.player-page:has(> .user-container)
+    > .transactions-container {
+    grid-column: 1 / -1;
+    padding: 0;
+    background: none;
+    border: 0;
 }
 
 /* The members card sets its own grid-column inline, hence !important below */

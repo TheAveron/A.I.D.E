@@ -8,6 +8,7 @@ import { FactionCurrencyRequests } from "./currency_requests";
 import { useMe } from "../../hooks/users/me";
 import { useRole } from "../../hooks/factions/role";
 import CurrencyHistoryTable from "./currency_history_table";
+import FormDialog from "../common/form_dialog";
 
 export default function CurrencyInfo() {
     const { factionid } = useParams();
@@ -63,27 +64,38 @@ export default function CurrencyInfo() {
                                         </span>
                                     </div>
                                 )}
-                                {canManage &&
-                                    currency.total_in_circulation !==
-                                        undefined && (
-                                        <UpdateCurrencyTotal
-                                            key={currency.total_in_circulation}
-                                            currencyId={currency.currency_id}
-                                            currentTotal={
-                                                currency.total_in_circulation
-                                            }
-                                            onUpdated={refresh}
-                                        />
-                                    )}
                                 {canManage && (
-                                    <CurrencySettings
-                                        key={`${currency.name}/${currency.symbol}`}
-                                        currencyId={currency.currency_id}
-                                        name={currency.name}
-                                        symbol={currency.symbol}
-                                        onChanged={refresh}
-                                        onDeleted={refresh}
-                                    />
+                                    <div className="currency-manage">
+                                        <FormDialog
+                                            label="Gérer la monnaie"
+                                            title="Gérer la monnaie"
+                                            buttonClassName="button button-quiet"
+                                        >
+                                            {currency.total_in_circulation !==
+                                                undefined && (
+                                                <UpdateCurrencyTotal
+                                                    key={
+                                                        currency.total_in_circulation
+                                                    }
+                                                    currencyId={
+                                                        currency.currency_id
+                                                    }
+                                                    currentTotal={
+                                                        currency.total_in_circulation
+                                                    }
+                                                    onUpdated={refresh}
+                                                />
+                                            )}
+                                            <CurrencySettings
+                                                key={`${currency.name}/${currency.symbol}`}
+                                                currencyId={currency.currency_id}
+                                                name={currency.name}
+                                                symbol={currency.symbol}
+                                                onChanged={refresh}
+                                                onDeleted={refresh}
+                                            />
+                                        </FormDialog>
+                                    </div>
                                 )}
                                 <div className="info-row">
                                     <span className="info-label">
