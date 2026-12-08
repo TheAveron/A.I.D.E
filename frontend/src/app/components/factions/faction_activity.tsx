@@ -16,7 +16,7 @@ export default function FactionActivity({ factionId }: { factionId: string }) {
     if (!isMember) return null;
 
     return (
-        <div className="snippet-container">
+        <div className="snippet-container activity-container">
             <h2>Activité</h2>
             <button type="button" className="button" onClick={refresh}>
                 Actualiser

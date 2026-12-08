@@ -50,10 +50,10 @@ export function DeleteFactionButton({
     };
 
     return (
-        <div className="info-row">
+        <div className="faction-delete">
             <button
                 type="button"
-                className="button"
+                className="button button-quiet button-danger"
                 disabled={loading}
                 onClick={onClick}
             >
