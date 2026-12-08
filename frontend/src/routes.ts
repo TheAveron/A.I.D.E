@@ -35,7 +35,10 @@ const aideRoutes = [
         ),
         route("admin", "./app/pages/admin/admin.tsx"),
 
-        route("faction/:factionid", "./app/pages/factions/faction_page.tsx"),
+        route(
+            "faction/:factionid/:tab?",
+            "./app/pages/factions/faction_page.tsx",
+        ),
         route(
             "faction/:factionid/documents/new",
             "./app/pages/factions/document_editor.tsx",

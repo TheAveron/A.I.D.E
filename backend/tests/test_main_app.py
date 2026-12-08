@@ -136,6 +136,26 @@ def test_files_of_the_frontend_build_are_served_not_index_html(
     )
 
 
+def test_pages_sharing_an_api_path_are_not_cached_for_the_api(
+    main_app, monkeypatch, tmp_path
+):
+    """/lines is both a page and an API route: a browser must not reuse the
+    cached page for the API call (the page crashed after a reload)."""
+    import main
+
+    client_dir = tmp_path / "build" / "client"
+    client_dir.mkdir(parents=True)
+    (client_dir / "index.html").write_text("<html>spa</html>")
+    monkeypatch.setattr(main, "frontend_dist_path", tmp_path / "build")
+
+    client = TestClient(main_app, raise_server_exceptions=False)
+    for path in ("/lines", "/factions"):
+        r = client.get(path, headers={"Accept": "text/html"})
+        assert r.text == "<html>spa</html>", path
+        assert "accept" in r.headers["vary"].lower(), path
+        assert r.headers["cache-control"] == "no-cache", path
+
+
 def test_unknown_paths_are_a_404_not_the_spa(main_app, monkeypatch, tmp_path):
     import main
 
