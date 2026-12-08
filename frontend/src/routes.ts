@@ -16,6 +16,7 @@ const aideRoutes = [
         route("contribuer", "./app/pages/contribution.tsx"),
         route("factions", "./app/pages/factions/factions.tsx"),
         route("profile", "./app/pages/users/profile.tsx"),
+        route("parametres", "./app/pages/users/settings.tsx"),
         route("offers", "./app/pages/offers/offers.tsx"),
         route("transactions", "./app/pages/offers/transactions.tsx"),
         route("notifications", "./app/pages/users/notifications.tsx"),

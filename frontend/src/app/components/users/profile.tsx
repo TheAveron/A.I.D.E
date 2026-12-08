@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useRole } from "../../hooks/factions/role";
 import { useFaction } from "../../hooks/factions/faction";
 
+/** A player's details: faction, role, Minecraft name, sign-up date, bio. */
 function Profile({ value }: { value: UserType }) {
     const profile = value;
 
@@ -21,32 +22,8 @@ function Profile({ value }: { value: UserType }) {
             {!factionError ? (
                 !factionLoading ? (
                     <>
-                        <div
-                            className="info-header"
-                            style={
-                                profile.is_admin ||
-                                profile.global_roles?.includes("train_admin") ||
-                                profile.global_roles?.includes("money_admin")
-                                    ? {
-                                          justifyContent: "space-between",
-                                      }
-                                    : {}
-                            }
-                        >
-                            <div className="info-title">{profile.username}</div>
-                            {profile.is_admin && (
-                                <div className="profile-role">
-                                    Administrateur
-                                </div>
-                            )}
-                            {profile.global_roles?.includes("train_admin") && (
-                                <div className="profile-role">Admin trains</div>
-                            )}
-                            {profile.global_roles?.includes("money_admin") && (
-                                <div className="profile-role">
-                                    Admin monnaies
-                                </div>
-                            )}
+                        <div className="info-header">
+                            <div className="info-title">Informations</div>
                         </div>
                         <div className="info-values">
                             {faction ? (

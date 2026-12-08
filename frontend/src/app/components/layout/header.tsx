@@ -249,12 +249,12 @@ function NotificationsLink({ count }: { count: number }) {
     );
 }
 
-/** The account menu: profile, administration (staff only), logout. */
+/** The account menu: profile, settings, administration (staff only), logout. */
 function AccountMenu() {
     const { user } = useMe();
     const { logout } = useAuth();
     const { pathname } = useLocation();
-    const active = ["/profile", "/admin"].includes(pathname);
+    const active = ["/profile", "/parametres", "/admin"].includes(pathname);
 
     return (
         <NavDropdown
@@ -285,6 +285,13 @@ function AccountMenu() {
                 aria-current={pathname === "/profile" ? "page" : undefined}
             >
                 Mon profil
+            </Link>
+            <Link
+                className="link"
+                to="/parametres"
+                aria-current={pathname === "/parametres" ? "page" : undefined}
+            >
+                Paramètres
             </Link>
             {!!user?.global_roles?.length && (
                 <Link
