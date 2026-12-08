@@ -14,12 +14,15 @@ export default function PageHeader({
     description,
     actions,
     section,
+    icon,
 }: {
     title: ReactNode;
     description?: ReactNode;
     actions?: ReactNode;
     /** Forced section ("admin"...); by default the one of the address. */
     section?: { id: string; label: string };
+    /** Replaces the section's icon (a faction's emblem...). */
+    icon?: ReactNode;
 }) {
     const { pathname } = useLocation();
     const current = section ?? findActive(pathname).section;
@@ -27,7 +30,7 @@ export default function PageHeader({
 
     return (
         <div className={`page-header page-header-${id}`}>
-            <SectionIcon section={id} className="page-header-icon" />
+            {icon ?? <SectionIcon section={id} className="page-header-icon" />}
             <div className="page-header-text">
                 {current && <p className="page-header-eyebrow">{current.label}</p>}
                 <h1>{title}</h1>

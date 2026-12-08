@@ -32,8 +32,11 @@ export default function FormDialog({
     label,
     title,
     children,
+    buttonClassName = "button",
 }: {
     label: string;
+    /** Classes of the button that opens it ("button button-quiet"...). */
+    buttonClassName?: string;
     title: string;
     /** The form; a function receives `close`, to shut the dialog once saved. */
     children: ReactNode | ((close: () => void) => ReactNode);
@@ -66,7 +69,7 @@ export default function FormDialog({
         <>
             <button
                 type="button"
-                className="button"
+                className={buttonClassName}
                 onClick={() => setOpen(true)}
             >
                 {label}
