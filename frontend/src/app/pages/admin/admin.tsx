@@ -10,6 +10,7 @@ import AdminOffers from "../../components/admin/admin_offers";
 import AdminTransactions from "../../components/admin/admin_transactions";
 import AdminUsers from "../../components/admin/admin_users";
 import PageHeader from "../../components/common/page_header";
+import ServerAnnouncements from "../../components/announcements/server_announcements";
 
 type Tab =
     | "apercu"
@@ -19,6 +20,7 @@ type Tab =
     | "transactions"
     | "monnaies"
     | "trains"
+    | "annonces"
     | "journal";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -71,6 +73,7 @@ export default function AdminPage() {
         ...(isAdmin || isTrainAdmin
             ? ([["trains", "Réseau ferré"]] as [Tab, string][])
             : []),
+        ...(isAdmin ? ([["annonces", "Annonces"]] as [Tab, string][]) : []),
         ["journal", "Journal"],
     ];
     const requested = params.get("onglet");
@@ -163,6 +166,9 @@ export default function AdminPage() {
                     <AdminCurrencies />
                 )}
                 {tab === "trains" && <AdminTrains isTrainAdmin={isTrainAdmin} />}
+                {tab === "annonces" && isAdmin && (
+                    <ServerAnnouncements manage />
+                )}
                 {tab === "journal" && <AdminAudit />}
             </div>
         </div>

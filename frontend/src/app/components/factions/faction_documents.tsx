@@ -34,7 +34,7 @@ export default function FactionDocuments({ factionId }: { factionId: string }) {
         !!role?.manage_docs && user?.faction_id === Number(factionId);
 
     return (
-        <div className="snippet-container">
+        <div className="snippet-container documents-container">
             <h2>Documents</h2>
             {canWrite && (
                 <Link

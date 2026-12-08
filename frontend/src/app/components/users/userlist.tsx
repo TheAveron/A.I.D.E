@@ -7,7 +7,6 @@ import { UpdateRole } from "../factions/updaterole";
 import { KickMemberButton } from "../factions/kickmember";
 import { TransferLeadershipButton } from "../factions/transferleadership";
 
-import type { CSSProperties } from "react";
 import { isLeaderRole } from "../../utils/roles";
 
 function RoleElement({
@@ -85,7 +84,7 @@ function RoleElement({
     );
 }
 
-function UsersTable({ state = false }: { state: boolean }) {
+function UsersTable() {
     const { factionid } = useParams();
     const { users, loading, error, refresh } = useMembers(factionid ?? null);
     const { user: current_user } = useMe();
@@ -99,14 +98,10 @@ function UsersTable({ state = false }: { state: boolean }) {
         myRole.faction_id === current_user.faction_id &&
         current_user.faction_id?.toString() === factionid;
 
-    const style: CSSProperties = { gridColumn: "2 / span 2" };
-    const nostyle: CSSProperties = { gridColumn: "1 / span 2" };
-
     return (
         <div
             id="user-list"
             className="snippet-container users-container"
-            style={state ? nostyle : style}
         >
             <div className="info-header">
                 <div className="info-title">Membres</div>

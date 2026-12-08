@@ -128,7 +128,11 @@ function RailwayArt({ lines }: { lines: LineType[] }) {
     );
 }
 
-/** The home page: what the site is, the network at a glance, its sections. */
+/**
+ * The home page. A visitor sees what the site is; a player sees their
+ * dashboard instead. Then the server's announcements, the figures and the
+ * sections, for both.
+ */
 function Home() {
     const { token } = useAuth();
     const loggedIn = !!token;
@@ -137,40 +141,44 @@ function Home() {
 
     return (
         <div className="home">
-            <section className="home-hero" aria-labelledby="home-title">
-                <div className="home-hero-text">
-                    <p className="home-eyebrow">
-                        <span className="home-block" aria-hidden="true" />
-                        Serveur Minecraft · saison actuelle
-                    </p>
-                    <h1 id="home-title">
-                        Cube Crusader
-                        <span>Age of Steam</span>
-                    </h1>
-                    <p className="home-lead">
-                        Fondez une faction, frappez votre monnaie, commercez avec
-                        les autres joueurs et reliez vos villes par le rail. Ce
-                        site accompagne le serveur : la carte en direct, le
-                        marché, le réseau ferré et toute la documentation.
-                    </p>
-                    <div className="home-actions">
-                        <Link className="button" to="/actual">
-                            Ouvrir la carte
-                        </Link>
-                        <Link className="button home-button-ghost" to="/network">
-                            Plan du réseau
-                        </Link>
-                        {!loggedIn && (
+            {loggedIn ? (
+                <Dashboard />
+            ) : (
+                <section className="home-hero" aria-labelledby="home-title">
+                    <div className="home-hero-text">
+                        <p className="home-eyebrow">
+                            <span className="home-block" aria-hidden="true" />
+                            Serveur Minecraft · saison actuelle
+                        </p>
+                        <h1 id="home-title">
+                            Cube Crusader
+                            <span>Age of Steam</span>
+                        </h1>
+                        <p className="home-lead">
+                            Fondez une faction, frappez votre monnaie,
+                            commercez avec les autres joueurs et reliez vos
+                            villes par le rail. Ce site accompagne le serveur :
+                            la carte en direct, le marché, le réseau ferré et
+                            toute la documentation.
+                        </p>
+                        <div className="home-actions">
+                            <Link className="button" to="/actual">
+                                Ouvrir la carte
+                            </Link>
+                            <Link
+                                className="button home-button-ghost"
+                                to="/network"
+                            >
+                                Plan du réseau
+                            </Link>
                             <Link className="home-login" to="/login">
                                 Se connecter pour tout voir →
                             </Link>
-                        )}
+                        </div>
                     </div>
-                </div>
-                <RailwayArt lines={lines} />
-            </section>
-
-            {loggedIn && <Dashboard />}
+                    <RailwayArt lines={lines} />
+                </section>
+            )}
 
             <ServerAnnouncements />
 

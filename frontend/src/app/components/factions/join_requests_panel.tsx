@@ -39,7 +39,7 @@ export default function JoinRequestsPanel({
     };
 
     return (
-        <div className="snippet-container">
+        <div className="snippet-container join-requests-container">
             <h2>Demandes d'adhésion</h2>
             {error && <p role="alert">{error}</p>}
             {actionError && <p role="alert">{actionError}</p>}

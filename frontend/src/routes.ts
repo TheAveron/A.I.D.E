@@ -16,6 +16,7 @@ const aideRoutes = [
         route("contribuer", "./app/pages/contribution.tsx"),
         route("factions", "./app/pages/factions/factions.tsx"),
         route("profile", "./app/pages/users/profile.tsx"),
+        route("parametres", "./app/pages/users/settings.tsx"),
         route("offers", "./app/pages/offers/offers.tsx"),
         route("transactions", "./app/pages/offers/transactions.tsx"),
         route("notifications", "./app/pages/users/notifications.tsx"),
@@ -34,7 +35,10 @@ const aideRoutes = [
         ),
         route("admin", "./app/pages/admin/admin.tsx"),
 
-        route("faction/:factionid", "./app/pages/factions/faction_page.tsx"),
+        route(
+            "faction/:factionid/:tab?",
+            "./app/pages/factions/faction_page.tsx",
+        ),
         route(
             "faction/:factionid/documents/new",
             "./app/pages/factions/document_editor.tsx",

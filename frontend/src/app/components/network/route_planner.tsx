@@ -71,6 +71,7 @@ export default function RoutePlanner({ lines }: { lines: LineType[] }) {
                 </label>
                 <button
                     type="button"
+                    className="button button-quiet"
                     disabled={from === "" && to === ""}
                     onClick={() => {
                         setFrom(to);
