@@ -1,5 +1,5 @@
 import axios from "axios";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import FormDialog from "../common/form_dialog";
 import AnnouncementForm from "./announcement_form";
@@ -10,7 +10,8 @@ import type { AnnouncementType } from "../../types/announcements";
 /**
  * A list of announcements, pinned first. `canManage` adds the buttons to
  * write, edit and delete (the server checks the rights again). `factionId`
- * null: announcements for the whole server.
+ * null: announcements for the whole server. `limit` shows only the first
+ * ones, with a button for the rest; `footer` goes under the list.
  */
 export default function AnnouncementBoard({
     title,
@@ -19,6 +20,8 @@ export default function AnnouncementBoard({
     error,
     canManage,
     onChange,
+    limit,
+    footer,
 }: {
     title: string;
     factionId: number | null;
@@ -26,8 +29,16 @@ export default function AnnouncementBoard({
     error: string | null;
     canManage: boolean;
     onChange: () => void;
+    limit?: number;
+    footer?: ReactNode;
 }) {
     const [actionError, setActionError] = useState("");
+    const [showAll, setShowAll] = useState(false);
+    const hidden =
+        limit !== undefined && !showAll
+            ? Math.max(announcements.length - limit, 0)
+            : 0;
+    const shown = hidden ? announcements.slice(0, limit) : announcements;
 
     const remove = async (announcement: AnnouncementType) => {
         if (!window.confirm(`Supprimer l'annonce « ${announcement.title} » ?`))
@@ -69,7 +80,7 @@ export default function AnnouncementBoard({
                 <p className="empty-state">Aucune annonce.</p>
             ) : (
                 <div className="announcement-list">
-                    {announcements.map((a) => {
+                    {shown.map((a) => {
                         const expired =
                             a.ends_at !== null &&
                             new Date(a.ends_at) <= new Date();
@@ -123,7 +134,7 @@ export default function AnnouncementBoard({
                                         </FormDialog>
                                         <button
                                             type="button"
-                                            className="button"
+                                            className="button button-quiet button-danger"
                                             onClick={() => remove(a)}
                                         >
                                             Supprimer
@@ -135,6 +146,18 @@ export default function AnnouncementBoard({
                     })}
                 </div>
             )}
+            {hidden > 0 && (
+                <button
+                    type="button"
+                    className="button button-quiet announcement-more"
+                    onClick={() => setShowAll(true)}
+                >
+                    {hidden === 1
+                        ? "Voir l'annonce plus ancienne"
+                        : `Voir les ${hidden} annonces plus anciennes`}
+                </button>
+            )}
+            {footer}
         </div>
     );
 }
