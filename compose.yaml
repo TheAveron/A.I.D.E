@@ -12,13 +12,15 @@ name: aide-dev
 
 services:
   db:
-    image: postgres:17
+    image: postgres:19
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-aide}
       POSTGRES_USER: ${POSTGRES_USER:-aide}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aide}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # Since PostgreSQL 18 the image keeps its data in a versioned subfolder
+      # (/var/lib/postgresql/19/docker): mount the parent, not .../data.
+      - db-data:/var/lib/postgresql
     ports:
       # 5433 on the host so it doesn't clash with a local PostgreSQL.
       - "127.0.0.1:${AIDE_DB_PORT:-5433}:5432"

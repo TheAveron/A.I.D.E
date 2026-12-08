@@ -1,5 +1,5 @@
 # Development image of the backend (see compose.yaml). Not used in production.
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
