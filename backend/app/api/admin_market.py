@@ -14,7 +14,9 @@ from ..core import require_global_role
 from ..crud import audit
 from ..crud import currencies as currency_crud
 from ..crud import faction as faction_crud
+from ..crud import faction_event
 from ..crud import offer as offer_crud
+from ..crud.faction_event import FactionEventKind
 from ..crud.notification import members_with_permission, notify_many
 from ..crud.offer_history import create_offer_history
 from ..database import (Currency, Faction, GlobalRoleName, JoinRequest,
@@ -112,6 +114,14 @@ def cancel_offer(
         actor_user_id=admin.user_id,
         notes=f"Cancelled by an administrator: {body.reason}"[:500],
         commit=False,
+    )
+    # The faction's feed says "an administrator", like the notification
+    faction_event.record(
+        db,
+        offer.faction_id,
+        FactionEventKind.OFFER_CANCELLED_BY_ADMIN,
+        target_name=offer.item_description,
+        detail=body.reason,
     )
     audit.record(
         db,

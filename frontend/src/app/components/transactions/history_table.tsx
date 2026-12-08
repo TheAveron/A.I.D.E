@@ -5,6 +5,7 @@ import { Offername } from "../offers/offername";
 import { useMemo } from "react";
 import { Pagination } from "../common/pagination";
 import { usePagination } from "../../hooks/common/pagination";
+import ExportCsvButton from "../common/export_button";
 
 export default function HistoryTable({
     factionId,
@@ -39,9 +40,24 @@ export default function HistoryTable({
         setPage,
     } = usePagination(sortedHistories, HistoriesPerPage);
 
+    // The same filters as the list: the file holds what the table shows
+    const exportParams = new URLSearchParams();
+    if (factionId !== undefined) {
+        exportParams.append("actor_faction_id", factionId);
+    }
+    if (userId !== undefined) exportParams.append("actor_user_id", userId);
+
     return (
         <div className="snippet-container history-container">
-            <h2>Historique des offres</h2>
+            <div className="info-header">
+                <h2>Historique des offres</h2>
+                {!!offerHistories?.length && (
+                    <ExportCsvButton
+                        url={`/history/export?${exportParams.toString()}`}
+                        fallbackName="historique_offres.csv"
+                    />
+                )}
+            </div>
             <div className="table-container">
                 <table>
                     <thead>

@@ -9,14 +9,16 @@ from ..core import get_current_user
 from ..crud import audit
 from ..crud import faction as faction_crud
 from ..crud import faction_emblem as emblem_crud
+from ..crud import faction_event
 from ..crud import faction_role as faction_role_crud
 from ..crud import normalize
+from ..crud.faction_event import FactionEventKind
 from ..crud.notification import notify
 from ..database import User, get_db
 from ..misc import (DEPUTY_ROLE_NAME, LEADER_ROLE_NAME, FactionPermission,
                     check_faction_permission)
-from ..schemas import (FactionCreate, FactionOut, FactionUpdate,
-                       LeadershipTransfer)
+from ..schemas import (FactionCreate, FactionEventOut, FactionOut,
+                       FactionUpdate, LeadershipTransfer)
 from .documentation import archive_faction_folder, move_faction_folder
 
 logger = logging.getLogger("aide")
@@ -85,7 +87,13 @@ def create_faction(
 
     _check_name_usable(db, faction_data.name)
 
-    return faction_crud.create_faction(db, faction_data, user.user_id)
+    faction = faction_crud.create_faction(db, faction_data, user.user_id)
+    faction_event.record(
+        db, faction.faction_id, FactionEventKind.FACTION_CREATED, actor=user
+    )
+    db.commit()
+    db.refresh(faction)
+    return faction
 
 
 @router.get("/list", response_model=list[FactionOut], status_code=status.HTTP_200_OK)
@@ -111,6 +119,35 @@ def get_faction(faction_id: int, db: Session = Depends(get_db)):
     if not faction:
         raise HTTPException(status_code=404, detail="Faction not found")
     return faction
+
+
+@router.get("/{faction_id}/activity", response_model=list[FactionEventOut])
+def faction_activity(
+    faction_id: int,
+    before: Annotated[int | None, Query(ge=1)] = None,
+    limit: Annotated[int, Query(ge=1, le=faction_event.MAX_PAGE)] = 50,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list:
+    """What happened in the caller's own faction, newest first.
+
+    Members only. Join requests are only listed for the members who handle
+    members. Page with `before` = the event_id of the last event received.
+    """
+    if current_user.faction_id != faction_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the faction's members can read its activity",
+        )
+    role = current_user.role
+    handles_members = bool(
+        role is not None
+        and role.faction_id == faction_id
+        and role.has_permission(FactionPermission.HANDLE_MEMBERS.value)
+    )
+    return faction_event.list_events(
+        db, faction_id, include_restricted=handles_members, before=before, limit=limit
+    )
 
 
 @router.put(
@@ -158,6 +195,8 @@ def update_faction(
 
     old_name = faction.name
     approval_before = bool(faction.is_approved)
+    description_before = faction.description
+    admission_before = bool(faction.requires_approval)
     # The documents folder is named after the faction: it moves with it, and goes back if the database refuses the rename.
     moved = (
         new_name is not None
@@ -174,6 +213,15 @@ def update_faction(
         if isinstance(e, ValueError):
             raise HTTPException(status_code=400, detail=str(e))
         raise
+    _record_settings_changes(
+        db,
+        updated_faction,
+        current_user,
+        old_name=old_name,
+        description_before=description_before,
+        admission_before=admission_before,
+        approval_before=approval_before,
+    )
     if bool(updated_faction.is_approved) != approval_before:
         audit.record(
             db,
@@ -187,8 +235,54 @@ def update_faction(
             updated_faction.faction_id,
             updated_faction.name,
         )
-        db.commit()
+    db.commit()
+    db.refresh(updated_faction)
     return updated_faction
+
+
+def _record_settings_changes(
+    db: Session,
+    faction,
+    actor: User,
+    old_name: str,
+    description_before: str | None,
+    admission_before: bool,
+    approval_before: bool,
+) -> None:
+    """Put what an update changed in the faction's activity feed."""
+    fid = faction.faction_id
+    if faction.name != old_name:
+        faction_event.record(
+            db,
+            fid,
+            FactionEventKind.FACTION_RENAMED,
+            actor=actor,
+            target_name=faction.name,
+            detail=old_name,
+        )
+    if faction.description != description_before:
+        faction_event.record(
+            db, fid, FactionEventKind.FACTION_DESCRIPTION_CHANGED, actor=actor
+        )
+    if bool(faction.requires_approval) != admission_before:
+        faction_event.record(
+            db,
+            fid,
+            FactionEventKind.FACTION_ADMISSION_CHANGED,
+            actor=actor,
+            detail="on_request" if faction.requires_approval else "open",
+        )
+    if bool(faction.is_approved) != approval_before:
+        # Given by the staff: the feed names no administrator.
+        faction_event.record(
+            db,
+            fid,
+            (
+                FactionEventKind.FACTION_APPROVED
+                if faction.is_approved
+                else FactionEventKind.FACTION_UNAPPROVED
+            ),
+        )
 
 
 @router.post("/transfer/{faction_id}", response_model=FactionOut)
@@ -244,6 +338,13 @@ def transfer_leadership(
 
     successor.role_id = leader_role.role_id
     current_user.role_id = former_role.role_id
+    faction_event.record(
+        db,
+        faction.faction_id,
+        FactionEventKind.LEADERSHIP_TRANSFERRED,
+        actor=current_user,
+        target_user=successor,
+    )
     notify(
         db,
         successor.user_id,
