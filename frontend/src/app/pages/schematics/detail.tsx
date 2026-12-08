@@ -19,6 +19,7 @@ import {
     previewProblem,
 } from "../../utils/schematics";
 import type { SchematicType } from "../../types/schematics";
+import { formatDate, formatDateTime } from "../../utils/dates";
 
 export default function SchematicPage() {
     const { schematicid } = useParams();
@@ -30,7 +31,7 @@ export default function SchematicPage() {
             <div className="information-container">
                 <div className="snippet-container">
                     <p role="alert">{error}</p>
-                    <Link className="button" to="/schematiques">
+                    <Link className="button button-quiet" to="/schematiques">
                         Retour à la galerie
                     </Link>
                 </div>
@@ -69,7 +70,7 @@ export default function SchematicPage() {
             <div className="snippet-container schematics-wide">
                 <div className="offers-header">
                     <h2>{schematic.title}</h2>
-                    <Link className="button" to="/schematiques">
+                    <Link className="button button-quiet" to="/schematiques">
                         Galerie
                     </Link>
                 </div>
@@ -99,11 +100,11 @@ export default function SchematicPage() {
                                     <dt>Dimensions</dt>
                                     <dd>{formatSize(current)} blocs (x × y × z)</dd>
                                     <dt>Blocs</dt>
-                                    <dd>{current.block_count.toLocaleString()}</dd>
+                                    <dd>{current.block_count.toLocaleString("fr-FR")}</dd>
                                     <dt>Version</dt>
                                     <dd>
                                         v{current.number} du{" "}
-                                        {new Date(current.uploaded_at).toLocaleDateString()}
+                                        {formatDate(current.uploaded_at)}
                                     </dd>
                                 </>
                             )}
@@ -161,13 +162,13 @@ export default function SchematicPage() {
                             {schematic.versions.map((v) => (
                                 <tr key={v.number}>
                                     <td>v{v.number}</td>
-                                    <td>{new Date(v.uploaded_at).toLocaleString()}</td>
+                                    <td>{formatDateTime(v.uploaded_at)}</td>
                                     <td>{v.uploaded_by_name ?? "-"}</td>
                                     <td>
                                         {formatSize(v)}
                                         <br />
                                         <small>
-                                            {v.block_count.toLocaleString()} blocs ·{" "}
+                                            {v.block_count.toLocaleString("fr-FR")} blocs ·{" "}
                                             {formatBytes(v.size_bytes)}
                                         </small>
                                     </td>
@@ -436,7 +437,7 @@ function ManagePanel({
                 <h3>Supprimer</h3>
                 <button
                     type="button"
-                    className="button button-danger"
+                    className="button button-quiet button-danger"
                     disabled={busy}
                     onClick={() => void remove()}
                 >

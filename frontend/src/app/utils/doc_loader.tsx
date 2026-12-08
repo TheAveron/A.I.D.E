@@ -159,7 +159,7 @@ function DocuLoader({ url, linkBase, withTitle = false }: DocParams) {
                         <p>{error}</p>
                         <button
                             type="button"
-                            className="button"
+                            className="button button-quiet"
                             onClick={() => setRetryKey((value) => value + 1)}
                         >
                             Réessayer

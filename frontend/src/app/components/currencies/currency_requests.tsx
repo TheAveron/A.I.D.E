@@ -75,7 +75,7 @@ export function FactionCurrencyRequests({
                                 )}{" "}
                                 <button
                                     type="button"
-                                    className="button"
+                                    className="button button-quiet button-danger"
                                     disabled={actions.loading}
                                     onClick={() =>
                                         after(actions.refuse(r.request_id))
@@ -87,7 +87,7 @@ export function FactionCurrencyRequests({
                         ) : (
                             <button
                                 type="button"
-                                className="button"
+                                className="button button-quiet button-danger"
                                 disabled={actions.loading}
                                 onClick={() =>
                                     after(actions.withdraw(r.request_id))

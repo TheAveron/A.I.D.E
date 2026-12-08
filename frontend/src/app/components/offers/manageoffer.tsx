@@ -175,7 +175,7 @@ export function ManageOfferButtons({
                     </button>{" "}
                     <button
                         type="button"
-                        className="button"
+                        className="button button-quiet"
                         disabled={loading}
                         onClick={() => setEditing(false)}
                     >
@@ -186,7 +186,7 @@ export function ManageOfferButtons({
                 <>
                     <button
                         type="button"
-                        className="button"
+                        className="button button-quiet"
                         disabled={loading}
                         onClick={open}
                     >
@@ -194,7 +194,7 @@ export function ManageOfferButtons({
                     </button>{" "}
                     <button
                         type="button"
-                        className="button"
+                        className="button button-quiet button-danger"
                         disabled={loading}
                         onClick={cancel}
                     >

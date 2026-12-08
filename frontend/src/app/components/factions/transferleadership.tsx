@@ -49,7 +49,7 @@ export function TransferLeadershipButton({
         <>
             <button
                 type="button"
-                className="button"
+                className="button button-quiet"
                 disabled={loading}
                 onClick={onClick}
             >

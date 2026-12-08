@@ -114,7 +114,7 @@ function EmblemField({
                 {emblemUrl && (
                     <button
                         type="button"
-                        className="button"
+                        className="button button-quiet button-danger"
                         disabled={busy}
                         onClick={() => void remove()}
                     >
@@ -262,7 +262,7 @@ export function FactionEditor({
             </button>{" "}
             <button
                 type="button"
-                className="button"
+                className="button button-quiet"
                 disabled={saving}
                 onClick={() => onDone(false)}
             >

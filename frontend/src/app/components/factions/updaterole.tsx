@@ -103,7 +103,7 @@ export function UpdateRole({
 
     return (
         <div>
-            <button type="button" className="button" onClick={openModal}>
+            <button type="button" className="button button-quiet" onClick={openModal}>
                 Changer le rôle
             </button>
 

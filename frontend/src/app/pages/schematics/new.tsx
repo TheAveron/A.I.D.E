@@ -146,7 +146,7 @@ export default function SchematicNewPage() {
                         <button type="submit" className="button" disabled={saving}>
                             {saving ? "Envoi…" : "Déposer"}
                         </button>
-                        <Link className="button" to="/schematiques">
+                        <Link className="button button-quiet" to="/schematiques">
                             Annuler
                         </Link>
                     </div>

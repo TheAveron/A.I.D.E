@@ -6,6 +6,7 @@ import AnnouncementForm from "./announcement_form";
 import AnnouncementText from "./announcement_text";
 import { getErrorMessage } from "../../utils/apierror";
 import type { AnnouncementType } from "../../types/announcements";
+import { formatDate, formatDateTime } from "../../utils/dates";
 
 /**
  * A list of announcements, pinned first. `canManage` adds the buttons to
@@ -106,13 +107,11 @@ export default function AnnouncementBoard({
                                 </h3>
                                 <p className="announcement-meta">
                                     {a.author_name ?? "Compte supprimé"} ·{" "}
-                                    {new Date(
-                                        a.created_at,
-                                    ).toLocaleDateString()}
+                                    {formatDate(a.created_at)}
                                     {a.ends_at &&
                                         (expired
                                             ? " · expirée"
-                                            : ` · jusqu'au ${new Date(a.ends_at).toLocaleString()}`)}
+                                            : ` · jusqu'au ${formatDateTime(a.ends_at)}`)}
                                 </p>
                                 <AnnouncementText content={a.content} />
                                 {canManage && (
