@@ -35,5 +35,5 @@ from .station import (PlatformCreate, PlatformOut, PlatformUpdate,
 from .train import (LineCreate, LineOut, LineUpdate, StopsUpdate, TrainCreate,
                     TrainHistoryOut, TrainOut, TrainUpdate)
 from .transaction import TransactionCreate, TransactionOut
-from .user import (PasswordChange, UserCreate, UserFull, UserLogin, UserOut,
-                   UserPublic, UserUpdate)
+from .user import (PasswordChange, ProfileUpdate, UserCreate, UserFull,
+                   UserLogin, UserOut, UserPublic, UserUpdate)

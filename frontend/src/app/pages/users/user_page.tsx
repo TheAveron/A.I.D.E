@@ -4,6 +4,7 @@ import { useUser } from "../../hooks/users/user";
 import { useMe } from "../../hooks/users/me";
 
 import Profile from "../../components/users/profile";
+import UserCreations from "../../components/users/user_creations";
 import OfferList from "../../components/offers/offerslist";
 import TransactionsTable from "../../components/transactions/transaction_table";
 
@@ -33,6 +34,7 @@ function UserPage() {
             )}
             {user && (
                 <>
+                    <UserCreations userId={user.user_id} />
                     <TransactionsTable
                         userId={user.user_id.toString()}
                         hideWhenEmpty={me?.user_id !== user.user_id}

@@ -105,3 +105,10 @@ form.info-row .button {
 form.info-row [role="alert"] {
     flex-basis: 100%;
 }
+
+/* A player's presentation, as typed (see components/users/profile.tsx) */
+.profile-bio {
+    margin: 0.5rem 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

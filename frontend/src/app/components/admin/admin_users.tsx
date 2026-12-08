@@ -83,7 +83,7 @@ function PasswordReset({
     );
 }
 
-/** Accounts: search, global roles, faction removal, password reset. */
+/** Accounts: search, global roles, faction removal, password reset, profile moderation. */
 export default function AdminUsers() {
     const [search, setSearch] = useState("");
     const [role, setRole] = useState("");
@@ -137,6 +137,20 @@ export default function AdminUsers() {
         return run(
             () => axios.post(`/admin/users/${user.user_id}/detach`),
             `✅ ${user.username} n'a plus de faction`,
+        );
+    };
+
+    const clearProfile = (user: AdminUserType) => {
+        if (
+            !window.confirm(
+                `Effacer le pseudo Minecraft et la présentation de ${user.username} ?`,
+            )
+        ) {
+            return;
+        }
+        return run(
+            () => axios.delete(`/admin/users/${user.user_id}/profile`),
+            `✅ Profil de ${user.username} effacé`,
         );
     };
 
@@ -254,6 +268,13 @@ export default function AdminUsers() {
                                                 user={u}
                                                 onDone={setMessage}
                                             />{" "}
+                                            <button
+                                                type="button"
+                                                className="button"
+                                                onClick={() => clearProfile(u)}
+                                            >
+                                                Effacer le profil
+                                            </button>{" "}
                                             {/* A leader hands over first (409) */}
                                             {u.faction_name &&
                                                 u.faction_name !==

@@ -159,6 +159,38 @@ def reset_password(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.delete("/users/{user_id}/profile", status_code=status.HTTP_204_NO_CONTENT)
+def clear_profile(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(_admin_only),
+):
+    """Erase a player's declared Minecraft name and presentation (moderation)."""
+    user = _target_user(db, user_id)
+    if user.mc_username is None and user.bio is None:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    user.mc_username = None
+    user.bio = None
+    audit.record(
+        db,
+        admin,
+        audit.AuditAction.PROFILE_CLEARED,
+        "user",
+        user.user_id,
+        user.username,
+    )
+    notify(
+        db,
+        user.user_id,
+        "profile_cleared",
+        "Un administrateur a effacé le pseudo Minecraft et la présentation de "
+        "votre profil.",
+        "/profile",
+    )
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/users/{user_id}/detach", response_model=AdminUserOut)
 def remove_from_faction(
     user_id: int,
