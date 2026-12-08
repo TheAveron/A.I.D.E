@@ -130,6 +130,13 @@ class SchematicOut(SchematicSummary):
     can_review: bool  # the viewer may grant the "compliant" badge
 
 
+class MaterialCount(BaseModel):
+    """One kind of block of a version: "minecraft:iron_block" x 64."""
+
+    name: str
+    count: int
+
+
 class TagCount(BaseModel):
     tag: str
     count: int

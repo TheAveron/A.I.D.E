@@ -4,6 +4,7 @@ import {
     useNotificationActions,
     useNotifications,
 } from "../../hooks/users/notifications";
+import { formatDateTime } from "../../utils/dates";
 
 /** The logged-in user's notifications, newest first. */
 export default function NotificationsPage() {
@@ -45,7 +46,7 @@ export default function NotificationsPage() {
                                 }}
                             >
                                 <small>
-                                    {new Date(n.created_at).toLocaleString()}
+                                    {formatDateTime(n.created_at)}
                                 </small>{" "}
                                 {n.link ? (
                                     <Link
@@ -63,7 +64,7 @@ export default function NotificationsPage() {
                                 {!n.is_read && (
                                     <button
                                         type="button"
-                                        className="button"
+                                        className="button button-quiet"
                                         onClick={() =>
                                             markRead(n.notification_id)
                                         }

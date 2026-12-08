@@ -41,6 +41,8 @@ class AdminFactionOut(BaseModel):
     member_count: int
     created_at: UTCDatetime
     deleted_at: Optional[UTCDatetime] = None
+    color: Optional[str] = None
+    emblem_url: Optional[str] = None
 
 
 class AdminPasswordReset(BaseModel):

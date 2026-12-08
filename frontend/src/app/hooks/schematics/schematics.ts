@@ -3,6 +3,7 @@ import axios from "axios";
 
 import { useApiGet } from "../../utils/useapiget";
 import type {
+    MaterialType,
     SchematicFilters,
     SchematicSummaryType,
     SchematicType,
@@ -35,6 +36,20 @@ export function useSchematic(schematicId: string | undefined) {
         "Erreur lors du chargement du schematic",
     );
     return { schematic: data, loading, error, refresh };
+}
+
+/** The blocks needed to build a version, the most used first. */
+export function useSchematicMaterials(
+    schematicId: number,
+    number: number | null,
+) {
+    const { data, loading, error } = useApiGet<MaterialType[]>(
+        number === null
+            ? null
+            : `/schematics/${schematicId}/versions/${number}/materials`,
+        "Erreur lors du chargement des matériaux",
+    );
+    return { materials: data, loading, error };
 }
 
 /** The tags in use, the most used first. */

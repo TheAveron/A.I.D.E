@@ -165,7 +165,7 @@ function SchematicCard({ schematic }: { schematic: SchematicSummaryType }) {
                     {v?.compliant && <ComplianceBadge />}
                     {v && (
                         <p className="schematic-meta">
-                            {formatSize(v)} · {v.block_count.toLocaleString()}{" "}
+                            {formatSize(v)} · {v.block_count.toLocaleString("fr-FR")}{" "}
                             blocs
                             {schematic.version_count > 1 &&
                                 ` · v${v.number}`}

@@ -153,7 +153,39 @@ def reset_password(
         "password_reset",
         "Un administrateur a réinitialisé votre mot de passe : changez-le dès "
         "votre connexion.",
-        "/profile",
+        "/parametres",
+    )
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/users/{user_id}/profile", status_code=status.HTTP_204_NO_CONTENT)
+def clear_profile(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(_admin_only),
+):
+    """Erase a player's declared Minecraft name and presentation (moderation)."""
+    user = _target_user(db, user_id)
+    if user.mc_username is None and user.bio is None:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    user.mc_username = None
+    user.bio = None
+    audit.record(
+        db,
+        admin,
+        audit.AuditAction.PROFILE_CLEARED,
+        "user",
+        user.user_id,
+        user.username,
+    )
+    notify(
+        db,
+        user.user_id,
+        "profile_cleared",
+        "Un administrateur a effacé le pseudo Minecraft et la présentation de "
+        "votre profil.",
+        "/parametres",
     )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -232,6 +264,8 @@ def list_all_factions(
             member_count=counts.get(f.faction_id, 0),
             created_at=f.created_at,
             deleted_at=f.deleted_at,
+            color=f.color,
+            emblem_url=f.emblem_url,
         )
         for f in factions
     ]

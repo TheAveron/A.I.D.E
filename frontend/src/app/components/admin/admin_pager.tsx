@@ -14,7 +14,7 @@ export default function AdminPager({
         <div className="pagination-controls">
             <button
                 type="button"
-                className="button"
+                className="button button-quiet"
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
             >
@@ -23,7 +23,7 @@ export default function AdminPager({
             <span>Page {page}</span>
             <button
                 type="button"
-                className="button"
+                className="button button-quiet"
                 disabled={count < ADMIN_PAGE}
                 onClick={() => setPage(page + 1)}
             >

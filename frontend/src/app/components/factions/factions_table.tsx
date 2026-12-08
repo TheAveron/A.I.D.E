@@ -5,6 +5,7 @@ import { useRole } from "../../hooks/factions/role";
 import { UpdateFactionButton } from "./joinfaction";
 import { RequestJoinButton } from "./requestjoin";
 import { isLeaderRole } from "../../utils/roles";
+import FactionEmblem from "./faction_emblem";
 
 type Props = {
     factions: FactionType[];
@@ -88,7 +89,13 @@ export default function FactionTable({
                                     <td>
                                         <Link
                                             to={`/faction/${faction.faction_id}`}
+                                            className="faction-name-with-emblem"
                                         >
+                                            <FactionEmblem
+                                                name={faction.name}
+                                                color={faction.color}
+                                                emblemUrl={faction.emblem_url}
+                                            />
                                             {faction.name}
                                         </Link>
                                     </td>

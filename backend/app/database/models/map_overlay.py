@@ -71,6 +71,11 @@ class MapTerritory(Base):
         return self.faction.name if self.faction else None
 
     @property
+    def faction_color(self) -> Optional[str]:
+        """The owning faction's colour: the default of an uncoloured territory."""
+        return self.faction.color if self.faction else None
+
+    @property
     def owner_name(self) -> Optional[str]:
         if self.faction_id is not None:
             return self.faction_name

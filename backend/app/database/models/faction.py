@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import (Boolean, DateTime, ForeignKey, Integer, LargeBinary,
+                        String, Text)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import expression
 
@@ -36,6 +37,14 @@ class Faction(Base):
     requires_approval: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=expression.false(), nullable=False
     )
+
+    # "#rrggbb": the faction's colour, also the default of its territories
+    color: Mapped[Optional[str]] = mapped_column(String(7), nullable=True)
+
+    # The emblem image is in faction_emblems (kept out of every faction
+    # query). This random token changes with each new image, so its address
+    # changes too and browsers may cache it; None: no emblem.
+    emblem_token: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False
@@ -77,6 +86,12 @@ class Faction(Base):
     )
 
     @property
+    def emblem_url(self) -> Optional[str]:
+        if not self.emblem_token:
+            return None
+        return f"/factions/emblem/{self.faction_id}?v={self.emblem_token}"
+
+    @property
     def currency(self):
         """The currency this faction uses, or None."""
         return self.currency_link.currency if self.currency_link else None
@@ -87,3 +102,21 @@ class Faction(Base):
 
     def __str__(self) -> str:
         return self.name
+
+
+class FactionEmblem(Base):
+    """A faction's emblem: an image checked by its content (PNG, JPEG or
+    WebP), stored in the database so that backups and restores carry it."""
+
+    __tablename__ = "faction_emblems"
+
+    faction_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("factions.faction_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    media_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
