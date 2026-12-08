@@ -4,20 +4,33 @@ import { useRole } from "../../hooks/factions/role";
 import { ApprovalToggle } from "./approvaltoggle";
 import { DeleteFactionButton } from "./deletefaction";
 import { FactionEditor } from "./faction_editor";
+import FactionEmblem from "./faction_emblem";
 import { useState } from "react";
 import { isLeaderRole } from "../../utils/roles";
 
 function FactionHead({
     faction_name,
+    color,
+    emblemUrl,
     onEdit,
 }: {
     faction_name: string;
+    color: string | null;
+    emblemUrl: string | null;
     // Shown only to those who may change the faction (null: nobody here)
     onEdit: (() => void) | null;
 }) {
     return (
         <div className={"info-header" + (onEdit ? " editable" : "")}>
-            <div className="info-title">{faction_name}</div>
+            <div className="info-title faction-name-with-emblem">
+                <FactionEmblem
+                    name={faction_name}
+                    color={color}
+                    emblemUrl={emblemUrl}
+                    size="large"
+                />
+                <span>{faction_name}</span>
+            </div>
             {onEdit && (
                 <button type="button" className="button" onClick={onEdit}>
                     Modifier
@@ -57,6 +70,8 @@ export default function FactionInfo({
                         <>
                             <FactionHead
                                 faction_name={faction.name}
+                                color={faction.color}
+                                emblemUrl={faction.emblem_url}
                                 onEdit={
                                     canEdit && !editing
                                         ? () => setEditing(true)
@@ -69,6 +84,9 @@ export default function FactionInfo({
                                     factionId={faction.faction_id}
                                     name={faction.name}
                                     description={faction.description}
+                                    color={faction.color}
+                                    emblemUrl={faction.emblem_url}
+                                    onEmblemChanged={refresh}
                                     onDone={(changed) => {
                                         setEditing(false);
                                         if (changed) refresh();
