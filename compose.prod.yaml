@@ -24,7 +24,7 @@ services:
   db:
     <<: *hardening
     # Pinned version and digest; Dependabot proposes updates.
-    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     # Only what the entrypoint needs to set up the data folder and switch to
     # the postgres user.
     cap_drop: [ALL]
@@ -43,7 +43,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-aide}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.prod}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # Since PostgreSQL 18 the image keeps its data in a versioned subfolder
+      # (/var/lib/postgresql/19/docker): mount the parent, not .../data.
+      - db-data:/var/lib/postgresql
     # No published port: only the backend reaches the database.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
