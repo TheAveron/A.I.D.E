@@ -1,6 +1,7 @@
 import { useFactionActivity } from "../../hooks/factions/activity";
 import { useMe } from "../../hooks/users/me";
 import { describeFactionEvent } from "../../utils/factionevents";
+import { formatDateTime } from "../../utils/dates";
 
 /**
  * What happened in the faction (members, roles, offers, documents), for its
@@ -18,7 +19,7 @@ export default function FactionActivity({ factionId }: { factionId: string }) {
     return (
         <div className="snippet-container">
             <h2>Activité</h2>
-            <button type="button" className="button" onClick={refresh}>
+            <button type="button" className="button button-quiet" onClick={refresh}>
                 Actualiser
             </button>
             {error && <p role="alert">{error}</p>}
@@ -45,9 +46,7 @@ export default function FactionActivity({ factionId }: { factionId: string }) {
                             events.map((event) => (
                                 <tr key={event.event_id}>
                                     <td>
-                                        {new Date(
-                                            event.created_at,
-                                        ).toLocaleString()}
+                                        {formatDateTime(event.created_at)}
                                     </td>
                                     <td>{describeFactionEvent(event)}</td>
                                 </tr>

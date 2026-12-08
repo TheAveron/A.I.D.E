@@ -210,11 +210,6 @@ a.tag:hover {
     color: var(--success-fg);
 }
 
-.button.button-danger:hover {
-    background-color: var(--danger);
-    border-color: var(--danger);
-    color: #fff;
-}
 
 @media only screen and (max-width: 720px) {
     .schematic-detail {

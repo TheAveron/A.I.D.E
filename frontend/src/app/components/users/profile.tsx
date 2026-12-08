@@ -2,6 +2,7 @@ import type { UserType } from "../../types/users";
 import { Link } from "react-router";
 import { useRole } from "../../hooks/factions/role";
 import { useFaction } from "../../hooks/factions/faction";
+import { formatDate } from "../../utils/dates";
 
 function Profile({ value }: { value: UserType }) {
     const profile = value;
@@ -105,9 +106,7 @@ function Profile({ value }: { value: UserType }) {
                             <div className="info-row">
                                 <span className="info-label">Inscription:</span>
                                 <span className="info-value-field">
-                                    {new Date(
-                                        profile.created_at,
-                                    ).toLocaleDateString()}
+                                    {formatDate(profile.created_at)}
                                 </span>
                             </div>
                         </div>

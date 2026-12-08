@@ -174,7 +174,7 @@ function UsersTable({ state = false }: { state: boolean }) {
                                     <p>{error}</p>
                                     <button
                                         type="button"
-                                        className="button"
+                                        className="button button-quiet"
                                         onClick={refresh}
                                     >
                                         Réessayer

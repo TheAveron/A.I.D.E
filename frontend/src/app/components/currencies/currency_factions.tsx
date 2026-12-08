@@ -8,6 +8,7 @@ import {
 } from "../../hooks/currencies/currency_links";
 import { useFactions } from "../../hooks/factions/factions";
 import type { CurrencyType } from "../../types/currency";
+import { formatDate } from "../../utils/dates";
 
 const NO_FACTION_NAME = "Sans Faction";
 
@@ -115,9 +116,7 @@ export function CurrencyFactions({
                                             : "Utilisatrice"}
                                     </td>
                                     <td>
-                                        {new Date(
-                                            f.joined_at,
-                                        ).toLocaleDateString()}
+                                        {formatDate(f.joined_at)}
                                     </td>
                                     {anyAction && (
                                         <td>
@@ -223,9 +222,7 @@ export function CurrencyFactions({
                                                     : "Proposition envoyée"}
                                             </td>
                                             <td>
-                                                {new Date(
-                                                    r.created_at,
-                                                ).toLocaleDateString()}
+                                                {formatDate(r.created_at)}
                                             </td>
                                             <td>
                                                 {r.kind === "REQUEST" ? (
@@ -248,7 +245,7 @@ export function CurrencyFactions({
                                                         </button>{" "}
                                                         <button
                                                             type="button"
-                                                            className="button"
+                                                            className="button button-quiet button-danger"
                                                             disabled={
                                                                 actions.loading
                                                             }
@@ -266,7 +263,7 @@ export function CurrencyFactions({
                                                 ) : (
                                                     <button
                                                         type="button"
-                                                        className="button"
+                                                        className="button button-quiet button-danger"
                                                         disabled={
                                                             actions.loading
                                                         }

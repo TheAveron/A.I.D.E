@@ -221,7 +221,7 @@ function AdminOverview({
                 {tiles.map((t) => (
                     <div key={t.label}>
                         <dt>{t.label}</dt>
-                        <dd>{t.value.toLocaleString()}</dd>
+                        <dd>{t.value.toLocaleString("fr-FR")}</dd>
                         {t.hint && <dd className="admin-tile-hint">{t.hint}</dd>}
                     </div>
                 ))}

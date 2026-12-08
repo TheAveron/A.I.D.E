@@ -135,7 +135,7 @@ export default function RoleEditor({
             </button>{" "}
             <button
                 type="button"
-                className="button"
+                className="button button-quiet"
                 disabled={saving}
                 onClick={() => onDone(false)}
             >

@@ -11,6 +11,7 @@ import type {
     AdminTransactionType,
     TransactionState,
 } from "../../types/admin";
+import { formatDateTime } from "../../utils/dates";
 
 const STATES: [TransactionState, string][] = [
     ["all", "Toutes"],
@@ -141,9 +142,7 @@ export default function AdminTransactions() {
                                         {t.amount} {t.currency_name}
                                     </td>
                                     <td>
-                                        {new Date(t.timestamp).toLocaleString(
-                                            "fr-FR",
-                                        )}
+                                        {formatDateTime(t.timestamp)}
                                     </td>
                                     <td>
                                         {t.cancelled_at ? (
@@ -156,7 +155,7 @@ export default function AdminTransactions() {
                                         ) : (
                                             <button
                                                 type="button"
-                                                className="button"
+                                                className="button button-quiet button-danger"
                                                 onClick={() => cancel(t)}
                                             >
                                                 Annuler

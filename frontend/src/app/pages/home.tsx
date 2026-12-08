@@ -178,11 +178,11 @@ function Home() {
                 <dl className="home-stats">
                     <div>
                         <dt>Joueurs inscrits</dt>
-                        <dd>{stats.members.toLocaleString()}</dd>
+                        <dd>{stats.members.toLocaleString("fr-FR")}</dd>
                     </div>
                     <div>
                         <dt>Projets sur la carte</dt>
-                        <dd>{stats.projects.toLocaleString()}</dd>
+                        <dd>{stats.projects.toLocaleString("fr-FR")}</dd>
                     </div>
                     {lines.length > 0 && (
                         <div className="home-stats-lines">

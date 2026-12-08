@@ -53,7 +53,7 @@ function PasswordReset({
         return (
             <button
                 type="button"
-                className="button"
+                className="button button-quiet"
                 onClick={() => setOpen(true)}
             >
                 Mot de passe
@@ -74,7 +74,7 @@ function PasswordReset({
             </button>{" "}
             <button
                 type="button"
-                className="button"
+                className="button button-quiet"
                 onClick={() => setOpen(false)}
             >
                 Annuler
@@ -250,7 +250,7 @@ export default function AdminUsers() {
                                         <td>
                                             <button
                                                 type="button"
-                                                className="button"
+                                                className="button button-quiet"
                                                 aria-expanded={
                                                     detailsOf === u.user_id
                                                 }
@@ -270,7 +270,7 @@ export default function AdminUsers() {
                                             />{" "}
                                             <button
                                                 type="button"
-                                                className="button"
+                                                className="button button-quiet button-danger"
                                                 onClick={() => clearProfile(u)}
                                             >
                                                 Effacer le profil
@@ -282,7 +282,7 @@ export default function AdminUsers() {
                                                 u.role_name !== LEADER_ROLE && (
                                                     <button
                                                         type="button"
-                                                        className="button"
+                                                        className="button button-quiet button-danger"
                                                         onClick={() =>
                                                             detach(u)
                                                         }
@@ -308,7 +308,7 @@ export default function AdminUsers() {
             <div className="pagination-controls">
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet"
                     disabled={page <= 1}
                     onClick={() => setPage(page - 1)}
                 >
@@ -317,7 +317,7 @@ export default function AdminUsers() {
                 <span>Page {page}</span>
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet"
                     disabled={users.length < ADMIN_PAGE}
                     onClick={() => setPage(page + 1)}
                 >

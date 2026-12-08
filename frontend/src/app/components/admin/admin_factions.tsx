@@ -8,6 +8,7 @@ import { useAdminFactions } from "../../hooks/admin/admin";
 import { getErrorMessage } from "../../utils/apierror";
 import FactionEmblem from "../factions/faction_emblem";
 import type { AdminFactionType, FactionState } from "../../types/admin";
+import { formatDate } from "../../utils/dates";
 
 const NO_FACTION = "Sans Faction";
 const DEFAULT_STATE: FactionState = "pending";
@@ -154,7 +155,7 @@ export default function AdminFactions() {
                                         </td>
                                         <td>
                                             {f.deleted_at
-                                                ? `Archivée le ${new Date(f.deleted_at).toLocaleDateString()}`
+                                                ? `Archivée le ${formatDate(f.deleted_at)}`
                                                 : f.is_approved
                                                   ? "Approuvée"
                                                   : "En attente"}
@@ -162,7 +163,7 @@ export default function AdminFactions() {
                                         <td>
                                             <button
                                                 type="button"
-                                                className="button"
+                                                className="button button-quiet"
                                                 aria-expanded={
                                                     detailsOf === f.faction_id
                                                 }
@@ -197,7 +198,7 @@ export default function AdminFactions() {
                                                         </button>{" "}
                                                         <button
                                                             type="button"
-                                                            className="button"
+                                                            className="button button-quiet button-danger"
                                                             onClick={() =>
                                                                 remove(f)
                                                             }
@@ -209,7 +210,7 @@ export default function AdminFactions() {
                                                                 {" "}
                                                                 <button
                                                                     type="button"
-                                                                    className="button"
+                                                                    className="button button-quiet button-danger"
                                                                     onClick={() =>
                                                                         removeEmblem(
                                                                             f,

@@ -701,7 +701,7 @@ export default function MapEditor({
                         <>
                             <button
                                 type="button"
-                                className="button"
+                                className="button button-quiet"
                                 onClick={() => editTerritory(territory)}
                             >
                                 Modifier
@@ -727,7 +727,7 @@ export default function MapEditor({
                         <>
                             <button
                                 type="button"
-                                className="button"
+                                className="button button-quiet"
                                 onClick={() => editMarker(marker)}
                             >
                                 Modifier
@@ -904,7 +904,7 @@ export default function MapEditor({
                         </button>
                         <button
                             type="button"
-                            className="button"
+                            className="button button-quiet"
                             onClick={close}
                         >
                             Annuler
@@ -1086,7 +1086,7 @@ export default function MapEditor({
                         </button>
                         <button
                             type="button"
-                            className="button"
+                            className="button button-quiet"
                             onClick={close}
                         >
                             Annuler

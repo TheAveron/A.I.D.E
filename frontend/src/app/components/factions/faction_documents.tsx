@@ -69,7 +69,7 @@ export default function FactionDocuments({ factionId }: { factionId: string }) {
                                     </Link>{" "}
                                     <button
                                         type="button"
-                                        className="button"
+                                        className="button button-quiet button-danger"
                                         onClick={() =>
                                             remove(doc.doc_name, doc.title)
                                         }
