@@ -1,7 +1,7 @@
 """player profile: declared Minecraft name and a short bio
 
-Revision ID: 0028
-Revises: 0027
+Revision ID: 0030
+Revises: 0029
 Create Date: 2026-12-07 23:30:00.000000
 
 - users.mc_username: the Minecraft name the player says is theirs (never
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0028"
-down_revision: Union[str, Sequence[str], None] = "0027"
+revision: str = "0030"
+down_revision: Union[str, Sequence[str], None] = "0029"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
