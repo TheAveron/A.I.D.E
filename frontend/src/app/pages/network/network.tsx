@@ -27,11 +27,19 @@ export default function NetworkPage() {
                     </Link>
                 }
             />
+            {notices.length > 0 && (
+                <div className="snippet-container network-status">
+                    <h2>État du réseau</h2>
+                    <LineNotices notices={notices} showLine />
+                </div>
+            )}
+
             <RoutePlanner lines={lines} />
 
-            <div className="snippet-container network-header">
+            <div className="network-header network-lines-head">
+                <h2>Les lignes</h2>
                 <label>
-                    Ligne{" "}
+                    Afficher{" "}
                     <select
                         value={selected}
                         onChange={(e) => setSelected(e.target.value)}
@@ -45,13 +53,6 @@ export default function NetworkPage() {
                     </select>
                 </label>
             </div>
-
-            {notices.length > 0 && (
-                <div className="snippet-container">
-                    <h2>État du réseau</h2>
-                    <LineNotices notices={notices} showLine />
-                </div>
-            )}
 
             {error ? (
                 <p role="alert">{error}</p>
