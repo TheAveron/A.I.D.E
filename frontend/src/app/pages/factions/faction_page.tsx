@@ -13,6 +13,7 @@ import OfferList from "../../components/offers/offerslist";
 import { useRoles } from "../../hooks/factions/factionroles";
 import FactionDocuments from "../../components/factions/faction_documents";
 import JoinRequestsPanel from "../../components/factions/join_requests_panel";
+import FactionActivity from "../../components/factions/faction_activity";
 
 export default function FactionDashboard() {
     const { factionid } = useParams();
@@ -48,6 +49,7 @@ export default function FactionDashboard() {
             )}
             {canHandleRequests && <JoinRequestsPanel factionId={factionid} />}
             {factionid && <FactionDocuments factionId={factionid} />}
+            {factionid && <FactionActivity factionId={factionid} />}
             <OfferList
                 factionId={factionid}
                 offersPerPage={7}
