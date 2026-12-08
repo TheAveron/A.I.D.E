@@ -6,6 +6,7 @@ import { FactionState as FactionStatePanel } from "./admin_state";
 import ToolbarPanels from "../network/toolbar_panels";
 import { useAdminFactions } from "../../hooks/admin/admin";
 import { getErrorMessage } from "../../utils/apierror";
+import FactionEmblem from "../factions/faction_emblem";
 import type { AdminFactionType, FactionState } from "../../types/admin";
 
 const NO_FACTION = "Sans Faction";
@@ -48,6 +49,15 @@ export default function AdminFactions() {
                 }),
             `✅ ${f.name} ${value ? "approuvée" : "n'est plus approuvée"}`,
         );
+
+    // Moderation: an unsuitable image goes (the faction may send another)
+    const removeEmblem = (f: AdminFactionType) => {
+        if (!window.confirm(`Retirer l'emblème de ${f.name} ?`)) return;
+        return run(
+            () => axios.delete(`/factions/emblem/${f.faction_id}`),
+            `✅ Emblème de ${f.name} retiré`,
+        );
+    };
 
     const remove = (f: AdminFactionType) => {
         if (
@@ -126,7 +136,13 @@ export default function AdminFactions() {
                                         <td>
                                             <Link
                                                 to={`/faction/${f.faction_id}`}
+                                                className="faction-name-with-emblem"
                                             >
+                                                <FactionEmblem
+                                                    name={f.name}
+                                                    color={f.color}
+                                                    emblemUrl={f.emblem_url}
+                                                />
                                                 {f.name}
                                             </Link>
                                         </td>
@@ -188,6 +204,23 @@ export default function AdminFactions() {
                                                         >
                                                             Supprimer
                                                         </button>
+                                                        {f.emblem_url && (
+                                                            <>
+                                                                {" "}
+                                                                <button
+                                                                    type="button"
+                                                                    className="button"
+                                                                    onClick={() =>
+                                                                        removeEmblem(
+                                                                            f,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    Retirer
+                                                                    l'emblème
+                                                                </button>
+                                                            </>
+                                                        )}
                                                     </>
                                                 )}
                                         </td>

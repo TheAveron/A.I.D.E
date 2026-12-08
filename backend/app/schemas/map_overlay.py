@@ -119,6 +119,7 @@ class TerritoryOut(BaseModel):
     color: Optional[str] = None
     faction_id: Optional[int] = None
     faction_name: Optional[str] = None
+    faction_color: Optional[str] = None
     user_id: Optional[int] = None
     owner_name: Optional[str] = None
     points: list[list[int]]

@@ -460,7 +460,7 @@ function MapCanvas({
         const colors = new Map<number, string | null>(
             overlay.territories
                 .filter((t) => t.faction_id !== null)
-                .map((t) => [t.faction_id as number, t.color]),
+                .map((t) => [t.faction_id as number, t.faction_color ?? t.color]),
         );
         source.addFeatures(
             overlay.markers.map(

@@ -16,6 +16,7 @@ import type { MarkerKind, MarkerType, TerritoryType } from "../../types/map";
 import { getErrorMessage } from "../../utils/apierror";
 import {
     DEFAULT_POINT_COLOR,
+    factionColor,
     PALETTE,
     territoryColor,
     normalizeHex,
@@ -237,6 +238,10 @@ export default function MapEditor({
     const pointsRef = useRef<Points>([]);
 
     const isAdmin = rights.isAdmin;
+    // The colour each faction chose: a territory drawn in it follows it
+    const { factions } = useFactions();
+    const chosenColorOf = (id: number | null): string | null =>
+        factions?.find((f) => f.faction_id === id)?.color ?? null;
     // One spawn per map, and only an admin sets it
     const spawnExists = markers.some((m) => m.kind === "spawn");
 
@@ -445,10 +450,19 @@ export default function MapEditor({
                     setError("Tracez d'abord le contour (3 points au moins).");
                     return;
                 }
+                // The faction's own colour is not copied: left empty, the
+                // territory follows it when the faction changes its colour
+                const followsFaction =
+                    draft.factionId !== null &&
+                    draft.color.toLowerCase() ===
+                        factionColor(
+                            draft.factionId,
+                            chosenColorOf(draft.factionId),
+                        );
                 const body = {
                     name: draft.name,
                     description: draft.description.trim() || null,
-                    color: draft.color,
+                    color: followsFaction ? null : draft.color,
                     points,
                 };
                 if (draft.id === null) {
@@ -813,6 +827,8 @@ export default function MapEditor({
                                                     rights.user?.user_id ??
                                                     null,
                                                 color: null,
+                                                faction_color:
+                                                    chosenColorOf(id),
                                             }),
                                         })
                                     }

@@ -12,7 +12,9 @@ from sqlalchemy.orm import Session
 
 from ..core import get_current_user
 from ..crud import faction as crud_faction
+from ..crud import faction_event
 from ..crud import faction_role as crud_role
+from ..crud.faction_event import FactionEventKind
 from ..crud.notification import members_with_permission, notify, notify_many
 from ..database import JoinRequest, User, get_db
 from ..database.clock import utcnow
@@ -91,6 +93,12 @@ def create_join_request(
         message=message,
     )
     db.add(join_request)
+    faction_event.record(
+        db,
+        faction.faction_id,
+        FactionEventKind.JOIN_REQUESTED,
+        target_user=current_user,
+    )
     notify_many(
         db,
         members_with_permission(
@@ -185,6 +193,16 @@ def accept_join_request(
         )
 
     # The move and the closing of the request are one transaction.
+    faction_event.record(
+        db, applicant.faction_id, FactionEventKind.MEMBER_LEFT, actor=applicant
+    )
+    faction_event.record(
+        db,
+        join_request.faction_id,
+        FactionEventKind.MEMBER_JOINED,
+        actor=current_user,
+        target_user=applicant,
+    )
     applicant.faction_id = join_request.faction_id
     applicant.role_id = member_role.role_id
     _close(join_request, JoinRequestStatus.ACCEPTED, current_user)
@@ -213,6 +231,13 @@ def refuse_join_request(
         target_faction_id=join_request.faction_id,
     )
     _close(join_request, JoinRequestStatus.REFUSED, current_user)
+    faction_event.record(
+        db,
+        join_request.faction_id,
+        FactionEventKind.JOIN_REFUSED,
+        actor=current_user,
+        target_user=join_request.user,
+    )
     notify(
         db,
         join_request.user_id,
