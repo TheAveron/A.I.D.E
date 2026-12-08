@@ -28,6 +28,7 @@
 @import "./components/line-status.css";
 @import "./components/schematics.css";
 @import "./components/announcements.css";
+@import "./components/factions.css";
 
 /* layout */
 @import "./layout/header.css";

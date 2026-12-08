@@ -264,6 +264,8 @@ def list_all_factions(
             member_count=counts.get(f.faction_id, 0),
             created_at=f.created_at,
             deleted_at=f.deleted_at,
+            color=f.color,
+            emblem_url=f.emblem_url,
         )
         for f in factions
     ]

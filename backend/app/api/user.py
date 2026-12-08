@@ -3,9 +3,11 @@ from sqlalchemy.orm import Session
 
 from ..core import get_current_user
 from ..crud import faction as crud_faction
+from ..crud import faction_event
 from ..crud import faction_role as crud_role
 from ..crud import map_overlay as crud_map
 from ..crud import user as crud_user
+from ..crud.faction_event import FactionEventKind
 from ..crud.notification import notify
 from ..database import User, get_db
 from ..misc import (LEADER_ROLE_NAME, MEMBER_ROLE_NAME, FactionPermission,
@@ -154,6 +156,10 @@ def _join_faction(
             detail="You can only join a faction as a member",
         )
 
+    faction_event.record(db, user.faction_id, FactionEventKind.MEMBER_LEFT, actor=user)
+    faction_event.record(
+        db, faction.faction_id, FactionEventKind.MEMBER_JOINED, target_user=user
+    )
     return crud_user.update_user_faction_and_role(
         db, user.user_id, faction.faction_id, member_role.role_id
     )
@@ -213,6 +219,14 @@ def _assign_role(
                 detail="You can't assign a role with permissions you don't have",
             )
 
+    faction_event.record(
+        db,
+        role.faction_id,
+        FactionEventKind.MEMBER_ROLE_CHANGED,
+        actor=actor,
+        target_user=target,
+        detail=role.name,
+    )
     notify(
         db,
         target.user_id,
@@ -296,6 +310,9 @@ def leave_faction(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="A faction leader can't leave their faction",
         )
+    faction_event.record(
+        db, current_user.faction_id, FactionEventKind.MEMBER_LEFT, actor=current_user
+    )
     return _send_to_no_faction(db, current_user)
 
 
@@ -348,6 +365,13 @@ def kick_member(
                     detail="You can't remove a member with permissions you don't have",
                 )
 
+    faction_event.record(
+        db,
+        target.faction_id,
+        FactionEventKind.MEMBER_KICKED,
+        actor=current_user,
+        target_user=target,
+    )
     notify(
         db,
         target.user_id,
