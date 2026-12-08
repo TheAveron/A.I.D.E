@@ -28,10 +28,15 @@ export async function downloadFile(url: string, fallbackName: string) {
         res.headers["content-disposition"] as string | undefined,
         fallbackName,
     );
-    const objectUrl = URL.createObjectURL(res.data);
+    saveBlob(name, res.data);
+}
+
+/** Make the browser save `blob` as a file. */
+export function saveBlob(fileName: string, blob: Blob) {
+    const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = objectUrl;
-    link.download = name;
+    link.download = fileName;
     document.body.appendChild(link);
     link.click();
     link.remove();
