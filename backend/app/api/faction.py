@@ -1,12 +1,14 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import (APIRouter, Depends, File, HTTPException, Query, Response,
+                     UploadFile, status)
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
 from ..crud import audit
 from ..crud import faction as faction_crud
+from ..crud import faction_emblem as emblem_crud
 from ..crud import faction_event
 from ..crud import faction_role as faction_role_crud
 from ..crud import normalize
@@ -408,3 +410,75 @@ def delete_faction(
                 logger.exception("Could not restore documents %s", source)
         raise
     return None
+
+
+def _active_faction(db: Session, faction_id: int):
+    faction = faction_crud.get_faction(db, faction_id)
+    if not faction or faction.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="Faction not found")
+    return faction
+
+
+@router.get("/emblem/{faction_id}")
+def read_emblem(faction_id: int, db: Session = Depends(get_db)):
+    """The emblem image, public like the factions themselves.
+
+    Its address carries a token that changes with each new image, so it may
+    be cached for long.
+    """
+    emblem = emblem_crud.get_emblem(db, faction_id)
+    if emblem is None:
+        raise HTTPException(status_code=404, detail="This faction has no emblem")
+    return Response(
+        content=emblem.data,
+        media_type=emblem.media_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "Cache-Control": "public, max-age=86400",
+        },
+    )
+
+
+@router.put("/emblem/{faction_id}", response_model=FactionOut)
+async def replace_emblem(
+    faction_id: int,
+    emblem: Annotated[UploadFile, File()],
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Send a new emblem (PNG, JPEG or WebP): manage_roles in the faction,
+    like changing its name or colour."""
+    faction = _active_faction(db, faction_id)
+    check_faction_permission(
+        current_user, FactionPermission.MANAGE_ROLES, target_faction_id=faction_id
+    )
+    image = await emblem_crud.read_emblem(emblem)
+    return emblem_crud.set_emblem(db, faction, image)
+
+
+@router.delete("/emblem/{faction_id}", response_model=FactionOut)
+def delete_emblem(
+    faction_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Remove the emblem: the faction's manage_roles, or an admin (who
+    moderates an unsuitable image, and leaves a trace in the audit trail)."""
+    faction = _active_faction(db, faction_id)
+    try:
+        check_faction_permission(
+            current_user, FactionPermission.MANAGE_ROLES, target_faction_id=faction_id
+        )
+    except HTTPException:
+        if not current_user.is_admin:
+            raise
+        audit.record(
+            db,
+            current_user,
+            audit.AuditAction.FACTION_EMBLEM_REMOVED,
+            "faction",
+            faction.faction_id,
+            faction.name,
+        )
+    return emblem_crud.set_emblem(db, faction, None)

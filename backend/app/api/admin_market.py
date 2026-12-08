@@ -515,6 +515,8 @@ def faction_state(
             member_count=len(members),
             created_at=faction.created_at,
             deleted_at=faction.deleted_at,
+            color=faction.color,
+            emblem_url=faction.emblem_url,
         ),
         description=faction.description,
         leader=leader,

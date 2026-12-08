@@ -20,6 +20,7 @@ class AuditAction(str, Enum):
     FACTION_APPROVED = "faction_approved"
     FACTION_UNAPPROVED = "faction_unapproved"
     FACTION_DELETED = "faction_deleted"
+    FACTION_EMBLEM_REMOVED = "faction_emblem_removed"
     # The market
     OFFER_CANCELLED = "offer_cancelled"
     TRANSACTION_CANCELLED = "transaction_cancelled"

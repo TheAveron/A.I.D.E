@@ -7,6 +7,7 @@ export const AUDIT_LABELS: Record<string, string> = {
     faction_approved: "Faction approuvée",
     faction_unapproved: "Approbation retirée",
     faction_deleted: "Faction supprimée",
+    faction_emblem_removed: "Emblème de faction retiré",
     train_changed: "Train modifié",
     train_retired: "Train retiré",
     line_changed: "Ligne modifiée",
