@@ -18,13 +18,18 @@ import gzip
 import io
 import struct
 import zlib
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, field
 from typing import Optional
 
 MAX_DECOMPRESSED_BYTES = 64 * 1024 * 1024
 MAX_DEPTH = 64
 # A structure larger than this on any axis is not a schematic anybody pastes
 MAX_AXIS = 4096
+# Block names are short ("create:andesite_casing"); a longer one is cut
+MAX_BLOCK_NAME = 100
+# Palette entries without a readable name are counted under this one
+UNKNOWN_BLOCK = "unknown"
 
 # Tag ids
 END, BYTE, SHORT, INT, LONG, FLOAT, DOUBLE = 0, 1, 2, 3, 4, 5, 6
@@ -55,6 +60,8 @@ class StructureInfo:
     size_z: int
     block_count: int  # blocks that are not air
     data_version: Optional[int]
+    # {block name: how many}, air excluded; the values add up to block_count
+    materials: dict[str, int] = field(default_factory=dict)
 
 
 def decompress(raw: bytes) -> bytes:
@@ -254,6 +261,16 @@ def read_structure(raw: bytes) -> StructureInfo:
             "This NBT file is not a structure (Create schematic or structure block)"
         )
     palette = palette or []
-    air = {i for i, name in enumerate(palette) if name in AIR_BLOCKS}
-    blocks = sum(1 for s in states if 0 <= s < len(palette) and s not in air)
-    return StructureInfo(*size, block_count=blocks, data_version=data_version)
+    per_state = Counter(s for s in states if 0 <= s < len(palette))
+    materials: Counter[str] = Counter()
+    for state, count in per_state.items():
+        name = palette[state]
+        if name in AIR_BLOCKS:
+            continue
+        materials[name[:MAX_BLOCK_NAME] or UNKNOWN_BLOCK] += count
+    return StructureInfo(
+        *size,
+        block_count=sum(materials.values()),
+        data_version=data_version,
+        materials=dict(materials),
+    )

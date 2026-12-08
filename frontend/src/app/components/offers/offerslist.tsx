@@ -353,7 +353,7 @@ export default function OfferList({
                                     Erreur lors du chargement des offres.
                                     <button
                                         type="button"
-                                        className="button"
+                                        className="button button-quiet"
                                         onClick={refresh}
                                     >
                                         Réessayer

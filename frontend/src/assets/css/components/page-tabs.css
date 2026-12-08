@@ -1,0 +1,71 @@
+/* ── Tabs inside a page (components/common/page_tabs.tsx) ── */
+
+/* `nav` is styled for the header (header.css): undo what does not apply */
+.page-tabs {
+    flex: none;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    height: auto;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.page-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.information-container > .page-tabs {
+    grid-column: 1 / -1;
+}
+
+.page-tabs ul {
+    display: flex;
+    flex-direction: row;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.page-tabs li {
+    display: flex;
+}
+
+.page-tabs a {
+    display: flex;
+    align-items: center;
+    padding: 0.7rem 1rem;
+    color: var(--text-700);
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+}
+
+.page-tabs a:hover,
+.page-tabs a:focus-visible {
+    color: var(--text);
+    border-bottom-color: var(--border-strong);
+}
+
+.page-tabs a[aria-current="page"] {
+    color: var(--text);
+    font-weight: 600;
+    border-bottom-color: var(--section-color, var(--primary));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .page-tabs a {
+        transition:
+            color var(--speed) var(--ease),
+            border-color var(--speed) var(--ease);
+    }
+}

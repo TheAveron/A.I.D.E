@@ -2,7 +2,8 @@ from .announcement import Announcement
 from .audit_log import AuditLog
 from .currency import Currency, CurrencyFaction, CurrencyLinkRequest
 from .currency_history import CurrencyHistory
-from .faction import Faction
+from .faction import Faction, FactionEmblem
+from .faction_event import FactionEvent
 from .faction_role import Role
 from .global_role import GlobalRole, GlobalRoleName
 from .join_request import JoinRequest

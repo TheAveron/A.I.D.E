@@ -2,7 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
+from ..crud import faction_event
 from ..crud import faction_role as crud_role
+from ..crud.faction_event import FactionEventKind
 from ..database import Role, User, get_db
 from ..misc import (LEADER_ROLE_NAME, MEMBER_ROLE_NAME, FactionPermission,
                     check_faction_permission, require_faction_permission)
@@ -60,6 +62,13 @@ def create_role(
     }
     _check_can_grant(current_user, granted)
 
+    faction_event.record(
+        db,
+        faction_id,
+        FactionEventKind.ROLE_CREATED,
+        actor=current_user,
+        target_name=role_in.name,
+    )
     return crud_role.create_role(db, faction_id, role_in)
 
 
@@ -115,6 +124,15 @@ def update_role(
     }
     _check_can_grant(current_user, changed_permissions)
 
+    if any(getattr(role, field) != value for field, value in changes.items()):
+        faction_event.record(
+            db,
+            role.faction_id,
+            FactionEventKind.ROLE_UPDATED,
+            actor=current_user,
+            target_name=new_name or role.name,
+            detail=role.name if new_name and new_name != role.name else None,
+        )
     return crud_role.update_role(db, role, role_update)
 
 
@@ -132,4 +150,12 @@ def delete_role(
     if role.name == MEMBER_ROLE_NAME:
         raise _forbid(f"The '{MEMBER_ROLE_NAME}' role can't be deleted")
 
+    # Not committed if the role turns out to be still in use
+    faction_event.record(
+        db,
+        role.faction_id,
+        FactionEventKind.ROLE_DELETED,
+        actor=current_user,
+        target_name=role.name,
+    )
     crud_role.delete_role(db, role)

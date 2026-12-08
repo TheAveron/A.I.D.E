@@ -34,7 +34,7 @@ export default function FactionDocuments({ factionId }: { factionId: string }) {
         !!role?.manage_docs && user?.faction_id === Number(factionId);
 
     return (
-        <div className="snippet-container">
+        <div className="snippet-container documents-container">
             <h2>Documents</h2>
             {canWrite && (
                 <Link
@@ -69,7 +69,7 @@ export default function FactionDocuments({ factionId }: { factionId: string }) {
                                     </Link>{" "}
                                     <button
                                         type="button"
-                                        className="button"
+                                        className="button button-quiet button-danger"
                                         onClick={() =>
                                             remove(doc.doc_name, doc.title)
                                         }

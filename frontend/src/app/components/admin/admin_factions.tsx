@@ -6,7 +6,9 @@ import { FactionState as FactionStatePanel } from "./admin_state";
 import ToolbarPanels from "../network/toolbar_panels";
 import { useAdminFactions } from "../../hooks/admin/admin";
 import { getErrorMessage } from "../../utils/apierror";
+import FactionEmblem from "../factions/faction_emblem";
 import type { AdminFactionType, FactionState } from "../../types/admin";
+import { formatDate } from "../../utils/dates";
 
 const NO_FACTION = "Sans Faction";
 const DEFAULT_STATE: FactionState = "pending";
@@ -48,6 +50,15 @@ export default function AdminFactions() {
                 }),
             `✅ ${f.name} ${value ? "approuvée" : "n'est plus approuvée"}`,
         );
+
+    // Moderation: an unsuitable image goes (the faction may send another)
+    const removeEmblem = (f: AdminFactionType) => {
+        if (!window.confirm(`Retirer l'emblème de ${f.name} ?`)) return;
+        return run(
+            () => axios.delete(`/factions/emblem/${f.faction_id}`),
+            `✅ Emblème de ${f.name} retiré`,
+        );
+    };
 
     const remove = (f: AdminFactionType) => {
         if (
@@ -126,7 +137,13 @@ export default function AdminFactions() {
                                         <td>
                                             <Link
                                                 to={`/faction/${f.faction_id}`}
+                                                className="faction-name-with-emblem"
                                             >
+                                                <FactionEmblem
+                                                    name={f.name}
+                                                    color={f.color}
+                                                    emblemUrl={f.emblem_url}
+                                                />
                                                 {f.name}
                                             </Link>
                                         </td>
@@ -138,7 +155,7 @@ export default function AdminFactions() {
                                         </td>
                                         <td>
                                             {f.deleted_at
-                                                ? `Archivée le ${new Date(f.deleted_at).toLocaleDateString()}`
+                                                ? `Archivée le ${formatDate(f.deleted_at)}`
                                                 : f.is_approved
                                                   ? "Approuvée"
                                                   : "En attente"}
@@ -146,7 +163,7 @@ export default function AdminFactions() {
                                         <td>
                                             <button
                                                 type="button"
-                                                className="button"
+                                                className="button button-quiet"
                                                 aria-expanded={
                                                     detailsOf === f.faction_id
                                                 }
@@ -181,13 +198,30 @@ export default function AdminFactions() {
                                                         </button>{" "}
                                                         <button
                                                             type="button"
-                                                            className="button"
+                                                            className="button button-quiet button-danger"
                                                             onClick={() =>
                                                                 remove(f)
                                                             }
                                                         >
                                                             Supprimer
                                                         </button>
+                                                        {f.emblem_url && (
+                                                            <>
+                                                                {" "}
+                                                                <button
+                                                                    type="button"
+                                                                    className="button button-quiet button-danger"
+                                                                    onClick={() =>
+                                                                        removeEmblem(
+                                                                            f,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    Retirer
+                                                                    l'emblème
+                                                                </button>
+                                                            </>
+                                                        )}
                                                     </>
                                                 )}
                                         </td>

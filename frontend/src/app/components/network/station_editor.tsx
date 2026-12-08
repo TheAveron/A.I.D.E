@@ -139,7 +139,7 @@ export default function StationEditor({
                 </button>{" "}
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet button-danger"
                     disabled={busy}
                     onClick={remove}
                 >

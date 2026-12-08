@@ -25,9 +25,9 @@ from ..core.settings import SCHEMATICS_DIR
 from ..database import (GlobalRoleName, Schematic, SchematicTag,
                         SchematicVersion, User)
 from ..database.clock import utcnow
-from ..schemas.schematic import (SchematicOut, SchematicSummary, VersionOut,
-                                 clean_comment, clean_description, clean_tags,
-                                 clean_title)
+from ..schemas.schematic import (MaterialCount, SchematicOut, SchematicSummary,
+                                 VersionOut, clean_comment, clean_description,
+                                 clean_tags, clean_title)
 
 logger = logging.getLogger("aide")
 
@@ -255,6 +255,36 @@ def tag_counts(db: Session, limit: int = 200) -> list[tuple[str, int]]:
     return [(tag, n) for tag, n in rows]
 
 
+def materials(db: Session, version: SchematicVersion) -> list[MaterialCount]:
+    """The blocks a version is made of, the most used first.
+
+    Versions uploaded before the list was recorded have none: it is read from
+    the stored file once, then kept.
+    """
+    if version.materials is None:
+        path = stored_path(version.file_name)
+        try:
+            data = path.read_bytes()
+        except FileNotFoundError:
+            raise _error(status.HTTP_404_NOT_FOUND, "The file is missing")
+        try:
+            info = read_structure(data)
+        except NbtError as e:
+            # It was read when uploaded: the stored file has changed since
+            logger.error("Stored schematic %s is unreadable: %s", path.name, e)
+            raise _error(
+                status.HTTP_500_INTERNAL_SERVER_ERROR,
+                "The stored file can no longer be read",
+            )
+        version.materials = info.materials
+        db.commit()
+    counts = version.materials or {}
+    return [
+        MaterialCount(name=name, count=count)
+        for name, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    ]
+
+
 # ----------------------------------------------------------------- writes
 
 
@@ -282,6 +312,7 @@ def _new_version(
         size_z=info.size_z,
         block_count=info.block_count,
         data_version=info.data_version,
+        materials=info.materials,
         comment=comment,
         uploaded_by_user_id=user.user_id,
     )

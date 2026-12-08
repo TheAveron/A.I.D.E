@@ -1,8 +1,8 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import (Boolean, DateTime, ForeignKey, Index, Integer, String,
-                        Text, UniqueConstraint)
+from sqlalchemy import (JSON, Boolean, DateTime, ForeignKey, Index, Integer,
+                        String, Text, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..clock import utcnow
@@ -96,6 +96,10 @@ class SchematicVersion(Base):
     size_z: Mapped[int] = mapped_column(Integer, nullable=False)
     block_count: Mapped[int] = mapped_column(Integer, nullable=False)
     data_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # {block name: how many}, air excluded. None for the files uploaded
+    # before it was recorded: filled from the file the first time it is asked
+    # for (app.crud.schematic.materials).
+    materials: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
 
     comment: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     uploaded_by_user_id: Mapped[Optional[int]] = mapped_column(

@@ -40,6 +40,12 @@ export interface SchematicType extends SchematicSummaryType {
     can_review: boolean;
 }
 
+/** One kind of block of a version: "minecraft:iron_block" x 64. */
+export interface MaterialType {
+    name: string;
+    count: number;
+}
+
 export interface TagCountType {
     tag: string;
     count: number;

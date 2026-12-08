@@ -210,11 +210,6 @@ a.tag:hover {
     color: var(--success-fg);
 }
 
-.button.button-danger:hover {
-    background-color: var(--danger);
-    border-color: var(--danger);
-    color: #fff;
-}
 
 @media only screen and (max-width: 720px) {
     .schematic-detail {
@@ -259,4 +254,43 @@ a.tag:hover {
 /* The gallery and the cards of a schematic take the whole width */
 .information-container > .snippet-container.schematics-wide {
     grid-column: 1 / -1;
+}
+
+/* Materials of a version: sortable headers, the numbers on the right */
+.schematic-materials .table-container {
+    max-height: min(60vh, 32rem);
+}
+
+.schematic-materials td:nth-child(n + 2),
+.schematic-materials th:nth-child(n + 2) {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.schematic-sort {
+    padding: 0;
+    font: inherit;
+    font-weight: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.schematic-sort:hover {
+    text-decoration: underline;
+}
+
+.schematic-materials-actions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.schematic-materials-version {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
 }

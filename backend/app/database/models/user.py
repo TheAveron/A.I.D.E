@@ -23,6 +23,11 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(120), unique=True, nullable=True)
     hashed_password: Mapped[str] = mapped_column(String(128), nullable=False)
 
+    # Declared by the player, never checked against the game: a label only
+    mc_username: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # Short presentation shown on the public profile
+    bio: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
+
     # Bumped when the password changes: tokens issued before are refused
     token_version: Mapped[int] = mapped_column(
         Integer, default=0, server_default="0", nullable=False

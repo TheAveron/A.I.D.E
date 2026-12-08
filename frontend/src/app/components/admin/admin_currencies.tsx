@@ -86,14 +86,14 @@ function CurrencyEditor({
             <>
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet"
                     onClick={() => setOpen(true)}
                 >
                     Modifier
                 </button>{" "}
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet button-danger"
                     disabled={busy}
                     onClick={remove}
                 >
@@ -146,7 +146,7 @@ function CurrencyEditor({
             </button>
             <button
                 type="button"
-                className="button"
+                className="button button-quiet"
                 onClick={() => setOpen(false)}
             >
                 Fermer

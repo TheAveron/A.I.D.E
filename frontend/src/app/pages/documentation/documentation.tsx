@@ -29,7 +29,7 @@ export default function DocumentationPage() {
             {error ? (
                 <>
                     <p role="alert">{error}</p>
-                    <button type="button" className="button" onClick={retry}>
+                    <button type="button" className="button button-quiet" onClick={retry}>
                         Réessayer
                     </button>
                 </>

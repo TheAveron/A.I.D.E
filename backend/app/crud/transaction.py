@@ -3,7 +3,7 @@ from typing import Optional
 
 from fastapi import HTTPException
 from sqlalchemy import or_
-from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy.orm import Session, contains_eager, selectinload
 
 from ..database import Offer, Transaction, User
 from ..misc import OfferAction, OfferStatus
@@ -59,16 +59,14 @@ def get_transaction(db: Session, transaction_id: int) -> Transaction:
     return tx
 
 
-def get_transactions(
+def _visible_transactions(
     db: Session,
     viewer: User,
     faction_id: Optional[int] = None,
     user_id: Optional[int] = None,
     offer_id: Optional[int] = None,
-    skip: int = 0,
-    limit: int = 100,
-) -> list[Transaction]:
-    """Transactions the viewer is allowed to see, newest first.
+):
+    """Transactions the viewer is allowed to see, newest first (a query).
 
     Visible: those where the viewer bought, or sold through an offer they
     created, plus - for members whose role has `view_transactions` - those
@@ -102,12 +100,40 @@ def get_transactions(
     if offer_id is not None:
         query = query.filter(Transaction.offer_id == offer_id)
 
-    return (
-        # The offer is already joined: load it with the rows (its item and
-        # author are in the response) instead of one query per transaction
-        query.options(contains_eager(Transaction.offer))
-        .order_by(Transaction.timestamp.desc(), Transaction.transaction_id.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
+    # The offer is already joined: load it with the rows (its item and author
+    # are in the response) instead of one query per transaction
+    return query.options(contains_eager(Transaction.offer)).order_by(
+        Transaction.timestamp.desc(), Transaction.transaction_id.desc()
     )
+
+
+def get_transactions(
+    db: Session,
+    viewer: User,
+    faction_id: Optional[int] = None,
+    user_id: Optional[int] = None,
+    offer_id: Optional[int] = None,
+    skip: int = 0,
+    limit: int = 100,
+) -> list[Transaction]:
+    """A page of the transactions the viewer may see, newest first."""
+    query = _visible_transactions(db, viewer, faction_id, user_id, offer_id)
+    return query.offset(skip).limit(limit).all()
+
+
+def export_transactions(
+    db: Session,
+    viewer: User,
+    faction_id: Optional[int] = None,
+    user_id: Optional[int] = None,
+    offer_id: Optional[int] = None,
+) -> list[Transaction]:
+    """Every transaction the viewer may see, with the names a CSV shows."""
+    query = _visible_transactions(db, viewer, faction_id, user_id, offer_id)
+    return query.options(
+        contains_eager(Transaction.offer).selectinload(Offer.user),
+        contains_eager(Transaction.offer).selectinload(Offer.faction),
+        selectinload(Transaction.buyer_user),
+        selectinload(Transaction.buyer_faction),
+        selectinload(Transaction.currency),
+    ).all()

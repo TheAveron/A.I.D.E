@@ -101,6 +101,24 @@ form .button[type="button"]:hover:not(:disabled),
     border-color: var(--border-strong);
 }
 
+/* Destructive actions (delete, exclude, refuse...): quiet, in the danger
+   colour, filled on hover. Combine with .button-quiet. */
+.button.button-danger {
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+.button.button-danger:hover {
+    background-color: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+}
+
+.button.button-danger:disabled:hover {
+    background-color: transparent;
+    color: var(--danger);
+}
+
 /* Square button holding only an icon (give it an aria-label) */
 .button.icon-button,
 .snippet-container li > .button.icon-button {

@@ -4,11 +4,13 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
 from ..crud import faction as faction_crud
-from ..crud import normalize
+from ..crud import faction_event, normalize
+from ..crud.faction_event import FactionEventKind
 from ..database import User, get_db
 from ..misc import FactionPermission, check_faction_permission
 
@@ -210,6 +212,7 @@ def _document_path(*folders: str, doc_name: str) -> Path:
 )
 def create_document(
     doc_info: DocCreate,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     check_faction_permission(
@@ -268,7 +271,23 @@ def create_document(
             detail="Could not save the document",
         )
 
+    _record_document_event(
+        db, current_user, FactionEventKind.DOCUMENT_CREATED, doc_info.title
+    )
     return doc_info
+
+
+def _record_document_event(
+    db: Session, actor: User, kind: FactionEventKind, title: str
+) -> None:
+    """Tell the faction's feed; the file is already written, so a failure
+    here is logged and doesn't turn the request into an error."""
+    try:
+        faction_event.record(db, actor.faction_id, kind, actor=actor, target_name=title)
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        logger.exception("Could not record the document event %s", kind.value)
 
 
 def _title_of(path: Path) -> str:
@@ -451,6 +470,9 @@ def update_document(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not save the document",
         )
+    _record_document_event(
+        db, current_user, FactionEventKind.DOCUMENT_UPDATED, doc_info.title
+    )
     return doc_info
 
 
@@ -469,6 +491,7 @@ def delete_document(
     )
     folder = _faction_folder(db, faction_id)
     path = _document_path(*FACTION_DOCS, folder.name, doc_name=doc_name)
+    title = _title_of(path) if path.is_file() else doc_name
     try:
         path.unlink()
     except FileNotFoundError:
@@ -481,6 +504,7 @@ def delete_document(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not delete the document",
         )
+    _record_document_event(db, current_user, FactionEventKind.DOCUMENT_DELETED, title)
     return None
 
 
