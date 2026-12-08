@@ -79,7 +79,7 @@ export default function LineNotices({
                             />
                             <button
                                 type="button"
-                                className="button"
+                                className="button button-quiet button-danger"
                                 onClick={() => close(n)}
                             >
                                 Clore l&apos;avis

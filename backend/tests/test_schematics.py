@@ -9,7 +9,7 @@ from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 from app.api import admin, global_roles, schematics
 from app.core import nbt
 from app.crud import schematic as crud
-from app.database import AuditLog, User
+from app.database import AuditLog, SchematicVersion, User
 
 # ------------------------------------------------------------ NBT writer
 
@@ -90,6 +90,30 @@ def test_reads_size_and_counts_blocks_that_are_not_air():
     assert (info.size_x, info.size_y, info.size_z) == (3, 2, 5)
     assert info.block_count == 3
     assert info.data_version == 3955
+
+
+def test_materials_count_each_block_except_air():
+    info = nbt.read_structure(
+        structure(
+            palette=(
+                "minecraft:air",
+                "minecraft:stone",
+                "create:andesite_casing",
+                "minecraft:cave_air",
+                "minecraft:stone",  # same block, other properties
+                "",
+                "minecraft:" + "x" * 300,
+            ),
+            states=(0, 1, 1, 2, 3, 4, 5, 6, 7, -1),
+        )
+    )
+    assert info.materials == {
+        "minecraft:stone": 3,
+        "create:andesite_casing": 1,
+        nbt.UNKNOWN_BLOCK: 1,
+        ("minecraft:" + "x" * 300)[: nbt.MAX_BLOCK_NAME]: 1,
+    }
+    assert info.block_count == sum(info.materials.values()) == 6
 
 
 def test_uncompressed_files_are_read_too():
@@ -406,6 +430,65 @@ def test_versions_keep_the_history_and_reset_the_badge(senv):
         ).status_code
         == 404
     )
+
+
+def test_the_materials_of_a_version(senv):
+    sid = senv.upload(
+        data=structure(
+            palette=("minecraft:air", "minecraft:stone", "minecraft:iron_block"),
+            states=(0, 1, 2, 2, 1, 2),
+        )
+    ).json()["schematic_id"]
+    url = f"/schematics/{sid}/versions/1/materials"
+    assert senv.client.get(url).status_code == 401
+    r = senv.client.get(url, headers=senv.h("newbie"))
+    assert r.status_code == 200, r.text
+    assert r.json() == [
+        {"name": "minecraft:iron_block", "count": 3},
+        {"name": "minecraft:stone", "count": 2},
+    ]
+    r = senv.client.get(
+        f"/schematics/{sid}/versions/2/materials", headers=senv.h("alice")
+    )
+    assert r.status_code == 404
+
+
+def test_older_versions_get_their_materials_from_the_file(senv):
+    sid = senv.upload().json()["schematic_id"]
+    s = senv.Session()
+    version = s.query(SchematicVersion).filter_by(schematic_id=sid).one()
+    version.materials = None  # uploaded before the list was recorded
+    s.commit()
+    file_name = version.file_name
+    s.close()
+
+    url = f"/schematics/{sid}/versions/1/materials"
+    r = senv.client.get(url, headers=senv.h("alice"))
+    assert r.status_code == 200, r.text
+    assert r.json() == [{"name": "minecraft:stone", "count": 2}]
+    s = senv.Session()
+    kept = s.query(SchematicVersion).filter_by(schematic_id=sid).one().materials
+    s.close()
+    assert kept == {"minecraft:stone": 2}
+
+    # Kept: the file is no longer needed
+    (senv.files / file_name).unlink()
+    r = senv.client.get(url, headers=senv.h("alice"))
+    assert r.status_code == 200
+
+
+def test_materials_of_a_missing_file(senv):
+    sid = senv.upload().json()["schematic_id"]
+    s = senv.Session()
+    version = s.query(SchematicVersion).filter_by(schematic_id=sid).one()
+    version.materials = None
+    s.commit()
+    (senv.files / version.file_name).unlink()
+    s.close()
+    r = senv.client.get(
+        f"/schematics/{sid}/versions/1/materials", headers=senv.h("alice")
+    )
+    assert r.status_code == 404
 
 
 def test_only_train_admins_and_admins_give_the_badge(senv):

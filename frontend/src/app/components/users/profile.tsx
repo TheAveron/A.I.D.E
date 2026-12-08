@@ -2,7 +2,9 @@ import type { UserType } from "../../types/users";
 import { Link } from "react-router";
 import { useRole } from "../../hooks/factions/role";
 import { useFaction } from "../../hooks/factions/faction";
+import { formatDate } from "../../utils/dates";
 
+/** A player's details: faction, role, Minecraft name, sign-up date, bio. */
 function Profile({ value }: { value: UserType }) {
     const profile = value;
 
@@ -21,32 +23,8 @@ function Profile({ value }: { value: UserType }) {
             {!factionError ? (
                 !factionLoading ? (
                     <>
-                        <div
-                            className="info-header"
-                            style={
-                                profile.is_admin ||
-                                profile.global_roles?.includes("train_admin") ||
-                                profile.global_roles?.includes("money_admin")
-                                    ? {
-                                          justifyContent: "space-between",
-                                      }
-                                    : {}
-                            }
-                        >
-                            <div className="info-title">{profile.username}</div>
-                            {profile.is_admin && (
-                                <div className="profile-role">
-                                    Administrateur
-                                </div>
-                            )}
-                            {profile.global_roles?.includes("train_admin") && (
-                                <div className="profile-role">Admin trains</div>
-                            )}
-                            {profile.global_roles?.includes("money_admin") && (
-                                <div className="profile-role">
-                                    Admin monnaies
-                                </div>
-                            )}
+                        <div className="info-header">
+                            <div className="info-title">Informations</div>
                         </div>
                         <div className="info-values">
                             {faction ? (
@@ -92,15 +70,27 @@ function Profile({ value }: { value: UserType }) {
                                     </span>
                                 </div>
                             )}
+                            {profile.mc_username && (
+                                <div className="info-row">
+                                    <span className="info-label">
+                                        Pseudo Minecraft:
+                                    </span>
+                                    <span className="info-value-field">
+                                        {profile.mc_username}
+                                    </span>
+                                </div>
+                            )}
                             <div className="info-row">
                                 <span className="info-label">Inscription:</span>
                                 <span className="info-value-field">
-                                    {new Date(
-                                        profile.created_at,
-                                    ).toLocaleDateString()}
+                                    {formatDate(profile.created_at)}
                                 </span>
                             </div>
-                        </div>{" "}
+                        </div>
+                        {/* Plain text: line breaks kept, nothing interpreted */}
+                        {profile.bio && (
+                            <p className="profile-bio">{profile.bio}</p>
+                        )}
                     </>
                 ) : (
                     <p>Chargement...</p>

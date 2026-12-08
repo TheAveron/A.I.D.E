@@ -1,0 +1,158 @@
+/* A faction's badge (components/factions/faction_emblem.tsx) */
+.faction-emblem {
+    display: inline-flex;
+    flex-direction: row;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid var(--text-400);
+    border-radius: 0.4rem;
+    background: var(--background-100);
+    color: var(--text);
+    font-weight: 700;
+    font-size: 0.9rem;
+    line-height: 1;
+    overflow: hidden;
+    vertical-align: middle;
+}
+
+.faction-emblem-large {
+    width: 4rem;
+    height: 4rem;
+    border-width: 3px;
+    border-radius: 0.6rem;
+    font-size: 1.8rem;
+}
+
+/* An image never sees the theme: it keeps a light background in both */
+.faction-emblem.has-image {
+    background: #f4f4f4;
+}
+
+.faction-emblem img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* The name next to its badge (list, page of the faction) */
+.faction-name-with-emblem {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.info-title.faction-name-with-emblem {
+    gap: 0.75rem;
+}
+
+/* The editor: colour and emblem */
+.faction-identity-row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.faction-identity-row input[type="color"] {
+    width: 3rem;
+    height: 2rem;
+    padding: 0;
+}
+
+/* ── Page of a faction (pages/factions/faction_page.tsx): one tab at a time ── */
+
+/* The emblem takes the place of the section's icon in the banner */
+.page-header > .faction-emblem-large {
+    width: 3.5rem;
+    height: 3.5rem;
+}
+
+.snippet-container .faction-description {
+    color: var(--text);
+    font-size: 1rem;
+    margin: 0 0 1rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.faction-delete {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.currency-manage {
+    display: flex;
+    flex-direction: row;
+    margin: 0.5rem 0 1rem;
+}
+
+/* Overview: about and announcements side by side, then the activity */
+.information-container.faction-tab-apercu > .announcement-board {
+    grid-column: 3 / span 2;
+}
+
+.information-container.faction-tab-apercu:not(:has(> .announcement-board))
+    > .faction-container {
+    grid-column: 2 / span 2;
+}
+
+.information-container.faction-tab-apercu > .activity-container,
+.information-container.faction-tab-membres > .roles-container {
+    grid-column: 1 / -1;
+}
+
+/* Members: the list, the requests next to it when there are some */
+.information-container.faction-tab-membres > .users-container {
+    grid-column: 1 / -1;
+}
+
+.information-container.faction-tab-membres:has(> .join-requests-container)
+    > .users-container {
+    grid-column: 1 / span 2;
+}
+
+.information-container.faction-tab-membres > .join-requests-container {
+    grid-column: 3 / span 2;
+}
+
+/* Currency: the card, its history next to it */
+.information-container.faction-tab-monnaie > .currency-container {
+    grid-column: 2 / span 2;
+}
+
+.information-container.faction-tab-monnaie:has(> .history-container)
+    > .currency-container {
+    grid-column: 1 / span 2;
+}
+
+.information-container.faction-tab-monnaie > .history-container {
+    grid-column: 3 / span 2;
+}
+
+.information-container.faction-tab-documents > .documents-container {
+    grid-column: 2 / span 2;
+}
+
+/* "Gérer la monnaie": the two forms of the card, one field under the other */
+.form-dialog form.info-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+}
+
+.form-dialog form.info-row label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.form-dialog form.info-row .button {
+    align-self: flex-start;
+}

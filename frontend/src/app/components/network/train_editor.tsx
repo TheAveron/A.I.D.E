@@ -202,7 +202,7 @@ export default function TrainEditor({
                 </button>{" "}
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet button-danger"
                     disabled={saving}
                     onClick={retire}
                 >

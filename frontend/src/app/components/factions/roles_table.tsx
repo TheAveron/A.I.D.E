@@ -68,7 +68,7 @@ function RolesList({
                         <>
                             <button
                                 type="button"
-                                className="button"
+                                className="button button-quiet"
                                 onClick={() => onEdit(role)}
                             >
                                 Modifier
@@ -79,7 +79,7 @@ function RolesList({
                                     {" "}
                                     <button
                                         type="button"
-                                        className="button"
+                                        className="button button-quiet button-danger"
                                         onClick={() => onDelete(role)}
                                     >
                                         Supprimer

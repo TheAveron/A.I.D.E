@@ -60,7 +60,7 @@ export default function DocumentEditorPage() {
         return () => controller.abort();
     }, [creating, factionid, docname]);
 
-    const back = () => navigate(`/faction/${factionid}`);
+    const back = () => navigate(`/faction/${factionid}/documents`);
 
     const validate = (): string => {
         if (title.trim().length < TITLE_MIN)
@@ -123,7 +123,9 @@ export default function DocumentEditorPage() {
         return (
             <div className="information-container">
                 <p>Vous n'avez pas le droit de modifier les documents.</p>
-                <Link to={`/faction/${factionid}`}>Retour à la faction</Link>
+                <Link to={`/faction/${factionid}/documents`}>
+                    Retour aux documents
+                </Link>
             </div>
         );
     }
@@ -161,7 +163,7 @@ export default function DocumentEditorPage() {
                     </button>{" "}
                     <button
                         type="button"
-                        className="button"
+                        className="button button-quiet"
                         disabled={saving}
                         onClick={back}
                     >
@@ -172,7 +174,7 @@ export default function DocumentEditorPage() {
                             {" "}
                             <button
                                 type="button"
-                                className="button"
+                                className="button button-quiet button-danger"
                                 disabled={saving}
                                 onClick={remove}
                             >

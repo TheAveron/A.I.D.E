@@ -169,7 +169,7 @@ export default function AdminOffers() {
                                         {o.status === "OPEN" && (
                                             <button
                                                 type="button"
-                                                className="button"
+                                                className="button button-quiet button-danger"
                                                 onClick={() => cancel(o)}
                                             >
                                                 Annuler

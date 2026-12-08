@@ -16,8 +16,8 @@ from ..core import get_current_user
 from ..crud import audit
 from ..crud import schematic as crud
 from ..database import User, get_db
-from ..schemas import (ComplianceUpdate, SchematicOut, SchematicSummary,
-                       SchematicUpdate, TagCount)
+from ..schemas import (ComplianceUpdate, MaterialCount, SchematicOut,
+                       SchematicSummary, SchematicUpdate, TagCount)
 from ..schemas.schematic import MAX_TITLE_LENGTH, clean_tag
 
 router = APIRouter(prefix="/schematics", tags=["Schematics"])
@@ -232,6 +232,21 @@ def download_version(
         filename=crud.download_name(schematic, version),
         headers=_FILE_HEADERS,
     )
+
+
+@router.get(
+    "/{schematic_id}/versions/{number}/materials",
+    response_model=list[MaterialCount],
+)
+def read_materials(
+    schematic_id: int,
+    number: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The blocks needed to build a version, the most used first."""
+    schematic = crud.get_schematic(db, schematic_id)
+    return crud.materials(db, crud.get_version(schematic, number))
 
 
 @router.put("/{schematic_id}/versions/{number}/compliance", response_model=SchematicOut)

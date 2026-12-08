@@ -19,15 +19,17 @@ export function factionColor(factionId: number, chosen?: string | null) {
     return PALETTE[Math.abs(factionId) % PALETTE.length];
 }
 
-/** A territory's colour: the chosen one, else its faction's, else one
- *  stable per player (shifted so it differs from the faction of same id). */
+/** A territory's colour: the chosen one, else its faction's colour, else
+ *  one stable per faction or player (a player's is shifted so it differs
+ *  from the faction of same id). */
 export function territoryColor(t: {
     faction_id: number | null;
     user_id: number | null;
     color: string | null;
+    faction_color?: string | null;
 }): string {
     return t.faction_id !== null
-        ? factionColor(t.faction_id, t.color)
+        ? factionColor(t.faction_id, t.color ?? t.faction_color)
         : factionColor((t.user_id ?? 0) + 5, t.color);
 }
 
@@ -47,4 +49,12 @@ export const DEFAULT_POINT_COLOR = "#ffb300";
 export function normalizeHex(value: string): string | null {
     const match = /^#?([0-9a-fA-F]{6})$/.exec(value.trim());
     return match ? `#${match[1].toLowerCase()}` : null;
+}
+
+/** Black or white, whichever reads best on the colour "#rrggbb". */
+export function readableOn(hex: string): string {
+    const value = parseInt(hex.slice(1), 16);
+    const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+    // Perceived brightness (ITU-R BT.601)
+    return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? "#000" : "#fff";
 }

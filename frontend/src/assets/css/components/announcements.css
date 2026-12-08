@@ -60,3 +60,13 @@
     flex-wrap: wrap;
     gap: 0.5rem;
 }
+
+/* The rest of the list on the home page, and the admins' way to manage it */
+.announcement-more {
+    align-self: flex-start;
+}
+
+.announcement-manage {
+    align-self: flex-start;
+    font-size: 0.9rem;
+}

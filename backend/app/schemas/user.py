@@ -1,13 +1,18 @@
+import re
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .base import UTCDatetime
+from .base import PartialUpdate, UTCDatetime
 
 USERNAME_MAX_LENGTH = 50  # users.username is a String(50)
 PASSWORD_MAX_BYTES = 72  # bcrypt only looks at the first 72 bytes
 # New passwords only: existing accounts keep logging in with shorter ones.
 PASSWORD_MIN_LENGTH = 8
+
+# The names Minecraft accepts: 3 to 16 letters, digits or underscores.
+MC_USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_]{3,16}$")
+BIO_MAX_LENGTH = 1000  # users.bio is a String(1000)
 
 
 class UserLogin(BaseModel):
@@ -65,6 +70,32 @@ class UserUpdate(BaseModel):
     faction_id: Optional[int] = None
 
 
+class ProfileUpdate(PartialUpdate):
+    """Body of PATCH /users/me/profile. A field left out is unchanged; an
+    empty string (or null) clears it."""
+
+    mc_username: Optional[str] = None
+    bio: Optional[str] = Field(None, max_length=BIO_MAX_LENGTH)
+
+    @field_validator("mc_username")
+    @classmethod
+    def _valid_mc_username(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        if not value:
+            return None
+        if not MC_USERNAME_PATTERN.match(value):
+            raise ValueError(
+                "Minecraft name must be 3 to 16 letters, digits or underscores"
+            )
+        return value
+
+    @field_validator("bio")
+    @classmethod
+    def _clean_bio(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
+
+
 class UserOut(BaseModel):
     user_id: int
     username: str
@@ -80,6 +111,9 @@ class UserPublic(UserOut):
 
     faction_id: int | None
     role_id: int | None
+
+    mc_username: str | None = None
+    bio: str | None = None
 
 
 class UserFull(UserPublic):

@@ -58,7 +58,7 @@ export default function StationPage() {
                         </li>
                     )}
                 </ul>
-                <Link className="button" to="/stations">
+                <Link className="button button-quiet" to="/stations">
                     Toutes les gares
                 </Link>
             </div>

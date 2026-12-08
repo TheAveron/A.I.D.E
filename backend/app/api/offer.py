@@ -97,7 +97,7 @@ def create_offer(
             detail="You can only create offers in your own name",
         )
 
-    return offer_crud.create_offer(db, offer_in)
+    return offer_crud.create_offer(db, offer_in, actor=current_user)
 
 
 @router.get("/detail/{offer_id}", response_model=OfferOut)
@@ -131,6 +131,7 @@ def modify_offer(
         offer_id,
         update_data,
         actor_name=current_user.username,
+        actor=current_user,
         **_offer_manager(current_user, offer),
     )
 
@@ -150,6 +151,7 @@ def remove_offer(
         offer_id,
         OfferUpdate(status=OfferStatus.CANCELLED),
         actor_name=current_user.username,
+        actor=current_user,
         **_offer_manager(current_user, offer),
     )
 

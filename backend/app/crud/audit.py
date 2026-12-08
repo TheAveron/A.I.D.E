@@ -17,9 +17,11 @@ class AuditAction(str, Enum):
     ROLE_REVOKED = "role_revoked"
     PASSWORD_RESET = "password_reset"
     USER_REMOVED_FROM_FACTION = "user_removed_from_faction"
+    PROFILE_CLEARED = "profile_cleared"
     FACTION_APPROVED = "faction_approved"
     FACTION_UNAPPROVED = "faction_unapproved"
     FACTION_DELETED = "faction_deleted"
+    FACTION_EMBLEM_REMOVED = "faction_emblem_removed"
     # The market
     OFFER_CANCELLED = "offer_cancelled"
     TRANSACTION_CANCELLED = "transaction_cancelled"
