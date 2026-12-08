@@ -2,7 +2,7 @@ from typing import Optional
 
 from fastapi import HTTPException
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, contains_eager, selectinload
 
 from ..database import Offer, OfferHistory, User
 from ..misc import OfferAction
@@ -46,16 +46,14 @@ def get_offer_history(db: Session, history_id: int) -> OfferHistory:
     return history
 
 
-def get_offer_histories(
+def _visible_offer_histories(
     db: Session,
     viewer: User,
     actor_user_id: Optional[int] = None,
     actor_faction_id: Optional[int] = None,
     offer_id: Optional[int] = None,
-    skip: int = 0,
-    limit: int = 50,
-) -> list[OfferHistory]:
-    """History entries the viewer is allowed to see, newest first.
+):
+    """History entries the viewer is allowed to see, newest first (a query).
 
     Visible: entries about the viewer's own offers or made by the viewer,
     plus - for members whose role has `view_transactions` - entries about
@@ -82,12 +80,41 @@ def get_offer_histories(
     if offer_id is not None:
         query = query.filter(OfferHistory.offer_id == offer_id)
 
-    return (
-        query.order_by(OfferHistory.timestamp.desc(), OfferHistory.history_id.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
+    return query.order_by(OfferHistory.timestamp.desc(), OfferHistory.history_id.desc())
+
+
+def get_offer_histories(
+    db: Session,
+    viewer: User,
+    actor_user_id: Optional[int] = None,
+    actor_faction_id: Optional[int] = None,
+    offer_id: Optional[int] = None,
+    skip: int = 0,
+    limit: int = 50,
+) -> list[OfferHistory]:
+    """A page of the history entries the viewer may see, newest first."""
+    query = _visible_offer_histories(
+        db, viewer, actor_user_id, actor_faction_id, offer_id
     )
+    return query.offset(skip).limit(limit).all()
+
+
+def export_offer_histories(
+    db: Session,
+    viewer: User,
+    actor_user_id: Optional[int] = None,
+    actor_faction_id: Optional[int] = None,
+    offer_id: Optional[int] = None,
+) -> list[OfferHistory]:
+    """Every history entry the viewer may see, with the names a CSV shows."""
+    query = _visible_offer_histories(
+        db, viewer, actor_user_id, actor_faction_id, offer_id
+    )
+    return query.options(
+        contains_eager(OfferHistory.offer),
+        selectinload(OfferHistory.actor_user),
+        selectinload(OfferHistory.actor_faction),
+    ).all()
 
 
 def update_offer_history(

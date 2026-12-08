@@ -4,6 +4,7 @@ import Username from "../users/username";
 import Factionname from "../factions/factionname";
 import { Pagination } from "../common/pagination";
 import { usePagination } from "../../hooks/common/pagination";
+import ExportCsvButton from "../common/export_button";
 
 function Actor({
     userId,
@@ -89,10 +90,22 @@ export default function TransactionsTable({
         return null;
     }
 
+    // The same filters as the list: the file holds what the table shows
+    const exportParams = new URLSearchParams();
+    if (factionId !== null) exportParams.append("faction_id", factionId);
+    if (userId !== null) exportParams.append("user_id", userId);
+    if (offerId !== null) exportParams.append("offer_id", offerId);
+
     return (
         <div className="snippet-container transactions-container">
             <div className="info-header">
                 <div className="info-title">{title}</div>
+                {!!transactions?.length && (
+                    <ExportCsvButton
+                        url={`/transactions/export?${exportParams.toString()}`}
+                        fallbackName="transactions.csv"
+                    />
+                )}
             </div>
             <div className="info-values table-container">
                 <table>
