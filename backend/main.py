@@ -19,7 +19,7 @@ from app.core.errors import register_error_handlers
 from app.core.logger import log_safe, setup_logger
 from app.core.settings import ENV, ORIGINS
 
-version = "1.7.0"
+version = "1.8.0"
 
 # The interactive API documentation is for development: in production it would
 # hand anybody a map of every route.
