@@ -76,3 +76,13 @@ def authenticate_user(db: Session, username: str, password: str) -> User | None:
     if not verify_password(password, user.hashed_password):
         return None
     return user
+
+
+def update_profile(db: Session, user: User, changes: dict) -> User:
+    """Apply the fields of a ProfileUpdate that were sent (mc_username, bio)."""
+    for field in ("mc_username", "bio"):
+        if field in changes:
+            setattr(user, field, changes[field])
+    db.commit()
+    db.refresh(user)
+    return user

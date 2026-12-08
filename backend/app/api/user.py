@@ -5,13 +5,15 @@ from ..core import get_current_user
 from ..crud import faction as crud_faction
 from ..crud import faction_event
 from ..crud import faction_role as crud_role
+from ..crud import map_overlay as crud_map
 from ..crud import user as crud_user
 from ..crud.faction_event import FactionEventKind
 from ..crud.notification import notify
 from ..database import User, get_db
 from ..misc import (LEADER_ROLE_NAME, MEMBER_ROLE_NAME, FactionPermission,
                     check_faction_permission)
-from ..schemas import UserFull, UserOut, UserPublic, UserUpdate
+from ..schemas import (MarkerOut, ProfileUpdate, UserFull, UserOut, UserPublic,
+                       UserUpdate)
 
 NO_FACTION_NAME = "Sans Faction"
 
@@ -21,6 +23,32 @@ router = APIRouter(prefix="/users", tags=["Users"])
 @router.get("/me", response_model=UserFull, status_code=status.HTTP_200_OK)
 def read_current_user(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.patch("/me/profile", response_model=UserFull)
+def update_my_profile(
+    body: ProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Change one's declared Minecraft name and presentation.
+
+    Fields left out are unchanged; an empty value clears one. The Minecraft
+    name is only what the player says: nothing checks it against the game.
+    """
+    return crud_user.update_profile(
+        db, current_user, body.model_dump(include=body.model_fields_set)
+    )
+
+
+@router.get("/{user_id}/projects", response_model=list[MarkerOut])
+def read_user_projects(user_id: int, db: Session = Depends(get_db)):
+    """The player's own "Ville / Projet" markers (public, like the map)."""
+    if not crud_user.get_user_by_id(db, user_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+    return crud_map.list_user_projects(db, user_id)
 
 
 @router.get("/faction/{faction_id}", response_model=list[UserPublic])

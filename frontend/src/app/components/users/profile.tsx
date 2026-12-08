@@ -92,6 +92,16 @@ function Profile({ value }: { value: UserType }) {
                                     </span>
                                 </div>
                             )}
+                            {profile.mc_username && (
+                                <div className="info-row">
+                                    <span className="info-label">
+                                        Pseudo Minecraft:
+                                    </span>
+                                    <span className="info-value-field">
+                                        {profile.mc_username}
+                                    </span>
+                                </div>
+                            )}
                             <div className="info-row">
                                 <span className="info-label">Inscription:</span>
                                 <span className="info-value-field">
@@ -100,7 +110,11 @@ function Profile({ value }: { value: UserType }) {
                                     ).toLocaleDateString()}
                                 </span>
                             </div>
-                        </div>{" "}
+                        </div>
+                        {/* Plain text: line breaks kept, nothing interpreted */}
+                        {profile.bio && (
+                            <p className="profile-bio">{profile.bio}</p>
+                        )}
                     </>
                 ) : (
                     <p>Chargement...</p>
