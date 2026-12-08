@@ -151,7 +151,7 @@ export default function MaterialList({
                                             Quantité{arrow("count")}
                                         </button>
                                     </th>
-                                    <th>Piles de 64</th>
+                                    <th>Stacks</th>
                                 </tr>
                             </thead>
                             <tbody>
