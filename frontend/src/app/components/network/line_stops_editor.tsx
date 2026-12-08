@@ -8,7 +8,8 @@ import type { LineStationType } from "../../types/trains";
 
 /**
  * The stations of a line, in order: the first and the last are its ends.
- * Editable by those who may change the line, saved in one go.
+ * Those who may change the line open the editing tools with a button; the
+ * new order is saved in one go.
  */
 export default function LineStopsEditor({
     code,
@@ -27,6 +28,8 @@ export default function LineStopsEditor({
     const [toAdd, setToAdd] = useState("");
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
+    const [editing, setEditing] = useState(false);
+    const canEdit = canManage && editing;
 
     const shown = draft ?? stops;
     const available = stations.filter(
@@ -59,6 +62,7 @@ export default function LineStopsEditor({
                 station_ids: shown.map((s) => s.station_id),
             });
             setDraft(null);
+            setEditing(false);
             setMessage("✅ Gares enregistrées");
             onChanged();
         } catch (err) {
@@ -69,7 +73,7 @@ export default function LineStopsEditor({
     };
 
     return (
-        <div className="snippet-container">
+        <div className="snippet-container line-stops-container">
             <h2>Gares de la ligne</h2>
             {shown.length === 0 ? (
                 <p className="empty-state">Aucune gare sur cette ligne.</p>
@@ -82,7 +86,7 @@ export default function LineStopsEditor({
                             </Link>
                             {(i === 0 || i === shown.length - 1) &&
                                 shown.length > 1 && <small> (terminus)</small>}
-                            {canManage && (
+                            {canEdit && (
                                 <>
                                     {" "}
                                     <button
@@ -141,7 +145,7 @@ export default function LineStopsEditor({
                     ))}
                 </ol>
             )}
-            {canManage && (
+            {canEdit && (
                 <>
                     <div className="toolbar">
                         <select
@@ -175,16 +179,17 @@ export default function LineStopsEditor({
                     >
                         Enregistrer l&apos;ordre
                     </button>{" "}
-                    {draft !== null && (
-                        <button
-                            type="button"
-                            className="button"
-                            disabled={busy}
-                            onClick={() => setDraft(null)}
-                        >
-                            Annuler les changements
-                        </button>
-                    )}
+                    <button
+                        type="button"
+                        className="button button-quiet"
+                        disabled={busy}
+                        onClick={() => {
+                            setDraft(null);
+                            setEditing(false);
+                        }}
+                    >
+                        {draft !== null ? "Annuler les changements" : "Fermer"}
+                    </button>
                     <p>
                         <small>
                             Le premier et le dernier arrêt sont les deux
@@ -193,6 +198,18 @@ export default function LineStopsEditor({
                         </small>
                     </p>
                 </>
+            )}
+            {canManage && !editing && (
+                <button
+                    type="button"
+                    className="button button-quiet"
+                    onClick={() => {
+                        setMessage("");
+                        setEditing(true);
+                    }}
+                >
+                    Modifier les gares
+                </button>
             )}
             {message && <p role="status">{message}</p>}
         </div>

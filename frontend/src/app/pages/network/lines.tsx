@@ -3,7 +3,6 @@ import { Link } from "react-router";
 import { useLineNotices } from "../../hooks/network/linenotices";
 import { useLines } from "../../hooks/network/trains";
 import { useTrainRights } from "../../hooks/network/trainrights";
-import LineNotices from "../../components/network/line_notices";
 import LineStatusBadge from "../../components/network/line_status_badge";
 import LineSwatch from "../../components/network/line_swatch";
 import NewLine from "../../components/network/new_line";
@@ -24,11 +23,6 @@ export default function LinesPage() {
                 description="Les lignes du réseau, de terminus à terminus, avec le nombre de gares desservies."
                 actions={canCreate && <NewLine />}
             />
-            {notices.length > 0 && (
-                <div className="snippet-container">
-                    <LineNotices notices={notices} showLine />
-                </div>
-            )}
             <div className="snippet-container">
                 <div className="table-container">
                     <table>

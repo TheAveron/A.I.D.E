@@ -9,11 +9,16 @@ import { useLineNoticesOf } from "../../hooks/network/linenotices";
 import { lineStatus } from "../../utils/linestatus";
 import LineEditor from "../../components/network/line_editor";
 import LineStopsEditor from "../../components/network/line_stops_editor";
-import LineSwatch from "../../components/network/line_swatch";
+import PageHeader from "../../components/common/page_header";
+import FormDialog from "../../components/common/form_dialog";
+import { readableOn } from "../../utils/mapcolors";
 import { MAINTENANCE_LINE, SERVICE_NAMES } from "../../utils/trains";
 import Factionname from "../../components/factions/factionname";
 
-/** One line: its stations in order, its trains, and its editors. */
+/**
+ * One line: its state, its stations in order and its trains. Those who may
+ * change it publish notices and edit it from the header, in dialogs.
+ */
 export default function LinePage() {
     const { code } = useParams();
     const { lines, loading, error, refresh } = useLines();
@@ -46,50 +51,73 @@ export default function LinePage() {
                 line.owner_faction_id === rights.factionId));
 
     return (
-        <div className="information-container">
-            <div className="snippet-container">
-                <h2>
-                    <LineSwatch code={line.code} color={line.color} />
-                    {line.name ? ` - ${line.name}` : ""}
-                </h2>
-                <p>
-                    <LineStatusBadge status={lineStatus(notices, line.code)} />
-                </p>
-                {line.description && <p>{line.description}</p>}
-                {line.owner_faction_id && (
-                    <p>
-                        Gérée par{" "}
-                        <Link to={`/faction/${line.owner_faction_id}`}>
-                            <Factionname
-                                factionId={String(line.owner_faction_id)}
+        <div className="information-container line-page">
+            <PageHeader
+                title={line.name ?? `Ligne ${line.code}`}
+                icon={
+                    <span
+                        className="line-page-badge"
+                        style={{
+                            background: line.color ?? undefined,
+                            color: line.color ? readableOn(line.color) : undefined,
+                        }}
+                        aria-hidden="true"
+                    >
+                        {line.code}
+                    </span>
+                }
+                description={
+                    <span className="line-page-facts">
+                        {!isMaintenance && (
+                            <LineStatusBadge
+                                status={lineStatus(notices, line.code)}
                             />
-                        </Link>
-                    </p>
-                )}
-                <Link className="button" to="/lines">
-                    Toutes les lignes
-                </Link>
-            </div>
+                        )}
+                        {line.owner_faction_id && (
+                            <span>
+                                Gérée par{" "}
+                                <Link to={`/faction/${line.owner_faction_id}`}>
+                                    <Factionname
+                                        factionId={String(
+                                            line.owner_faction_id,
+                                        )}
+                                    />
+                                </Link>
+                            </span>
+                        )}
+                    </span>
+                }
+                actions={
+                    canManage ? (
+                        <>
+                            <LineNoticeForm
+                                code={line.code}
+                                onChanged={refreshNotices}
+                            />
+                            <FormDialog
+                                label="Modifier la ligne"
+                                title={`Modifier la ligne ${line.code}`}
+                                buttonClassName="button button-quiet"
+                            >
+                                <LineEditor line={line} onChanged={refresh} />
+                            </FormDialog>
+                        </>
+                    ) : undefined
+                }
+            />
 
-            {!isMaintenance && (notices.length > 0 || canManage) && (
-                <div className="snippet-container">
+            {line.description && (
+                <p className="line-page-description">{line.description}</p>
+            )}
+
+            {!isMaintenance && notices.length > 0 && (
+                <div className="snippet-container line-notices-container">
                     <h2>État de la ligne</h2>
-                    {notices.length === 0 && (
-                        <p className="empty-state">
-                            Aucun avis : le trafic est normal.
-                        </p>
-                    )}
                     <LineNotices
                         notices={notices}
                         canManage={canManage}
                         onChanged={refreshNotices}
                     />
-                    {canManage && (
-                        <LineNoticeForm
-                            code={line.code}
-                            onChanged={refreshNotices}
-                        />
-                    )}
                 </div>
             )}
 
@@ -103,7 +131,7 @@ export default function LinePage() {
                 />
             )}
 
-            <div className="snippet-container">
+            <div className="snippet-container line-trains-container">
                 <h2>Trains de la ligne</h2>
                 {trains.length === 0 ? (
                     <p className="empty-state">Aucun train en service.</p>
@@ -122,8 +150,6 @@ export default function LinePage() {
                     </ul>
                 )}
             </div>
-
-            {canManage && <LineEditor line={line} onChanged={refresh} />}
         </div>
     );
 }
