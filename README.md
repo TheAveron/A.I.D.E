@@ -179,6 +179,21 @@ docker compose up --build
 - Compte administrateur : `docker compose exec backend python -m scripts.create_admin --username votre_pseudo`.
 - Tests backend : `docker compose run --rm backend python -m pytest -q` (base `aide_test` du même PostgreSQL, voir [Tests](#tests)).
 - Après un changement de `package-lock.json` ou des `requirements*.txt` : `docker compose up --build -V`.
+- **Changement de version majeure de PostgreSQL** (par exemple 17 → 19) : le nouveau PostgreSQL ne sait pas ouvrir les fichiers de l'ancien et le conteneur `db` refuse de démarrer. La base doit être exportée avec l'ancienne version, puis réimportée dans un volume neuf :
+
+  ```bash
+  # 1. Export, avec l'ancienne image lancée à la main sur le volume
+  docker compose down
+  docker run -d --name pg-old -v aide-dev_db-data:/var/lib/postgresql/data -e POSTGRES_PASSWORD=x postgres:17
+  sleep 5 && docker exec pg-old pg_dump -U aide -Fc aide > aide-dev.dump
+  docker rm -f pg-old
+  # 2. Volume neuf et import
+  docker volume rm aide-dev_db-data
+  docker compose up -d --wait db
+  docker compose exec -T db pg_restore -U aide -d aide --no-owner < aide-dev.dump
+  ```
+
+  La base `aide_test` n'a pas besoin d'être exportée : les tests la recréent. Gardez `aide-dev.dump` jusqu'à avoir vérifié le site.
 
 ### Production locale
 
@@ -361,7 +376,7 @@ docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
 - **Ports** : seul Caddy est exposé (80 et 443). La base et le backend ne sont joignables que par le réseau interne du compose. Si la machine fait aussi tourner autre chose sur 80/443 (par exemple le panel d'administration Minecraft servi par Tailscale, qui n'est pas géré par ce dépôt), mettez dans `AIDE_BIND_IP` l'adresse locale de la machine : Caddy n'écoutera que sur celle-ci. Ce compose ne touche ni à Tailscale ni au panel.
 - **Sécurité** : réseau interne isolé pour la base (aucun accès à Internet ni depuis l'extérieur), conteneurs en lecture seule sauf leurs volumes, aucun privilège superflu (`cap_drop`, `no-new-privileges`), backend sous un utilisateur sans droits, limites de mémoire, de CPU et de processus pour ne pas gêner le serveur Minecraft, journaux Docker plafonnés. Caddy ajoute les en-têtes de sécurité et refuse les requêtes de plus de 10 Mo. Le backend envoie avec chaque page une politique de sécurité du contenu (CSP) stricte ; en cas de page cassée, `CSP_MODE=report-only` dans l'environnement (ou `app/config/.env`) la fait seulement signaler dans la console du navigateur, `CSP_MODE=off` la retire. Les images sont épinglées (version et empreinte), Dependabot propose les mises à jour.
 - **Données** : la base, les documents des factions, les schematics, les journaux et les certificats de Caddy sont dans des volumes Docker (`docker volume ls`), conservés d'une mise à jour à l'autre. Les cartes (`AIDE_MAPS_DIR`) sont montées en lecture seule, jamais copiées dans l'image.
-- **Mettre à jour** : sauvegarde, `git checkout vX.Y.Z`, puis la même commande `up -d --build`. Pour revenir en arrière, restaurez la sauvegarde avant de relancer l'ancienne version.
+- **Mettre à jour** : sauvegarde, `git checkout vX.Y.Z`, puis la même commande `up -d --build`. Pour revenir en arrière, restaurez la sauvegarde avant de relancer l'ancienne version. Si la version majeure de PostgreSQL change, la base doit être restaurée depuis la sauvegarde dans un volume neuf (même principe qu'en développement, voir [Docker (développement)](#docker-développement)) ; le `pg_dump` de l'image du backend suit la version du service `db`.
 - **Sauvegardes** : `docker compose -f compose.prod.yaml --env-file .env.prod exec -T backend python -m scripts.backup` écrit la base et les fichiers dans `AIDE_BACKUP_HOST_DIR`, avec la même rotation que `backup.sh`. À planifier avec cron.
 - **Compte administrateur** : `docker compose -f compose.prod.yaml --env-file .env.prod exec backend python -m scripts.create_admin --username votre_pseudo`.
 - **Reprendre les données du serveur Windows** : restaurer un `pg_dump` dans le conteneur `db` (`pg_restore` via `docker compose exec -T db`), puis copier `documents/AgeOfSteam/factions` et les schematics dans les volumes avec `docker compose cp` (vers `backend:/srv/backend/documents/AgeOfSteam/factions/` et `backend:/srv/data/schematics/`), et les rendre au backend : `docker compose ... exec -u root backend chown -R aide: /srv/backend/documents/AgeOfSteam/factions /srv/data/schematics`.
