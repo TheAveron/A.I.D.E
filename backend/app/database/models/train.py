@@ -49,6 +49,10 @@ class Line(Base):
         order_by="LineStop.position",
         lazy="selectin",
     )
+    # Deleted with the line (read through LineNotice, never through here)
+    notices = relationship(
+        "LineNotice", back_populates="line", cascade="all, delete-orphan"
+    )
 
     def __repr__(self) -> str:
         return f"<Line(code={self.code})>"
@@ -100,14 +104,12 @@ class Train(Base):
             "number",
             unique=True,
             postgresql_where=text("retired_at IS NULL"),
-            sqlite_where=text("retired_at IS NULL"),
         ),
         Index(
             "uq_trains_active_legacy_id",
             "legacy_id",
             unique=True,
             postgresql_where=text("retired_at IS NULL AND legacy_id IS NOT NULL"),
-            sqlite_where=text("retired_at IS NULL AND legacy_id IS NOT NULL"),
         ),
     )
 

@@ -54,8 +54,7 @@ export default function LineEditor({
     };
 
     return (
-        <div className="snippet-container">
-            <h2>Modifier la ligne</h2>
+        <>
             <form onSubmit={submit}>
                 <div className="toolbar">
                     <input
@@ -96,7 +95,7 @@ export default function LineEditor({
                 </button>{" "}
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet button-danger"
                     disabled={busy}
                     onClick={remove}
                 >
@@ -104,6 +103,6 @@ export default function LineEditor({
                 </button>
             </form>
             {message && <p role="status">{message}</p>}
-        </div>
+        </>
     );
 }

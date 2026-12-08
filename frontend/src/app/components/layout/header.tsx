@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Link, useLocation } from "react-router";
 
+import SearchDialog from "./search_dialog";
 import { useAuth } from "../../utils/authcontext";
 import { useMe } from "../../hooks/users/me";
 import { useUnreadCount } from "../../hooks/users/notifications";
@@ -248,12 +249,12 @@ function NotificationsLink({ count }: { count: number }) {
     );
 }
 
-/** The account menu: profile, administration (staff only), logout. */
+/** The account menu: profile, settings, administration (staff only), logout. */
 function AccountMenu() {
     const { user } = useMe();
     const { logout } = useAuth();
     const { pathname } = useLocation();
-    const active = ["/profile", "/admin"].includes(pathname);
+    const active = ["/profile", "/parametres", "/admin"].includes(pathname);
 
     return (
         <NavDropdown
@@ -285,6 +286,13 @@ function AccountMenu() {
             >
                 Mon profil
             </Link>
+            <Link
+                className="link"
+                to="/parametres"
+                aria-current={pathname === "/parametres" ? "page" : undefined}
+            >
+                Paramètres
+            </Link>
             {!!user?.global_roles?.length && (
                 <Link
                     className="link"
@@ -313,6 +321,7 @@ function LoggedInNav() {
                 ))}
             </div>
             <div className="nav-account">
+                <SearchDialog />
                 <NotificationsLink count={count} />
                 <AccountMenu />
             </div>
@@ -334,6 +343,7 @@ function LoggedOutNav() {
                 ))}
             </div>
             <div className="nav-account">
+                <SearchDialog />
                 <Link className="button" id="signin" to="/login">
                     Connexion
                 </Link>

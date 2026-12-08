@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .base import UTCDatetime
 from .currency import CurrencyFactionOut
-from .user import PASSWORD_MAX_BYTES
+from .user import PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH
 
 
 class AuditLogOut(BaseModel):
@@ -41,12 +41,14 @@ class AdminFactionOut(BaseModel):
     member_count: int
     created_at: UTCDatetime
     deleted_at: Optional[UTCDatetime] = None
+    color: Optional[str] = None
+    emblem_url: Optional[str] = None
 
 
 class AdminPasswordReset(BaseModel):
     """Body of POST /admin/users/{id}/password."""
 
-    new_password: str = Field(..., min_length=4)
+    new_password: str = Field(..., min_length=PASSWORD_MIN_LENGTH)
 
     @field_validator("new_password")
     @classmethod

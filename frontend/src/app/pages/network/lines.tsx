@@ -1,14 +1,18 @@
 import { Link } from "react-router";
 
+import { useLineNotices } from "../../hooks/network/linenotices";
 import { useLines } from "../../hooks/network/trains";
 import { useTrainRights } from "../../hooks/network/trainrights";
+import LineStatusBadge from "../../components/network/line_status_badge";
 import LineSwatch from "../../components/network/line_swatch";
 import NewLine from "../../components/network/new_line";
 import PageHeader from "../../components/common/page_header";
+import { lineStatus } from "../../utils/linestatus";
 
 /** All the lines, with their two ends. */
 export default function LinesPage() {
     const { lines, loading, error } = useLines();
+    const { notices } = useLineNotices();
     const rights = useTrainRights();
     const canCreate = rights.isTrainAdmin || rights.factionId !== null;
 
@@ -29,20 +33,21 @@ export default function LinesPage() {
                                 <th>De</th>
                                 <th>À</th>
                                 <th>Gares</th>
+                                <th>État</th>
                             </tr>
                         </thead>
                         <tbody>
                             {error ? (
                                 <tr>
-                                    <td colSpan={5}>{error}</td>
+                                    <td colSpan={6}>{error}</td>
                                 </tr>
                             ) : loading ? (
                                 <tr>
-                                    <td colSpan={5}>Chargement...</td>
+                                    <td colSpan={6}>Chargement...</td>
                                 </tr>
                             ) : lines.length === 0 ? (
                                 <tr className="empty-state">
-                                    <td colSpan={5}>
+                                    <td colSpan={6}>
                                         Aucune ligne pour l&apos;instant.
                                     </td>
                                 </tr>
@@ -70,6 +75,14 @@ export default function LinesPage() {
                                                     : "-"}
                                             </td>
                                             <td>{line.stops.length}</td>
+                                            <td>
+                                                <LineStatusBadge
+                                                    status={lineStatus(
+                                                        notices,
+                                                        line.code,
+                                                    )}
+                                                />
+                                            </td>
                                         </tr>
                                     );
                                 })

@@ -55,6 +55,15 @@ class TrainAction(str, Enum):
     RETIRED = "RETIRED"
 
 
+class LineStatus(str, Enum):
+    """How a line is running, from best to worst."""
+
+    NORMAL = "NORMAL"
+    DISRUPTED = "DISRUPTED"
+    WORKS = "WORKS"
+    CLOSED = "CLOSED"
+
+
 class StationDimension(str, Enum):
     """The world a station is built in."""
 
@@ -133,6 +142,7 @@ class FactionPermission(str, Enum):
     MANAGE_DOCS = "manage_docs"
     MANAGE_TRAINS = "manage_trains"
     MANAGE_TERRITORY = "manage_territory"
+    MANAGE_ANNOUNCEMENTS = "manage_announcements"
     VIEW_TRANSACTIONS = "view_transactions"
 
 

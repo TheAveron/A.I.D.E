@@ -1,0 +1,133 @@
+/* Status of the railway lines: badge (colour + icon + text) and notices.
+   --status-color is set per status; text is darkened in the light theme. */
+
+.line-status {
+    --status-color: var(--success-fg);
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0.1em 0.6em;
+    border: 1px solid var(--status-color);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--status-color) 15%, transparent);
+    color: color-mix(in srgb, var(--status-color) 75%, var(--text));
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.line-status[data-status="DISRUPTED"],
+.line-notice[data-status="DISRUPTED"] {
+    --status-color: #e6a100;
+}
+
+.line-status[data-status="WORKS"],
+.line-notice[data-status="WORKS"] {
+    --status-color: #3b82f6;
+}
+
+.line-status[data-status="CLOSED"],
+.line-notice[data-status="CLOSED"] {
+    --status-color: var(--danger);
+}
+
+.line-notice[data-status="NORMAL"] {
+    --status-color: var(--success-fg);
+}
+
+.line-notices {
+    gap: 0.6rem;
+}
+
+.line-notice {
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--status-color);
+    border-left-width: 6px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--status-color) 10%, transparent);
+}
+
+.line-notice-head {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.line-notice p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.line-notice small {
+    color: var(--muted);
+}
+
+.line-notice-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* ── Plan du réseau (pages/network/network.tsx) ── */
+
+.information-container > .network-status {
+    grid-column: 1 / -1;
+}
+
+/* "Les lignes" and the filter, above the diagrams (no card) */
+.network-lines-head {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+}
+
+.network-lines-head h2 {
+    margin: 0;
+}
+
+/* ── Page of a line (pages/network/line_page.tsx) ── */
+
+/* The line's code takes the place of the section's icon */
+.line-page-badge {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    min-width: 3rem;
+    height: 3rem;
+    padding: 0 0.6rem;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text);
+    background: var(--text-500);
+    border-radius: var(--radius-md);
+}
+
+.line-page-facts {
+    display: inline-flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+}
+
+.information-container > .line-page-description {
+    grid-column: 1 / -1;
+    margin: 0;
+    max-width: 50rem;
+}
+
+.information-container > .line-notices-container {
+    grid-column: 1 / -1;
+}
+
+.network-lines-head select {
+    width: auto;
+    max-width: 100%;
+}

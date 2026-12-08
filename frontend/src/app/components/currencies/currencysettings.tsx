@@ -81,7 +81,7 @@ export function CurrencySettings({
             </button>
             <button
                 type="button"
-                className="button"
+                className="button button-quiet button-danger"
                 disabled={loading}
                 onClick={onDelete}
             >

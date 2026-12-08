@@ -30,7 +30,7 @@ export function LeaveFactionButton() {
         <div className="snippet-container">
             <button
                 type="button"
-                className="button"
+                className="button button-quiet button-danger"
                 disabled={loading}
                 onClick={onClick}
             >

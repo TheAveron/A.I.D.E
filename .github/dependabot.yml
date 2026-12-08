@@ -31,3 +31,21 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # Docker images of the production setup (docker/Dockerfile, compose.prod.yaml),
+  # pinned by version and digest.
+  - package-ecosystem: "docker"
+    directory: "/docker"
+    schedule:
+      interval: "monthly"
+    groups:
+      docker:
+        patterns: ["*"]
+
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      docker-compose:
+        patterns: ["*"]

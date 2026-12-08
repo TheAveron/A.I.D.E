@@ -194,6 +194,19 @@ def list_markers(db: Session, map_name: str) -> list[MapMarker]:
     )
 
 
+def list_user_projects(db: Session, user_id: int) -> list[MapMarker]:
+    """A player's own "Ville / Projet" markers, on every map, newest first."""
+    return (
+        db.query(MapMarker)
+        .filter(
+            MapMarker.user_id == user_id,
+            MapMarker.kind == MarkerKind.CITY.value,
+        )
+        .order_by(MapMarker.created_at.desc(), MapMarker.marker_id.desc())
+        .all()
+    )
+
+
 def get_marker(db: Session, marker_id: int) -> MapMarker:
     marker = db.get(MapMarker, marker_id)
     if not marker:

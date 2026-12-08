@@ -2,6 +2,8 @@ import { useCurrencyHistory } from "../../hooks/currencies/currency_history";
 import { usePagination } from "../../hooks/common/pagination";
 import { Pagination } from "../common/pagination";
 import Username from "../users/username";
+import { formatDateTime } from "../../utils/dates";
+import { translateHistoryNote } from "../../utils/historynotes";
 
 const COLUMNS = 5;
 
@@ -53,13 +55,7 @@ export default function CurrencyHistoryTable({
                             pageItems.map((entry) => (
                                 <tr key={entry.history_id}>
                                     <td>
-                                        {new Date(
-                                            entry.timestamp,
-                                        ).toLocaleDateString() +
-                                            ", " +
-                                            new Date(
-                                                entry.timestamp,
-                                            ).toLocaleTimeString()}
+                                        {formatDateTime(entry.timestamp)}
                                     </td>
                                     <td>
                                         {entry.actor_user_id ? (
@@ -72,7 +68,7 @@ export default function CurrencyHistoryTable({
                                     </td>
                                     <td>{entry.old_total_in_circulation}</td>
                                     <td>{entry.new_total_in_circulation}</td>
-                                    <td>{entry.notes ?? ""}</td>
+                                    <td>{translateHistoryNote(entry.notes)}</td>
                                 </tr>
                             ))
                         )}

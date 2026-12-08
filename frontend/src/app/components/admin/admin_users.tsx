@@ -10,7 +10,7 @@ import { GLOBAL_ROLES, GLOBAL_ROLE_LABELS } from "../../utils/audit";
 import type { AdminUserType } from "../../types/admin";
 import { LEADER_ROLE } from "../../utils/roles";
 
-const PASSWORD_MIN = 4;
+const PASSWORD_MIN = 8; // PASSWORD_MIN_LENGTH in backend/app/schemas/user.py
 const PASSWORD_MAX = 40;
 
 function PasswordReset({
@@ -53,7 +53,7 @@ function PasswordReset({
         return (
             <button
                 type="button"
-                className="button"
+                className="button button-quiet"
                 onClick={() => setOpen(true)}
             >
                 Mot de passe
@@ -74,7 +74,7 @@ function PasswordReset({
             </button>{" "}
             <button
                 type="button"
-                className="button"
+                className="button button-quiet"
                 onClick={() => setOpen(false)}
             >
                 Annuler
@@ -83,7 +83,7 @@ function PasswordReset({
     );
 }
 
-/** Accounts: search, global roles, faction removal, password reset. */
+/** Accounts: search, global roles, faction removal, password reset, profile moderation. */
 export default function AdminUsers() {
     const [search, setSearch] = useState("");
     const [role, setRole] = useState("");
@@ -137,6 +137,20 @@ export default function AdminUsers() {
         return run(
             () => axios.post(`/admin/users/${user.user_id}/detach`),
             `✅ ${user.username} n'a plus de faction`,
+        );
+    };
+
+    const clearProfile = (user: AdminUserType) => {
+        if (
+            !window.confirm(
+                `Effacer le pseudo Minecraft et la présentation de ${user.username} ?`,
+            )
+        ) {
+            return;
+        }
+        return run(
+            () => axios.delete(`/admin/users/${user.user_id}/profile`),
+            `✅ Profil de ${user.username} effacé`,
         );
     };
 
@@ -236,7 +250,7 @@ export default function AdminUsers() {
                                         <td>
                                             <button
                                                 type="button"
-                                                className="button"
+                                                className="button button-quiet"
                                                 aria-expanded={
                                                     detailsOf === u.user_id
                                                 }
@@ -254,6 +268,13 @@ export default function AdminUsers() {
                                                 user={u}
                                                 onDone={setMessage}
                                             />{" "}
+                                            <button
+                                                type="button"
+                                                className="button button-quiet button-danger"
+                                                onClick={() => clearProfile(u)}
+                                            >
+                                                Effacer le profil
+                                            </button>{" "}
                                             {/* A leader hands over first (409) */}
                                             {u.faction_name &&
                                                 u.faction_name !==
@@ -261,7 +282,7 @@ export default function AdminUsers() {
                                                 u.role_name !== LEADER_ROLE && (
                                                     <button
                                                         type="button"
-                                                        className="button"
+                                                        className="button button-quiet button-danger"
                                                         onClick={() =>
                                                             detach(u)
                                                         }
@@ -287,7 +308,7 @@ export default function AdminUsers() {
             <div className="pagination-controls">
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet"
                     disabled={page <= 1}
                     onClick={() => setPage(page - 1)}
                 >
@@ -296,7 +317,7 @@ export default function AdminUsers() {
                 <span>Page {page}</span>
                 <button
                     type="button"
-                    className="button"
+                    className="button button-quiet"
                     disabled={users.length < ADMIN_PAGE}
                     onClick={() => setPage(page + 1)}
                 >

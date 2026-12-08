@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { useLineNotices } from "../../hooks/network/linenotices";
 import { usePublicLines } from "../../hooks/network/map";
+import LineNotices from "../../components/network/line_notices";
+import RoutePlanner from "../../components/network/route_planner";
 import LineDiagram from "../../components/network/line_diagram";
 import PageHeader from "../../components/common/page_header";
 
 /** The train network as linear metro strips, one per line. Public. */
 export default function NetworkPage() {
     const { lines, loading, error } = usePublicLines();
+    const { notices } = useLineNotices();
     const [selected, setSelected] = useState("");
 
     const shown = selected ? lines.filter((l) => l.code === selected) : lines;
@@ -23,9 +27,19 @@ export default function NetworkPage() {
                     </Link>
                 }
             />
-            <div className="snippet-container network-header">
+            {notices.length > 0 && (
+                <div className="snippet-container network-status">
+                    <h2>État du réseau</h2>
+                    <LineNotices notices={notices} showLine />
+                </div>
+            )}
+
+            <RoutePlanner lines={lines} />
+
+            <div className="network-header network-lines-head">
+                <h2>Les lignes</h2>
                 <label>
-                    Ligne{" "}
+                    Afficher{" "}
                     <select
                         value={selected}
                         onChange={(e) => setSelected(e.target.value)}

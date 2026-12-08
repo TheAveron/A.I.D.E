@@ -29,8 +29,22 @@
     border: 0;
 }
 
-.transactions-container > .info-header {
+.transactions-container > .info-header,
+.history-container > .info-header {
     min-height: 0;
+    flex-wrap: wrap;
+}
+
+.history-container > .info-header > h2 {
+    margin: 0;
+}
+
+/* CSV export button and its error, next to a table's title */
+.export-csv {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
 }
 
 .profile-role {

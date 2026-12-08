@@ -1,8 +1,8 @@
 """Regression tests for the bug-fix pass on offers, members, factions,
 transactions/history visibility and documents.
 
-Self-contained: SQLite in memory, a small FastAPI app with only the routers
-under test (no frontend build needed), real JWTs.
+Self-contained: the PostgreSQL test database (conftest.py), a small FastAPI
+app with only the routers under test (no frontend build needed), real JWTs.
 """
 
 from pathlib import Path
@@ -11,16 +11,14 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api import (documentation, faction, offer, offer_history,
                      transactions, user)
 from app.core.security import create_access_token, hash_password
 from app.crud import faction as faction_crud
-from app.database import (Base, Currency, CurrencyFaction, Faction, Offer,
+from app.database import (Currency, CurrencyFaction, Faction, Offer,
                           OfferHistory, Role, Transaction, User, get_db)
 from app.misc import FactionPermission, check_faction_permission
 
@@ -38,13 +36,9 @@ ALL = dict(
 
 
 @pytest.fixture
-def env():
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
+def env(db_engine):
     # Same session settings as production (autoflush off).
-    Session = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+    Session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
 
     s = Session()
     s.add_all(

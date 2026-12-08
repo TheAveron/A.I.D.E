@@ -50,7 +50,7 @@ A.I.D.E/
 │   │   ├── database/        # Connexion et modèles SQLAlchemy
 │   │   └── schemas/         # Schémas Pydantic
 │   ├── documents/           # Markdown : archives figées (CubeCrusaders), pages d'Age of Steam (AgeOfSteam), documents des factions (AOS/, non versionné)
-│   ├── scripts/             # Utilitaires en ligne de commande (create_admin.py, deploy_helper.py)
+│   ├── scripts/             # Utilitaires en ligne de commande (create_admin.py, deploy_helper.py, backup.py)
 │   └── tests/               # Tests pytest
 ├── frontend/
 │   └── src/
@@ -62,6 +62,7 @@ A.I.D.E/
 │           ├── types/       # Types TypeScript
 │           └── utils/       # Utilitaires (dont la garde d'authentification)
 ├── deploy.bat / deploy.sh   # Mise à jour d'une installation à partir d'une release
+├── backup.bat / backup.sh   # Sauvegarde automatique (base, documents des factions, schematics)
 ├── start.bat                # Lancement en production sous Windows (Caddy + backend)
 ├── Caddyfile                # HTTPS (Caddy)
 └── .github/                 # CodeQL, Dependabot et build du frontend des releases
@@ -161,7 +162,23 @@ npm run dev
 - API : http://localhost:8000
 - Documentation interactive de l'API : http://localhost:8000/docs
 
-En mode `development`, le CORS n'autorise que `http://localhost:5173` et `http://127.0.0.1:5173`.
+En mode `development`, le CORS n'autorise que `http://localhost:5173` et `http://127.0.0.1:5173`. Le serveur de dev Vite transmet au backend (`AIDE_API_URL`, par défaut `http://localhost:8000`) toutes les requêtes qui ne sont ni une page, ni un module Vite, ni un fichier de `public/`.
+
+### Docker (développement)
+
+`compose.yaml` lance PostgreSQL, le backend (`fastapi dev`, migrations Alembic au démarrage) et le serveur de dev Vite, avec rechargement à chaud : le code est monté, pas copié. **Développement et tests uniquement** : la production reste sur `deploy.bat` / `start.bat` et Caddy.
+
+```bash
+cp .env.example .env            # puis renseignez SECRET_KEY (et AIDE_UID/AIDE_GID si id -u ne donne pas 1000)
+docker compose up --build
+```
+
+- Frontend : http://localhost:5173, API : http://localhost:8000/docs, PostgreSQL : `localhost:5433` (base, utilisateur et mot de passe `aide` par défaut).
+- La base vit dans le volume `aide-dev_db-data` (`docker compose down -v` l'efface). Elle est indépendante de votre `database.ini`, que les conteneurs ignorent.
+- `backend/documents/maps` est lu à travers le montage, jamais copié dans une image ; s'il n'existe pas, il est créé vide.
+- Compte administrateur : `docker compose exec backend python -m scripts.create_admin --username votre_pseudo`.
+- Tests backend : `docker compose run --rm backend python -m pytest -q` (base `aide_test` du même PostgreSQL, voir [Tests](#tests)).
+- Après un changement de `package-lock.json` ou des `requirements*.txt` : `docker compose up --build -V`.
 
 ### Production locale
 
@@ -176,12 +193,19 @@ Le backend sert alors le frontend compilé (`/assets` et le reste du build), les
 
 ## Tests
 
+Les tests backend tournent sur PostgreSQL, comme la production, dans une base dédiée dont le nom doit finir par `_test` : elle est créée au premier lancement, puis **vidée après chaque test**. Ne la faites jamais pointer vers une vraie base.
+
+Le plus simple est d'utiliser le PostgreSQL du compose (voir [Docker](#docker-développement)) :
+
 ```bash
+docker compose up -d db
 cd backend
-pytest
+python -m pytest -q
 ```
 
-Les tests utilisent une base SQLite en mémoire : aucune configuration PostgreSQL n'est nécessaire.
+Sans réglage, les tests utilisent `postgresql+psycopg://aide:aide@localhost:5433/aide_test`. Pour une autre base (PostgreSQL local, CI), définissez `AIDE_TEST_DATABASE_URL`, par exemple `postgresql+psycopg://aide:mot_de_passe@localhost:5432/aide_test`. L'utilisateur doit avoir le droit de créer la base, ou elle doit déjà exister. Les tests ne se connectent jamais à la base de `database.ini`, mais le fichier doit exister (ou `AIDE_DATABASE_INI` pointer vers un autre fichier).
+
+Dans le conteneur : `docker compose run --rm backend python -m pytest -q`.
 
 Côté frontend :
 
@@ -285,6 +309,33 @@ Une sauvegarde peut aussi être prise à la main, depuis `backend/` avec le venv
 python -m scripts.deploy_helper backup manuel
 ```
 
+### Sauvegardes automatiques
+
+`backup.sh` (Linux/macOS) et `backup.bat` (Windows) lancent `backend/scripts/backup.py`. Chaque exécution écrit deux fichiers de même horodatage :
+
+- `aide_AAAAMMJJ-HHMMSS_db.dump` : la base (`pg_dump`, format personnalisé, configuration lue dans `database.ini`) ;
+- `aide_AAAAMMJJ-HHMMSS_files.tar.gz` : les documents des factions (`backend/documents/AgeOfSteam/factions` et `backend/documents/AOS`) et le dossier des schematics (`SCHEMATICS_DIR`). Les cartes (`documents/maps`) n'y sont jamais.
+
+Le dossier de destination est, dans l'ordre : l'option `--dest`, la variable `AIDE_BACKUP_DIR` (environnement ou `backend/app/config/.env`), puis `backend/backups/auto`. **Choisissez un dossier hors du dépôt, idéalement sur un autre disque.**
+
+La rotation garde la dernière sauvegarde de chacun des 7 derniers jours et de chacune des 4 dernières semaines ; le reste est supprimé. Les fichiers qui ne suivent pas ce nommage (par exemple ceux du déploiement) ne sont jamais touchés.
+
+Codes de sortie : `0` terminé, `1` `pg_dump` introuvable ou en échec, `2` configuration (dossier de destination, `database.ini`), `3` archive impossible. En cas d'échec, les fichiers de l'exécution sont supprimés et rien n'est effacé par la rotation.
+
+**Planifier**
+
+- Linux (cron, tous les jours à 4 h) : `0 4 * * * /chemin/vers/A.I.D.E/backup.sh --dest /mnt/sauvegardes/aide >> /var/log/aide-backup.log 2>&1`
+- Windows : `schtasks /create /tn "AIDE sauvegarde" /sc daily /st 04:00 /tr "C:\chemin\vers\A.I.D.E\backup.bat --dest D:\sauvegardes\aide"` (ou le Planificateur de tâches, qui permet d'être alerté d'un code de sortie non nul).
+
+**Restaurer** (backend arrêté)
+
+```bash
+pg_restore --clean --if-exists -h HOTE -p PORT -U UTILISATEUR -d BASE aide_20261207-040000_db.dump
+tar -xzf aide_20261207-040000_files.tar.gz -C /dossier/temporaire
+```
+
+Puis recopiez `documents/AgeOfSteam/factions`, `documents/AOS` et `schematics` extraits à leur place (`backend/documents/...` et le dossier `SCHEMATICS_DIR`). Vérifiez régulièrement qu'une restauration fonctionne.
+
 ### Cartes
 
 La carte du serveur actuel (`/actual`) est un export web de [uNmINeD](https://unmined.net/), déposé dans `backend/documents/maps/<dossier>`. Ce dossier n'est pas versionné : il faut le copier sur la machine de déploiement.
@@ -296,6 +347,24 @@ unmined-cli web render --world="chemin/du/monde" --output="backend/documents/map
 - `--background` colore les chunks non générés ; sans lui ils sont noirs, et les tuiles étant en JPEG, cette couleur ne peut pas être changée après coup. Le site reprend la même couleur comme fond de carte.
 - La première lettre du dossier donne la dimension : `O` pour l'Overworld, `N` pour le Nether, `E` pour l'End. Les gares affichées sont celles de cette dimension.
 - Un nouveau dossier se déclare dans `frontend/src/app/utils/maps.ts` : `MAP_LABELS` pour son nom, et `CURRENT_MAP_VARIANTS` pour ajouter une dimension à `/actual` (le sélecteur de dimension apparaît dès qu'il y en a deux).
+
+### Docker (production, Linux)
+
+Pas encore utilisé : le serveur actuel tourne sous Windows avec `deploy.bat` et `start.bat`. `compose.prod.yaml` prépare un futur passage sous Linux : PostgreSQL, le backend (image `docker/Dockerfile`, qui contient le frontend compilé) et Caddy pour le HTTPS. Les migrations Alembic s'appliquent au démarrage du backend.
+
+```bash
+cp .env.prod.example .env.prod      # SECRET_KEY, POSTGRES_PASSWORD, domaine, dossiers
+mkdir -p backups && sudo chown 10001 backups   # le backend tourne sous l'utilisateur 10001
+docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
+```
+
+- **Ports** : seul Caddy est exposé (80 et 443). La base et le backend ne sont joignables que par le réseau interne du compose. Si la machine fait aussi tourner autre chose sur 80/443 (par exemple le panel d'administration Minecraft servi par Tailscale, qui n'est pas géré par ce dépôt), mettez dans `AIDE_BIND_IP` l'adresse locale de la machine : Caddy n'écoutera que sur celle-ci. Ce compose ne touche ni à Tailscale ni au panel.
+- **Sécurité** : réseau interne isolé pour la base (aucun accès à Internet ni depuis l'extérieur), conteneurs en lecture seule sauf leurs volumes, aucun privilège superflu (`cap_drop`, `no-new-privileges`), backend sous un utilisateur sans droits, limites de mémoire, de CPU et de processus pour ne pas gêner le serveur Minecraft, journaux Docker plafonnés. Caddy ajoute les en-têtes de sécurité et refuse les requêtes de plus de 10 Mo. Le backend envoie avec chaque page une politique de sécurité du contenu (CSP) stricte ; en cas de page cassée, `CSP_MODE=report-only` dans l'environnement (ou `app/config/.env`) la fait seulement signaler dans la console du navigateur, `CSP_MODE=off` la retire. Les images sont épinglées (version et empreinte), Dependabot propose les mises à jour.
+- **Données** : la base, les documents des factions, les schematics, les journaux et les certificats de Caddy sont dans des volumes Docker (`docker volume ls`), conservés d'une mise à jour à l'autre. Les cartes (`AIDE_MAPS_DIR`) sont montées en lecture seule, jamais copiées dans l'image.
+- **Mettre à jour** : sauvegarde, `git checkout vX.Y.Z`, puis la même commande `up -d --build`. Pour revenir en arrière, restaurez la sauvegarde avant de relancer l'ancienne version.
+- **Sauvegardes** : `docker compose -f compose.prod.yaml --env-file .env.prod exec -T backend python -m scripts.backup` écrit la base et les fichiers dans `AIDE_BACKUP_HOST_DIR`, avec la même rotation que `backup.sh`. À planifier avec cron.
+- **Compte administrateur** : `docker compose -f compose.prod.yaml --env-file .env.prod exec backend python -m scripts.create_admin --username votre_pseudo`.
+- **Reprendre les données du serveur Windows** : restaurer un `pg_dump` dans le conteneur `db` (`pg_restore` via `docker compose exec -T db`), puis copier `documents/AgeOfSteam/factions` et les schematics dans les volumes avec `docker compose cp` (vers `backend:/srv/backend/documents/AgeOfSteam/factions/` et `backend:/srv/data/schematics/`), et les rendre au backend : `docker compose ... exec -u root backend chown -R aide: /srv/backend/documents/AgeOfSteam/factions /srv/data/schematics`.
 
 ## HTTPS
 
@@ -353,7 +422,7 @@ Pour signaler une faille, ouvrez une issue sans détails sensibles ou contactez 
 ## Contribuer
 
 1. Créez une branche à partir de `main`.
-2. Lancez `pytest` (backend) et `npm run lint` (frontend) avant d'ouvrir une pull request.
+2. Lancez les tests backend (voir [Tests](#tests)) et `npm run lint` (frontend) avant d'ouvrir une pull request. Le workflow `Tests` les relance sur chaque pull request, avec le typecheck et le build du frontend.
 3. Respectez le [code de conduite](CODE_OF_CONDUCT.md).
 
 Rangement du frontend : un fichier va dans le dossier de son domaine (`factions`, `offers`, `currencies`, `transactions`, `admin`, `network`, `users`, `common`, `layout`). Deux fichiers de même nom mais de contenu différent gardent leur nom, c'est le dossier qui les distingue.

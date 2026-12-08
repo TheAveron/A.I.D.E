@@ -4,7 +4,9 @@ from test_hardening import documentation, env  # noqa: F401  (pytest fixture)
 
 
 def _register(env, name):  # noqa: F811
-    return env.client.post("/auth/register", json={"username": name, "password": "pw"})
+    return env.client.post(
+        "/auth/register", json={"username": name, "password": "pw-12345"}
+    )
 
 
 def test_a_name_differing_only_by_case_is_taken(env):  # noqa: F811
@@ -15,7 +17,9 @@ def test_a_name_differing_only_by_case_is_taken(env):  # noqa: F811
 
 def test_the_exact_old_names_still_log_in(env):  # noqa: F811
     _register(env, "Carol")
-    r = env.client.post("/auth/login", json={"username": "Carol", "password": "pw"})
+    r = env.client.post(
+        "/auth/login", json={"username": "Carol", "password": "pw-12345"}
+    )
     assert r.status_code == 202
 
 

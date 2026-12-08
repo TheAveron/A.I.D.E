@@ -2,8 +2,8 @@
 public user data, atomic faction creation, documents, offers listing and the
 database URL.
 
-Self-contained like test_bug_fixes.py: SQLite in memory, a small FastAPI app
-with only the routers under test, real JWTs.
+Self-contained like test_bug_fixes.py: the PostgreSQL test database
+(conftest.py), a small FastAPI app with only the routers under test, real JWTs.
 """
 
 from datetime import datetime, timedelta
@@ -11,19 +11,17 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api import (auth, currencies, documentation, faction, offer,
                      offer_history, role, user)
 from app.core.errors import register_error_handlers
 from app.core.security import create_access_token, hash_password
 from app.crud import faction as faction_crud
-from app.database import (Base, Currency, CurrencyFaction, Faction, Offer,
-                          Role, User, get_db)
+from app.database import (Currency, CurrencyFaction, Faction, Offer, Role,
+                          User, get_db)
 from app.database.database import build_database_url
 from app.misc import OfferStatus, OfferType
 
@@ -31,12 +29,8 @@ PW_HASH = hash_password("pw")
 
 
 @pytest.fixture
-def env():
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(engine)
-    Session = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+def env(db_engine):
+    Session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
 
     s = Session()
     s.add_all(
@@ -130,7 +124,7 @@ def env():
 
 # registration
 class TestRegistration:
-    def register(self, env, username="fresh", password="pw12345"):
+    def register(self, env, username="fresh", password="pw123456"):
         return env.client.post(
             "/auth/register", json={"username": username, "password": password}
         )
@@ -159,6 +153,22 @@ class TestRegistration:
     def test_blank_username_is_a_422(self, env):
         assert self.register(env, "   ").status_code == 422
         assert self.register(env, "").status_code == 422
+
+    def test_password_shorter_than_8_characters_is_a_422(self, env):
+        assert self.register(env, "short", "a" * 7).status_code == 422
+        assert self.register(env, "long_enough", "a" * 8).status_code == 201
+
+    def test_an_address_creates_at_most_5_accounts_an_hour(self, env):
+        for i in range(5):
+            assert self.register(env, f"user{i}").status_code == 201
+        r = self.register(env, "user5")
+        assert r.status_code == 429
+        assert "Retry-After" in r.headers
+
+    def test_refused_registrations_do_not_count(self, env):
+        for _ in range(6):
+            assert self.register(env, "alice").status_code == 409
+        assert self.register(env).status_code == 201
 
     def test_password_longer_than_bcrypt_accepts_is_a_422(self, env):
         assert self.register(env, "p72", "a" * 72).status_code == 201

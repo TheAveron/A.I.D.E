@@ -27,6 +27,7 @@ def test_the_defaults_when_nothing_was_saved(penv):
         "theme": "dark",
         "notify_market": True,
         "notify_faction": True,
+        "notify_watches": True,
         "map_display": None,
     }
     s = penv.Session()
@@ -47,6 +48,7 @@ def test_a_change_only_touches_what_was_sent(penv):
         "theme": "light",
         "notify_market": True,
         "notify_faction": True,
+        "notify_watches": True,
         "map_display": None,
     }
     r = penv.client.put("/preferences", json={"notify_market": False}, headers=h)
@@ -54,6 +56,7 @@ def test_a_change_only_touches_what_was_sent(penv):
         "theme": "light",
         "notify_market": False,
         "notify_faction": True,
+        "notify_watches": True,
         "map_display": None,
     }
     assert penv.client.get("/preferences", headers=h).json()["theme"] == "light"
@@ -63,6 +66,7 @@ def test_a_change_only_touches_what_was_sent(penv):
         "theme": "dark",
         "notify_market": True,
         "notify_faction": True,
+        "notify_watches": True,
         "map_display": None,
     }
 

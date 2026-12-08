@@ -8,18 +8,28 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import (admin, admin_market, auth, currencies, documentation,
-                     faction, global_roles, join_requests, lines, map_overlay,
-                     notifications, offer, offer_history, preferences, role,
-                     schematics, stations, stats, trains, transactions, user)
+from app.api import (admin, admin_market, announcements, auth, currencies,
+                     dashboard, documentation, faction, global_roles,
+                     join_requests, line_notices, lines, map_overlay, network,
+                     notifications, offer, offer_history, offer_watches,
+                     preferences, role, schematics, search, stations, stats,
+                     trains, transactions, user)
+from app.core.csp import csp_headers
 from app.core.errors import register_error_handlers
 from app.core.logger import log_safe, setup_logger
-from app.core.settings import ORIGINS
+from app.core.settings import ENV, ORIGINS
 
 version = "1.7.0"
 
+# The interactive API documentation is for development: in production it would
+# hand anybody a map of every route.
+_PUBLIC_DOCS = ENV != "production"
+
 app = FastAPI(
     title="A.I.D.E API",
+    docs_url="/docs" if _PUBLIC_DOCS else None,
+    redoc_url="/redoc" if _PUBLIC_DOCS else None,
+    openapi_url="/openapi.json" if _PUBLIC_DOCS else None,
     root_path="",
     description="API for the A.I.D.E game system",
     version=version,
@@ -81,6 +91,23 @@ def _is_spa_excluded(path: str) -> bool:
     return any(path == p or path.startswith(p + "/") for p in _NOT_SPA_PREFIXES)
 
 
+def _index_response(index_path: Path) -> FileResponse:
+    """index.html for a page opened by a browser.
+
+    Pages such as /lines or /stations share their URL with an API route, told
+    apart only by the Accept header. Without "Vary: Accept", Chromium reused
+    the cached page for the API call that followed (the page then crashed on
+    HTML instead of JSON). "no-cache" also makes browsers check for a new
+    build instead of keeping an old index.html.
+    """
+    headers = {
+        **csp_headers(index_path),
+        "Vary": "Accept",
+        "Cache-Control": "no-cache",
+    }
+    return FileResponse(index_path, headers=headers)
+
+
 # Defined before log_requests so that one stays the outermost middleware and
 # still logs the pages answered here.
 @app.middleware("http")
@@ -101,7 +128,7 @@ async def serve_spa_pages(request: Request, call_next):
     ):
         index_path = frontend_dist_path / "client" / "index.html"
         if index_path.is_file():  # no frontend build (development): API only
-            return FileResponse(index_path)
+            return _index_response(index_path)
     return await call_next(request)
 
 
@@ -155,8 +182,14 @@ app.include_router(admin_market.router)
 app.include_router(join_requests.router)
 app.include_router(stations.router)
 app.include_router(lines.router)
+app.include_router(line_notices.router)
+app.include_router(network.router)
 app.include_router(trains.router)
 app.include_router(schematics.router)
+app.include_router(announcements.router)
+app.include_router(dashboard.router)
+app.include_router(search.router)
+app.include_router(offer_watches.router)
 app.include_router(stats.router)
 app.include_router(notifications.router)
 app.include_router(preferences.router)
@@ -239,4 +272,4 @@ async def root(full_path: str, request: Request):
         raise HTTPException(status_code=404, detail="Not found")
 
     index_path = frontend_dist_path / "client" / "index.html"
-    return FileResponse(index_path)
+    return _index_response(index_path)

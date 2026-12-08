@@ -60,6 +60,22 @@ export default function PreferencesPanel() {
                         <label>
                             <input
                                 type="checkbox"
+                                checked={preferences.notify_watches}
+                                disabled={saving}
+                                onChange={(e) =>
+                                    void save({
+                                        notify_watches: e.target.checked,
+                                    })
+                                }
+                            />{" "}
+                            Alertes du marché (nouvelle offre qui correspond à
+                            une de vos alertes)
+                        </label>
+                    </div>
+                    <div className="modal-field">
+                        <label>
+                            <input
+                                type="checkbox"
                                 checked={preferences.notify_faction}
                                 disabled={saving}
                                 onChange={(e) =>
@@ -69,12 +85,12 @@ export default function PreferencesPanel() {
                                 }
                             />{" "}
                             Notifications de faction (demandes d&apos;adhésion
-                            et réponses, changement de rôle, direction)
+                            et réponses, changement de rôle, direction, annonces de la faction)
                         </label>
                         <small>
                             Les avis de sécurité et de modération (mot de passe
                             réinitialisé, retrait d&apos;une faction, annulation
-                            par un administrateur) arrivent toujours.
+                            par un administrateur) et les annonces du serveur arrivent toujours.
                         </small>
                     </div>
                 </>

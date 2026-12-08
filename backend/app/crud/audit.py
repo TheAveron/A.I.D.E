@@ -17,9 +17,11 @@ class AuditAction(str, Enum):
     ROLE_REVOKED = "role_revoked"
     PASSWORD_RESET = "password_reset"
     USER_REMOVED_FROM_FACTION = "user_removed_from_faction"
+    PROFILE_CLEARED = "profile_cleared"
     FACTION_APPROVED = "faction_approved"
     FACTION_UNAPPROVED = "faction_unapproved"
     FACTION_DELETED = "faction_deleted"
+    FACTION_EMBLEM_REMOVED = "faction_emblem_removed"
     # The market
     OFFER_CANCELLED = "offer_cancelled"
     TRANSACTION_CANCELLED = "transaction_cancelled"
@@ -40,8 +42,12 @@ class AuditAction(str, Enum):
     TRAIN_RETIRED = "train_retired"
     LINE_CHANGED = "line_changed"
     LINE_DELETED = "line_deleted"
+    LINE_NOTICE_CHANGED = "line_notice_changed"
     STATION_CHANGED = "station_changed"
     STATION_DELETED = "station_deleted"
+    # Admins acting on the announcements of a faction
+    ANNOUNCEMENT_CHANGED = "announcement_changed"
+    ANNOUNCEMENT_DELETED = "announcement_deleted"
     # Schematics (a gallery of their own, not part of the network): train
     # admins reviewing them against the railway standards, admins changing
     # or deleting those of others

@@ -3,13 +3,17 @@ from sqlalchemy.orm import Session
 
 from ..core import get_current_user
 from ..crud import faction as crud_faction
+from ..crud import faction_event
 from ..crud import faction_role as crud_role
+from ..crud import map_overlay as crud_map
 from ..crud import user as crud_user
+from ..crud.faction_event import FactionEventKind
 from ..crud.notification import notify
 from ..database import User, get_db
 from ..misc import (LEADER_ROLE_NAME, MEMBER_ROLE_NAME, FactionPermission,
                     check_faction_permission)
-from ..schemas import UserFull, UserOut, UserPublic, UserUpdate
+from ..schemas import (MarkerOut, ProfileUpdate, UserFull, UserOut, UserPublic,
+                       UserUpdate)
 
 NO_FACTION_NAME = "Sans Faction"
 
@@ -19,6 +23,32 @@ router = APIRouter(prefix="/users", tags=["Users"])
 @router.get("/me", response_model=UserFull, status_code=status.HTTP_200_OK)
 def read_current_user(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.patch("/me/profile", response_model=UserFull)
+def update_my_profile(
+    body: ProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Change one's declared Minecraft name and presentation.
+
+    Fields left out are unchanged; an empty value clears one. The Minecraft
+    name is only what the player says: nothing checks it against the game.
+    """
+    return crud_user.update_profile(
+        db, current_user, body.model_dump(include=body.model_fields_set)
+    )
+
+
+@router.get("/{user_id}/projects", response_model=list[MarkerOut])
+def read_user_projects(user_id: int, db: Session = Depends(get_db)):
+    """The player's own "Ville / Projet" markers (public, like the map)."""
+    if not crud_user.get_user_by_id(db, user_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+    return crud_map.list_user_projects(db, user_id)
 
 
 @router.get("/faction/{faction_id}", response_model=list[UserPublic])
@@ -126,6 +156,10 @@ def _join_faction(
             detail="You can only join a faction as a member",
         )
 
+    faction_event.record(db, user.faction_id, FactionEventKind.MEMBER_LEFT, actor=user)
+    faction_event.record(
+        db, faction.faction_id, FactionEventKind.MEMBER_JOINED, target_user=user
+    )
     return crud_user.update_user_faction_and_role(
         db, user.user_id, faction.faction_id, member_role.role_id
     )
@@ -185,6 +219,14 @@ def _assign_role(
                 detail="You can't assign a role with permissions you don't have",
             )
 
+    faction_event.record(
+        db,
+        role.faction_id,
+        FactionEventKind.MEMBER_ROLE_CHANGED,
+        actor=actor,
+        target_user=target,
+        detail=role.name,
+    )
     notify(
         db,
         target.user_id,
@@ -268,6 +310,9 @@ def leave_faction(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="A faction leader can't leave their faction",
         )
+    faction_event.record(
+        db, current_user.faction_id, FactionEventKind.MEMBER_LEFT, actor=current_user
+    )
     return _send_to_no_faction(db, current_user)
 
 
@@ -320,6 +365,13 @@ def kick_member(
                     detail="You can't remove a member with permissions you don't have",
                 )
 
+    faction_event.record(
+        db,
+        target.faction_id,
+        FactionEventKind.MEMBER_KICKED,
+        actor=current_user,
+        target_user=target,
+    )
     notify(
         db,
         target.user_id,

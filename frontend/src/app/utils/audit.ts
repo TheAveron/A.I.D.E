@@ -4,13 +4,16 @@ export const AUDIT_LABELS: Record<string, string> = {
     role_revoked: "Rôle retiré",
     password_reset: "Mot de passe réinitialisé",
     user_removed_from_faction: "Retiré d'une faction",
+    profile_cleared: "Profil effacé",
     faction_approved: "Faction approuvée",
     faction_unapproved: "Approbation retirée",
     faction_deleted: "Faction supprimée",
+    faction_emblem_removed: "Emblème de faction retiré",
     train_changed: "Train modifié",
     train_retired: "Train retiré",
     line_changed: "Ligne modifiée",
     line_deleted: "Ligne supprimée",
+    line_notice_changed: "Avis de ligne modifié",
     station_changed: "Gare modifiée",
     station_deleted: "Gare supprimée",
     territory_changed: "Territoire modifié",
@@ -25,6 +28,8 @@ export const AUDIT_LABELS: Record<string, string> = {
     currency_faction_added: "Faction ajoutée à une monnaie",
     currency_faction_removed: "Faction retirée d'une monnaie",
     currency_issuer_changed: "Émetteur de monnaie changé",
+    announcement_changed: "Annonce de faction modifiée",
+    announcement_deleted: "Annonce de faction supprimée",
     schematic_compliance: "Conformité aux normes d'un schematic",
     schematic_changed: "Schematic modifié",
     schematic_deleted: "Schematic supprimé",
@@ -51,6 +56,7 @@ export const TARGET_LABELS: Record<string, string> = {
     transaction: "Transaction",
     currency: "Monnaie",
     schematic: "Schematic",
+    announcement: "Annonce",
 };
 
 /**

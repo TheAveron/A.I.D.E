@@ -124,6 +124,7 @@ header .button {
 
 /* Icons next to the label */
 .nav-notifications,
+.nav-search,
 .nav-profile {
     display: inline-flex;
     align-items: center;
@@ -137,7 +138,8 @@ header .button {
 }
 
 /* The bell is icon-only on a wide screen: the label stays for screen readers */
-.nav-notifications .nav-label {
+.nav-notifications .nav-label,
+.nav-search .nav-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -453,7 +455,8 @@ header nav .nav-menu .link[aria-current="page"] {
     }
 
     /* The bell shows its label and puts the counter on the right */
-    .nav-notifications .nav-label {
+    .nav-notifications .nav-label,
+    .nav-search .nav-label {
         position: static;
         width: auto;
         height: auto;

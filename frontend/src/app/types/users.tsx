@@ -15,6 +15,9 @@ export interface UserType extends UserBase {
     created_at: string;
     faction_id: number | null;
     role_id: number | null;
+    // Declared by the player, never checked against the game
+    mc_username?: string | null;
+    bio?: string | null;
 }
 
 export interface UserLoginForm extends UserBase {

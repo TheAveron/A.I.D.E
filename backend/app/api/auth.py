@@ -15,17 +15,33 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 # 10 failed attempts per client address and username every 5 minutes.
 login_limiter = LoginLimiter(max_failures=10, window=300)
 
+# 5 accounts created per client address and hour: enough for a family or a
+# school behind one address, not for filling the database with accounts.
+register_limiter = LoginLimiter(max_failures=5, window=3600)
+
+
+def _client_host(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
 
 def _login_key(request: Request, username: str) -> str:
-    host = request.client.host if request.client else "unknown"
-    return f"{host}|{username.casefold()}"
+    return f"{_client_host(request)}|{username.casefold()}"
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
-def register(user: UserCreate, db: Session = Depends(get_db)) -> Auth:
+def register(user: UserCreate, request: Request, db: Session = Depends(get_db)) -> Auth:
     """
     Register a new user account and return a JWT token with user info.
     """
+    host = _client_host(request)
+    wait = register_limiter.retry_after(host)
+    if wait:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many accounts created from this address, try again later",
+            headers={"Retry-After": str(wait)},
+        )
+
     name_in_use = HTTPException(
         status_code=status.HTTP_409_CONFLICT, detail="Username already taken"
     )
@@ -63,6 +79,9 @@ def register(user: UserCreate, db: Session = Depends(get_db)) -> Auth:
         db.rollback()
         raise name_in_use
 
+    # Only accounts actually created count: a taken name or a refused body
+    # doesn't use up the address's allowance.
+    register_limiter.record_failure(host)
     token = create_user_token(user_register)
 
     return Auth(
@@ -152,3 +171,17 @@ def change_password(
         user_id=current_user.user_id,
         username=current_user.username,
     )
+
+
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+def logout_all(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Sign out every session of the account, this one included.
+
+    Same mechanism as a password change: the token version goes up, so every
+    token issued so far is refused. The client drops its own token afterwards.
+    """
+    current_user.token_version = (current_user.token_version or 0) + 1
+    db.commit()

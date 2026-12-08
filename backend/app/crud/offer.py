@@ -12,8 +12,11 @@ from ..database import (Currency, Faction, Offer, OfferHistory, Role,
 from ..database.clock import utcnow
 from ..misc import FactionPermission, OfferAction, OfferStatus, OfferType
 from ..schemas import OfferAccept, OfferCreate, OfferUpdate
+from . import faction_event
+from .faction_event import FactionEventKind
 from .notification import members_with_permission, notify_many
 from .offer_history import create_offer_history
+from .offer_watch import notify_watchers
 
 logger = logging.getLogger("aide")
 
@@ -199,7 +202,14 @@ def get_offers(
     )
 
 
-def create_offer(db: Session, offer_in: OfferCreate) -> Offer:
+def _deal(quantity: int, offer: Offer) -> str:
+    """How much, at what price: "12 × 3.5 Écu"."""
+    return f"{quantity} × {offer.price_per_unit} {offer.currency_name}"
+
+
+def create_offer(
+    db: Session, offer_in: OfferCreate, actor: Optional[User] = None
+) -> Offer:
     """Create an OPEN offer.
 
     Ownership (user_id / faction_id) must already have been checked by the
@@ -238,6 +248,15 @@ def create_offer(db: Session, offer_in: OfferCreate) -> Offer:
             notes="Offer created",
             commit=False,
         )
+        faction_event.record(
+            db,
+            offer.faction_id,
+            FactionEventKind.OFFER_CREATED,
+            actor=actor,
+            target_name=offer.item_description,
+            detail=_deal(offer.quantity, offer),
+        )
+        notify_watchers(db, offer)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -257,6 +276,7 @@ def update_offer(
     actor_user_id: Optional[int] = None,
     actor_faction_id: Optional[int] = None,
     actor_name: Optional[str] = None,
+    actor: Optional[User] = None,
 ) -> Optional[Offer]:
     """Modify or cancel an OPEN offer, recording who did it.
 
@@ -308,6 +328,17 @@ def update_offer(
             action=OfferAction.CANCELLED if cancelled else OfferAction.UPDATED,
             notes=f"Offer {'cancelled' if cancelled else 'updated'}{who}",
             commit=False,
+        )
+        faction_event.record(
+            db,
+            offer.faction_id,
+            (
+                FactionEventKind.OFFER_CANCELLED
+                if cancelled
+                else FactionEventKind.OFFER_UPDATED
+            ),
+            actor=actor,
+            target_name=offer.item_description,
         )
         db.commit()
         db.refresh(offer)
@@ -429,6 +460,24 @@ def accept_offer(db: Session, current_user: User, offer_id: int, request: OfferA
         notes=f"Accepted by {buyer} (quantity: {quantity})",
         commit=False,
         **history_actor,
+    )
+
+    deal = _deal(quantity, offer)
+    faction_event.record(
+        db,
+        offer.faction_id,
+        FactionEventKind.OFFER_SOLD,
+        actor=current_user,
+        target_name=offer.item_description,
+        detail=deal,
+    )
+    faction_event.record(
+        db,
+        buyer_identity.get("buyer_faction_id"),
+        FactionEventKind.OFFER_BOUGHT,
+        actor=current_user,
+        target_name=offer.item_description,
+        detail=deal,
     )
 
     # The owner hears about it: the user, or the members who run the
