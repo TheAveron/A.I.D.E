@@ -91,6 +91,23 @@ def _is_spa_excluded(path: str) -> bool:
     return any(path == p or path.startswith(p + "/") for p in _NOT_SPA_PREFIXES)
 
 
+def _index_response(index_path: Path) -> FileResponse:
+    """index.html for a page opened by a browser.
+
+    Pages such as /lines or /stations share their URL with an API route, told
+    apart only by the Accept header. Without "Vary: Accept", Chromium reused
+    the cached page for the API call that followed (the page then crashed on
+    HTML instead of JSON). "no-cache" also makes browsers check for a new
+    build instead of keeping an old index.html.
+    """
+    headers = {
+        **csp_headers(index_path),
+        "Vary": "Accept",
+        "Cache-Control": "no-cache",
+    }
+    return FileResponse(index_path, headers=headers)
+
+
 # Defined before log_requests so that one stays the outermost middleware and
 # still logs the pages answered here.
 @app.middleware("http")
@@ -111,7 +128,7 @@ async def serve_spa_pages(request: Request, call_next):
     ):
         index_path = frontend_dist_path / "client" / "index.html"
         if index_path.is_file():  # no frontend build (development): API only
-            return FileResponse(index_path, headers=csp_headers(index_path))
+            return _index_response(index_path)
     return await call_next(request)
 
 
@@ -255,4 +272,4 @@ async def root(full_path: str, request: Request):
         raise HTTPException(status_code=404, detail="Not found")
 
     index_path = frontend_dist_path / "client" / "index.html"
-    return FileResponse(index_path, headers=csp_headers(index_path))
+    return _index_response(index_path)
