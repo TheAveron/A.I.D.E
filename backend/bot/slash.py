@@ -155,6 +155,71 @@ class OfferConfirm(discord.ui.View):
         )
 
 
+class AcceptQuantity(discord.ui.Modal):
+    """The last step of accepting an offer: how many (the confirmation)."""
+
+    def __init__(
+        self, bot: "SlashCommands", offer_id: int, for_faction: bool, remaining: int
+    ) -> None:
+        super().__init__(
+            title=(
+                f"Offre n° {offer_id} pour "
+                + ("votre faction" if for_faction else "vous")
+            )[:45]
+        )
+        self.bot = bot
+        self.offer_id = offer_id
+        self.for_faction = for_faction
+        self.quantity = discord.ui.TextInput(
+            label=f"Quantité (au plus {remaining})"[:45],
+            default=str(remaining),
+            max_length=10,
+        )
+        self.add_item(self.quantity)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        reply = await self.bot.run(
+            commands.accept_offer,
+            self.bot.site_url,
+            interaction.user.id,
+            self.offer_id,
+            self.for_faction,
+            self.quantity.value,
+        )
+        await interaction.followup.send(**to_message(reply))
+
+
+class AcceptChoice(discord.ui.View):
+    """For whom an offer is accepted (only the choices the caller has)."""
+
+    def __init__(
+        self, bot: "SlashCommands", offer_id: int, options: commands.AcceptOptions
+    ) -> None:
+        super().__init__(timeout=300)
+        for for_faction, label, allowed in (
+            (False, "Pour moi", options.for_me),
+            (True, "Pour ma faction", options.for_faction),
+        ):
+            if not allowed:
+                continue
+            button = discord.ui.Button(label=label, style=discord.ButtonStyle.primary)
+            button.callback = self._opener(
+                bot, offer_id, for_faction, options.remaining
+            )
+            self.add_item(button)
+
+    def _opener(
+        self, bot: "SlashCommands", offer_id: int, for_faction: bool, remaining: int
+    ) -> Callable[[discord.Interaction], Any]:
+        async def open_form(interaction: discord.Interaction) -> None:
+            await interaction.response.send_modal(
+                AcceptQuantity(bot, offer_id, for_faction, remaining)
+            )
+
+        return open_form
+
+
 class SlashCommands:
     """Builds the commands on `tree`, for the server `guild_id`."""
 
@@ -185,7 +250,21 @@ class SlashCommands:
         await interaction.response.send_message(**to_message(reply))
 
     async def on_button(self, interaction: discord.Interaction, custom_id: str) -> None:
-        """A click on Accepter / Refuser under a join request."""
+        """A click on a button of the bot's messages: Accepter under a public
+        offer, Accepter / Refuser under a join request."""
+        offer_id = commands.parse_offer_button(custom_id)
+        if offer_id is not None and self._here(interaction):
+            options = await self.run(
+                commands.offer_to_accept,
+                self.site_url,
+                interaction.user.id,
+                offer_id,
+            )
+            message = to_message(options.reply)
+            if options.for_me or options.for_faction:
+                message["view"] = AcceptChoice(self, offer_id, options)
+            await interaction.response.send_message(**message)
+            return
         parsed = commands.parse_join_button(custom_id)
         if parsed is None or not self._here(interaction):
             await interaction.response.send_message("Bouton inconnu.", ephemeral=True)
