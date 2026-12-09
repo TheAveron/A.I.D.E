@@ -47,6 +47,7 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "ressources",
         label: "Ressources",
         items: [
+            { to: "/evenements", label: "Événements", public: true },
             { to: "/documentation", label: "Documentation", public: true },
             {
                 to: "/documentation/AgeOfSteam/normes_ferroviaires",

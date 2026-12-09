@@ -10,8 +10,8 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (admin, admin_market, announcements, auth, currencies,
-                     dashboard, discord, discord_auth, documentation, faction,
-                     global_roles, join_requests, line_notices, lines,
+                     dashboard, discord, discord_auth, documentation, events,
+                     faction, global_roles, join_requests, line_notices, lines,
                      map_overlay, network, notifications, offer, offer_history,
                      offer_watches, preferences, role, schematics, search,
                      stations, stats, trains, transactions, user)
@@ -199,6 +199,7 @@ app.include_router(network.router)
 app.include_router(trains.router)
 app.include_router(schematics.router)
 app.include_router(announcements.router)
+app.include_router(events.router)
 app.include_router(dashboard.router)
 app.include_router(search.router)
 app.include_router(offer_watches.router)

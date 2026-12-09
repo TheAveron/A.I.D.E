@@ -11,5 +11,5 @@ from .models import (FACTION_ANNOUNCEMENTS, FORUM_FEEDS, Announcement,
                      Notification, NotificationSetting, Offer, OfferAction,
                      OfferHistory, OfferStatus, OfferType, OfferWatch,
                      OutboxStatus, Platform, Role, Schematic, SchematicTag,
-                     SchematicVersion, Station, Train, TrainHistory,
-                     Transaction, User, UserPreferences)
+                     SchematicVersion, ServerEvent, Station, Train,
+                     TrainHistory, Transaction, User, UserPreferences)
