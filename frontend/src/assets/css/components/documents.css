@@ -1,0 +1,233 @@
+/* ── Faction documents: actions, deleted documents, history ── */
+
+/* "Nouveau document" and "Documents supprimés" side by side */
+.documents-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.documents-deleted-body {
+    gap: 0.75rem;
+    padding: 1rem 1.25rem 1.25rem;
+    overflow-y: auto;
+}
+
+.documents-deleted-intro {
+    margin: 0;
+    color: var(--muted);
+}
+
+.snippet-container .documents-deleted li {
+    justify-content: space-between;
+}
+
+.documents-deleted li > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.documents-deleted small {
+    color: var(--muted);
+}
+
+/* Above the text of a document: its history */
+.doc-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+}
+
+/* History page: the versions on the left, the one chosen on the right */
+.information-container.doc-history-page > .doc-history-list {
+    grid-column: 1 / span 1;
+    align-self: start;
+    /* A long history scrolls in its card, beside the version shown */
+    position: sticky;
+    top: calc(var(--header-height) + 1rem);
+    max-height: calc(100dvh - var(--header-height) - 2rem);
+}
+
+.snippet-container .doc-versions {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.information-container.doc-history-page > .doc-history-view {
+    grid-column: 2 / -1;
+    align-self: start;
+}
+
+.snippet-container .doc-versions li {
+    padding: 0;
+}
+
+.doc-version {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    width: 100%;
+    padding: 0.65rem 0.75rem;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: none;
+    border: 1px solid transparent;
+    border-left: 3px solid transparent;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+}
+
+.doc-version:hover {
+    background-color: var(--hover);
+}
+
+.doc-version[aria-current="true"] {
+    background-color: var(--surface-2);
+    border-color: var(--border);
+    border-left-color: var(--accent);
+}
+
+.doc-version-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+}
+
+.doc-version small {
+    color: var(--muted);
+}
+
+.doc-version-current {
+    padding: 0 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--success-fg);
+    background-color: var(--success-bg);
+    border-radius: 999px;
+}
+
+.doc-history-toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.doc-history-toolbar h2 {
+    flex: 1 1 auto;
+    margin: 0;
+    font-size: 1.45rem;
+}
+
+.doc-history-toolbar h2 small {
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 400;
+}
+
+.doc-history-switch {
+    flex-direction: row;
+    gap: 0.4rem;
+}
+
+.doc-history-meta {
+    margin: 0;
+    color: var(--muted);
+}
+
+.doc-history-success {
+    margin: 0;
+    color: var(--success-fg);
+}
+
+.doc-history-text {
+    width: 100%;
+}
+
+/* Line by line differences */
+.snippet-container .doc-diff {
+    display: block;
+    margin: 0;
+    padding: 0.5rem 0;
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9rem;
+    background-color: var(--field-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.snippet-container .doc-diff > li {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0 0.75rem;
+    line-height: 1.55;
+    border: 0;
+}
+
+/* Not the numbered steps of the other ordered lists in cards */
+.snippet-container .doc-diff > li::before {
+    content: none;
+}
+
+.snippet-container .doc-diff > li > button:first-of-type {
+    margin-left: 0;
+}
+
+.doc-diff-mark {
+    flex: none;
+    width: 1ch;
+    color: var(--muted);
+    user-select: none;
+}
+
+.doc-diff-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+
+.doc-diff-insert {
+    background-color: var(--success-bg);
+}
+
+.doc-diff-insert .doc-diff-mark,
+.doc-diff-insert .doc-diff-text {
+    color: var(--success-fg);
+}
+
+.doc-diff-delete {
+    background-color: var(--danger-bg);
+}
+
+.doc-diff-delete .doc-diff-mark,
+.doc-diff-delete .doc-diff-text {
+    color: var(--danger);
+}
+
+.snippet-container .doc-diff li.doc-diff-skip {
+    padding: 0.25rem 0.75rem;
+}
+
+@media only screen and (max-width: 1000px) {
+    .information-container.doc-history-page > .doc-history-list {
+        position: static;
+        max-height: none;
+    }
+
+    /* On one column, the list stays short: the version is right below */
+    .snippet-container .doc-versions {
+        max-height: 16rem;
+    }
+
+    .doc-history-toolbar h2 {
+        flex-basis: 100%;
+    }
+}

@@ -49,6 +49,10 @@ const aideRoutes = [
             "./app/pages/factions/document_editor.tsx",
             { id: "document-edit" },
         ),
+        route(
+            "faction/:factionid/documents/:docname/historique",
+            "./app/pages/factions/document_history.tsx",
+        ),
         route("user/:userid", "./app/pages/users/user_page.tsx"),
     ]),
 

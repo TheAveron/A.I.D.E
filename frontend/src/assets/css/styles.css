@@ -30,6 +30,7 @@
 @import "./components/schematics.css";
 @import "./components/announcements.css";
 @import "./components/factions.css";
+@import "./components/documents.css";
 
 /* layout */
 @import "./layout/header.css";

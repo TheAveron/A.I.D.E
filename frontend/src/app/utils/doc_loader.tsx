@@ -1,4 +1,10 @@
-import { Suspense, useEffect, useState, type MouseEvent } from "react";
+import {
+    Suspense,
+    useEffect,
+    useState,
+    type MouseEvent,
+    type ReactNode,
+} from "react";
 
 import ReactMarkdown, {
     defaultUrlTransform,
@@ -25,6 +31,8 @@ type DocParams = {
     linkBase: string;
     /** Whether `content` lacks the "# title" heading, to put back. */
     withTitle?: boolean;
+    /** Links shown above the text (a document's history...). */
+    actions?: ReactNode;
 };
 
 function slugPreserveAccents(value: string) {
@@ -42,7 +50,7 @@ function keepDocLinks(url: string) {
     return url.startsWith("doc://") ? url : defaultUrlTransform(url);
 }
 
-function DocuLoader({ url, linkBase, withTitle = false }: DocParams) {
+function DocuLoader({ url, linkBase, withTitle = false, actions }: DocParams) {
     const { pathname } = useLocation();
     const [retryKey, setRetryKey] = useState(0);
     // The answer remembers the request it belongs to: for another document
@@ -154,6 +162,7 @@ function DocuLoader({ url, linkBase, withTitle = false }: DocParams) {
         <Suspense fallback={<div>Page is Loading...</div>}>
             <GoBackButton />
             <section className="text-section" style={{ paddingBottom: "10vh" }}>
+                {actions && <div className="doc-actions">{actions}</div>}
                 {error ? (
                     <div>
                         <p>{error}</p>
