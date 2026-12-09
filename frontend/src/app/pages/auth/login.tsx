@@ -1,6 +1,8 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
+import { useDiscordLoginEnabled } from "../../hooks/discord/discord";
 import { useLogin } from "../../hooks/users/auth";
+import { discordResult } from "../../utils/discordlogin";
 
 import logo from "../../../assets/images/CC_logo.png";
 
@@ -8,6 +10,8 @@ import "../../../assets/css/pages/login.css";
 
 function Login() {
     const { form, loading, message, onSubmit } = useLogin();
+    const discordEnabled = useDiscordLoginEnabled();
+    const discord = discordResult(useLocation().search);
 
     const {
         register,
@@ -32,6 +36,11 @@ function Login() {
                             />
                         </div>
                         <div className="container">
+                            {discord && !discord.ok && (
+                                <p role="alert" style={{ color: "red" }}>
+                                    {discord.text}
+                                </p>
+                            )}
                             {message && (
                                 <p role="alert" style={{ color: "red" }}>
                                     {message}
@@ -83,6 +92,19 @@ function Login() {
                                 />
                                 <Link to="../register">Pas de compte ?</Link>
                             </div>
+                            {discordEnabled && (
+                                <div className="login-discord">
+                                    <span>ou</span>
+                                    {/* A whole page load: the backend sends
+                                        the browser on to Discord */}
+                                    <a
+                                        className="button button-quiet"
+                                        href="/auth/discord/login"
+                                    >
+                                        Se connecter avec Discord
+                                    </a>
+                                </div>
+                            )}
                         </div>
                     </form>
                 </section>

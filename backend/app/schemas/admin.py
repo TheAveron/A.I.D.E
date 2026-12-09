@@ -30,6 +30,8 @@ class AdminUserOut(BaseModel):
     role_id: Optional[int] = None
     role_name: Optional[str] = None
     global_roles: list[str] = []
+    # The Discord account linked to it, if any
+    discord_username: Optional[str] = None
     created_at: UTCDatetime
 
 
