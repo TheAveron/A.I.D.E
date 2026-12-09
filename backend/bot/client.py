@@ -19,6 +19,7 @@ from discord.ext import tasks
 from app.crud.discord import DIRECT_MESSAGE
 
 from . import store
+from .board import BOARD_EVERY, Board
 from .config import BotConfig
 from .embeds import build_embed
 from .slash import SlashCommands
@@ -204,6 +205,7 @@ class AideBot(discord.Client):
         self.courier = Courier(
             make_session, config.site_url, self._find_channel, self._find_user
         )
+        self.board = Board(make_session, config.site_url, self._find_channel)
         self._reports = 0
         self.tree = app_commands.CommandTree(self)
         self.slash = SlashCommands(
@@ -216,6 +218,7 @@ class AideBot(discord.Client):
 
     async def setup_hook(self) -> None:
         self.post_outbox.start()
+        self.update_board.start()
         self.report.start()
         try:
             await self.slash.sync()
@@ -310,6 +313,22 @@ class AideBot(discord.Client):
 
     @post_outbox.before_loop
     async def _before_outbox(self) -> None:
+        await self.wait_until_ready()
+
+    @tasks.loop(seconds=BOARD_EVERY)
+    async def update_board(self) -> None:
+        if self.guild is None:
+            return
+        try:
+            done = await self.board.refresh()
+        except Exception:  # the database is down...: try again next round
+            log.exception("Updating the network board failed")
+            return
+        if done in ("edited", "posted", "removed"):
+            log.info("Network board %s", done)
+
+    @update_board.before_loop
+    async def _before_board(self) -> None:
         await self.wait_until_ready()
 
     @tasks.loop(seconds=STATUS_EVERY)
