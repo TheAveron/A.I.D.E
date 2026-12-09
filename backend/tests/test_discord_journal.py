@@ -45,6 +45,7 @@ def test_nothing_is_posted_until_a_group_is_switched_on(denv):
         "faction",
         "offers",
         "documents",
+        "join_requests",
     ]
 
 

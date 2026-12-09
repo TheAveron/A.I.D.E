@@ -146,6 +146,35 @@ class SlashCommands:
     ) -> None:
         await interaction.response.send_message(**to_message(reply))
 
+    async def on_button(self, interaction: discord.Interaction, custom_id: str) -> None:
+        """A click on Accepter / Refuser under a join request."""
+        parsed = commands.parse_join_button(custom_id)
+        if parsed is None or not self._here(interaction):
+            await interaction.response.send_message("Bouton inconnu.", ephemeral=True)
+            return
+        request_id, accept = parsed
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        decision = await self.run(
+            commands.answer_join_request,
+            self.site_url,
+            interaction.user.id,
+            request_id,
+            accept,
+        )
+        if decision.outcome and interaction.message is not None:
+            embeds = interaction.message.embeds[:1]
+            if embeds:
+                embeds[0].add_field(name="Décision", value=decision.outcome)
+            try:
+                await interaction.message.edit(
+                    embeds=embeds,
+                    view=None,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+            except discord.HTTPException:
+                log.warning("Could not settle the message of a join request")
+        await interaction.followup.send(**to_message(decision.reply))
+
     async def sync(self) -> None:
         """Send the list of commands to Discord (for this server only)."""
         synced = await self.tree.sync(guild=self.guild)

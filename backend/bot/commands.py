@@ -21,6 +21,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.api import announcements as announcements_api
+from app.api import join_requests as join_requests_api
 from app.api import line_notices as line_notices_api
 from app.api import network as network_api
 from app.api import offer_watches as offer_watches_api
@@ -796,3 +797,75 @@ def alert_delete(db: Session, site_url: str, discord_id: int, watch_id: str) -> 
     label = _alert_label(db, watch)
     offer_watches_api.delete_watch(watch_id=watch.watch_id, db=db, current_user=user)
     return Reply(f"✅ Alerte supprimée : {label}.")
+
+
+# Join requests, answered with the buttons of their message
+
+
+@dataclass
+class Decision:
+    reply: Reply
+    # What the message of the request shows once it is settled (its buttons
+    # go); None: the request is still pending
+    outcome: Optional[str] = None
+
+
+def parse_join_button(custom_id: str) -> Optional[tuple[int, bool]]:
+    """aide:join:<request id>:accept|refuse"""
+    parts = custom_id.split(":")
+    if (
+        len(parts) != 4
+        or parts[:2] != ["aide", "join"]
+        or not parts[2].isdigit()
+        or parts[3] not in ("accept", "refuse")
+    ):
+        return None
+    return int(parts[2]), parts[3] == "accept"
+
+
+def answer_join_request(
+    db: Session, site_url: str, discord_id: int, request_id: int, accept: bool
+) -> Decision:
+    user = linked_user(db, discord_id)
+    if user is None:
+        return Decision(Reply(NOT_LINKED.format(site=site_url)))
+    action = (
+        join_requests_api.accept_join_request
+        if accept
+        else join_requests_api.refuse_join_request
+    )
+    try:
+        request = action(request_id=request_id, db=db, current_user=user)
+    except HTTPException as exc:
+        db.rollback()
+        if exc.status_code == 404:
+            return Decision(
+                Reply("Cette demande n'existe plus."), "Demande retirée par le joueur"
+            )
+        if exc.status_code == 409 and "already" in str(exc.detail):
+            return Decision(
+                Reply("Cette demande a déjà été traitée sur le site."),
+                "Demande déjà traitée sur le site",
+            )
+        if exc.status_code == 409:
+            return Decision(
+                Reply("❌ Le joueur dirige maintenant une autre faction."),
+                "Demande annulée : le joueur dirige une autre faction",
+            )
+        if exc.status_code == 403:
+            return Decision(
+                Reply(
+                    "❌ Votre compte du site n'a pas le droit de gérer les "
+                    "membres de cette faction."
+                )
+            )
+        return Decision(Reply(_refusal(exc)))
+    name = _plain(request.user.username) if request.user else "le joueur"
+    if accept:
+        return Decision(
+            Reply(f"✅ {name} a rejoint la faction."),
+            f"✅ Acceptée par <@{discord_id}>",
+        )
+    return Decision(
+        Reply(f"Demande de {name} refusée."), f"❌ Refusée par <@{discord_id}>"
+    )

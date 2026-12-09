@@ -43,6 +43,38 @@ class PermanentError(Exception):
     """Trying again cannot help: the message is given up at once."""
 
 
+BUTTON_STYLES = {
+    "success": discord.ButtonStyle.success,
+    "danger": discord.ButtonStyle.danger,
+}
+
+
+def build_view(payload: dict[str, Any]) -> Optional[discord.ui.View]:
+    """The buttons of a message (a join request: Accepter / Refuser). Their
+    clicks reach the bot as interactions (AideBot.on_interaction), even
+    after a restart: the view needs no memory."""
+    buttons = [
+        b
+        for b in payload.get("buttons") or []
+        if str(b.get("custom_id", "")).startswith("aide:")
+        and len(str(b["custom_id"])) <= 100
+    ]
+    if not buttons:
+        return None
+    view = discord.ui.View(timeout=None)
+    for b in buttons[:5]:
+        view.add_item(
+            discord.ui.Button(
+                custom_id=str(b["custom_id"]),
+                label=str(b.get("label") or "?")[:80],
+                style=BUTTON_STYLES.get(
+                    str(b.get("style")), discord.ButtonStyle.secondary
+                ),
+            )
+        )
+    return view
+
+
 class Courier:
     """Posts the messages of the outbox (no Discord connection of its own:
     `find_channel` gives the channel to post to)."""
@@ -116,7 +148,11 @@ class Courier:
         message is about (opened by its first message)."""
         quiet = discord.AllowedMentions.none()
         if getattr(channel, "type", None) != discord.ChannelType.forum:
-            await channel.send(embed=embed, allowed_mentions=quiet)
+            view = build_view(message.payload)
+            if view is not None:
+                await channel.send(embed=embed, view=view, allowed_mentions=quiet)
+            else:
+                await channel.send(embed=embed, allowed_mentions=quiet)
             return
         thread = message.payload.get("thread") or {}
         key = thread.get("key")
@@ -268,6 +304,15 @@ class AideBot(discord.Client):
         log.info("Connected to %s as %s", self.guild.name, self.user)
         await self._sync()
         await self._report()
+
+    async def on_interaction(self, interaction: discord.Interaction) -> None:
+        """Clicks on the buttons of the bot's messages (the slash commands
+        are answered by the command tree)."""
+        if interaction.type != discord.InteractionType.component:
+            return
+        custom_id = str((interaction.data or {}).get("custom_id", ""))
+        if custom_id.startswith("aide:"):
+            await self.slash.on_button(interaction, custom_id)
 
     async def on_guild_join(self, guild: discord.Guild) -> None:
         if guild.id != self.config.guild_id:
