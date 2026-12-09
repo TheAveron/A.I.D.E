@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
+from ..crud import discord
 from ..crud import faction as crud_faction
 from ..crud import faction_event
 from ..crud import faction_role as crud_role
@@ -109,13 +110,18 @@ def create_join_request(
         f"/faction/{faction.faction_id}",
     )
     try:
-        db.commit()
+        db.flush()
     except IntegrityError:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="You already have a pending request: withdraw it first",
         )
+    # On the faction's Discord channel too, with buttons, if it asked for it
+    discord.join_request_created(
+        db, join_request.request_id, faction, current_user, message or ""
+    )
+    db.commit()
     db.refresh(join_request)
     return join_request
 

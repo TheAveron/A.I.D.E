@@ -53,7 +53,7 @@ export default function FactionJournalDiscord({
     return (
         <details className="faction-journal-discord">
             <summary>
-                Journal d&apos;activité sur Discord
+                Journal et adhésions sur Discord
                 {channel.journal_groups.length > 0
                     ? ` (${channel.journal_groups.length} activé${channel.journal_groups.length > 1 ? "s" : ""})`
                     : " (désactivé)"}
@@ -62,8 +62,10 @@ export default function FactionJournalDiscord({
                 <p className="admin-note">
                     Le journal est réservé aux membres de la faction. Ne
                     l&apos;activez que si le salon n&apos;est lisible que par
-                    eux. Les demandes d&apos;adhésion n&apos;y sont jamais
-                    publiées.
+                    eux. Les demandes d&apos;adhésion ne sont publiées que si
+                    leur case est cochée, par un membre qui gère les adhésions ;
+                    un clic sur Accepter ou Refuser agit avec les droits du
+                    compte du site lié à Discord.
                 </p>
                 <fieldset>
                     <legend>Publier dans le salon</legend>
