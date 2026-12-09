@@ -1,0 +1,54 @@
+export type DiscordFeed =
+    | "server_announcements"
+    | "line_notices"
+    | "public_offers";
+
+export interface DiscordChannelType {
+    channel_id: string;
+    name: string;
+    category: string | null;
+    can_post: boolean;
+}
+
+export interface DiscordFeedType {
+    feed: DiscordFeed;
+    label: string;
+    channel_id: string | null;
+    channel_name: string | null;
+    enabled: boolean;
+    updated_at: string | null;
+    updated_by: string | null;
+}
+
+export interface DiscordFailureType {
+    outbox_id: number;
+    feed: string;
+    title: string;
+    attempts: number;
+    last_error: string | null;
+    created_at: string;
+}
+
+export interface DiscordSettingsType {
+    bot: {
+        running: boolean;
+        guild_name: string | null;
+        last_seen_at: string | null;
+    };
+    feeds: DiscordFeedType[];
+    factions: DiscordFactionChannelType[];
+    channels: DiscordChannelType[];
+    pending: number;
+    failed: number;
+    failures: DiscordFailureType[];
+}
+
+export interface DiscordFactionChannelType {
+    faction_id: number;
+    faction_name: string;
+    channel_id: string | null;
+    channel_name: string | null;
+    enabled: boolean;
+    updated_at: string | null;
+    updated_by: string | null;
+}

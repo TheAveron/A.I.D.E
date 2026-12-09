@@ -14,6 +14,8 @@ class GlobalRoleName(str, Enum):
     ADMIN = "admin"  # everything an admin may do (approve factions, ...)
     TRAIN_ADMIN = "train_admin"  # manages every train, line and station
     MONEY_ADMIN = "money_admin"  # manages every currency
+    # chooses the Discord channels the site posts to, watches the bot
+    DISCORD_ADMIN = "discord_admin"
 
 
 class GlobalRole(Base):

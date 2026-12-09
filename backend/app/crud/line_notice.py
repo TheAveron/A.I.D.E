@@ -15,6 +15,7 @@ from ..database import Line, LineNotice, User
 from ..database.clock import utcnow
 from ..misc import LineStatus
 from ..schemas import LineNoticeCreate, LineNoticeOut, LineNoticeUpdate
+from . import discord
 
 HISTORY_LIMIT = 50
 
@@ -107,6 +108,7 @@ def create_notice(
         author_user_id=user.user_id,
     )
     db.add(notice)
+    discord.line_notice_published(db, line, notice, user)
     db.commit()
     db.refresh(notice)
     return notice
@@ -138,6 +140,7 @@ def close_notice(db: Session, user: User, notice: LineNotice) -> LineNotice:
         raise _error(status.HTTP_409_CONFLICT, "The notice is already closed")
     notice.closed_at = utcnow()
     notice.closed_by_user_id = user.user_id
+    discord.line_notice_closed(db, notice.line, notice, user)
     db.commit()
     db.refresh(notice)
     return notice

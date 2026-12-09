@@ -54,6 +54,9 @@ class AuditAction(str, Enum):
     SCHEMATIC_COMPLIANCE = "schematic_compliance"
     SCHEMATIC_CHANGED = "schematic_changed"
     SCHEMATIC_DELETED = "schematic_deleted"
+    # Discord admins choosing where the site posts
+    DISCORD_FEED_CHANGED = "discord_feed_changed"
+    DISCORD_FACTION_CHANNEL_CHANGED = "discord_faction_channel_changed"
 
 
 # What a train admin (who is not an admin) is allowed to read in the trail
@@ -63,6 +66,8 @@ TRAIN_TARGETS = ("train", "line", "station")
 TRAIN_ACTIONS = (AuditAction.SCHEMATIC_COMPLIANCE.value,)
 # ... and a money admin
 MONEY_TARGETS = ("currency",)
+# ... and a discord admin
+DISCORD_TARGETS = ("discord",)
 
 
 def record(

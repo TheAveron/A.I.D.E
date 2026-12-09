@@ -33,16 +33,24 @@ export const AUDIT_LABELS: Record<string, string> = {
     schematic_compliance: "Conformité aux normes d'un schematic",
     schematic_changed: "Schematic modifié",
     schematic_deleted: "Schematic supprimé",
+    discord_feed_changed: "Publication Discord modifiée",
+    discord_faction_channel_changed: "Salon Discord de faction modifié",
 };
 
 export const GLOBAL_ROLE_LABELS: Record<string, string> = {
     admin: "Admin",
     train_admin: "Admin trains",
     money_admin: "Admin monnaies",
+    discord_admin: "Admin Discord",
 };
 
 /** The server-wide roles an admin can hand out. */
-export const GLOBAL_ROLES = ["admin", "train_admin", "money_admin"] as const;
+export const GLOBAL_ROLES = [
+    "admin",
+    "train_admin",
+    "money_admin",
+    "discord_admin",
+] as const;
 
 export const TARGET_LABELS: Record<string, string> = {
     user: "Compte",
@@ -57,6 +65,7 @@ export const TARGET_LABELS: Record<string, string> = {
     currency: "Monnaie",
     schematic: "Schematic",
     announcement: "Annonce",
+    discord: "Discord",
 };
 
 /**

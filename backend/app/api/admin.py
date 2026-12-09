@@ -1,8 +1,8 @@
 """The administration panel's API.
 
 Everything here is for admins, except the audit trail, which train admins may
-read for what concerns trains, lines and stations, and money admins for what
-concerns currencies.
+read for what concerns trains, lines and stations, money admins for what
+concerns currencies, and discord admins for the Discord settings.
 """
 
 from datetime import timedelta
@@ -30,9 +30,10 @@ router = APIRouter(prefix="/admin", tags=["Administration"])
 ADMIN = GlobalRoleName.ADMIN.value
 TRAIN_ADMIN = GlobalRoleName.TRAIN_ADMIN.value
 MONEY_ADMIN = GlobalRoleName.MONEY_ADMIN.value
+DISCORD_ADMIN = GlobalRoleName.DISCORD_ADMIN.value
 
 _admin_only = require_global_role(ADMIN)
-_staff = require_global_role(ADMIN, TRAIN_ADMIN, MONEY_ADMIN)
+_staff = require_global_role(ADMIN, TRAIN_ADMIN, MONEY_ADMIN, DISCORD_ADMIN)
 
 
 def _escape_like(text: str) -> str:
@@ -49,8 +50,9 @@ def read_audit(
     staff: User = Depends(_staff),
 ):
     """The staff trail, newest first. A train admin only sees train matters
-    (and the schematics' standards reviews), a money admin currency matters
-    (both, for somebody holding both roles)."""
+    (and the schematics' standards reviews), a money admin currency matters,
+    a discord admin the Discord settings (all of them, for somebody holding
+    every role)."""
     query = db.query(AuditLog)
     if not staff.has_global_role(ADMIN):
         targets: list[str] = []
@@ -60,6 +62,8 @@ def read_audit(
             actions += audit.TRAIN_ACTIONS
         if staff.has_global_role(MONEY_ADMIN):
             targets += audit.MONEY_TARGETS
+        if staff.has_global_role(DISCORD_ADMIN):
+            targets += audit.DISCORD_TARGETS
         query = query.filter(
             or_(AuditLog.target_type.in_(targets), AuditLog.action.in_(actions))
         )

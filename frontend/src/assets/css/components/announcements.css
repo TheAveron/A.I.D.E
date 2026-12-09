@@ -70,3 +70,26 @@
     align-self: flex-start;
     font-size: 0.9rem;
 }
+
+/* Under a faction's announcements: its Discord channel */
+.faction-discord {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+}
+
+.faction-discord h3 {
+    margin: 0 0 0.25rem;
+    font-size: 1rem;
+}
+
+.faction-discord p {
+    margin: 0 0 0.5rem;
+}
+
+.faction-discord-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+}
