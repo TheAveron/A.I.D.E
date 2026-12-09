@@ -37,6 +37,8 @@ class DiscordFeed(str, Enum):
     PUBLIC_OFFERS = "public_offers"
     # A forum channel: one post per schematic, its news in the post
     SCHEMATICS = "schematics"
+    # One message, edited by the bot whenever the state of a line changes
+    NETWORK_BOARD = "network_board"
 
 
 # Feeds posted to a forum channel (the others go to text channels)
@@ -135,6 +137,23 @@ class DiscordThread(Base):
     thread_id: Mapped[str] = mapped_column(String(20), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False
+    )
+
+
+class DiscordLiveMessage(Base):
+    """A message the bot keeps up to date instead of posting new ones (the
+    network board), written by the bot: where it is, and what it shows."""
+
+    __tablename__ = "discord_live_messages"
+
+    # A DiscordFeed value
+    name: Mapped[str] = mapped_column(String(30), primary_key=True)
+    channel_id: Mapped[str] = mapped_column(String(20), nullable=False)
+    message_id: Mapped[str] = mapped_column(String(20), nullable=False)
+    # sha256 of what it shows: edited only when this changes
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
     )
 
 

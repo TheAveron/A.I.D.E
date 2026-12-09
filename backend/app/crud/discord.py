@@ -38,6 +38,7 @@ FEED_LABELS = {
     DiscordFeed.LINE_NOTICES: "Perturbations des lignes",
     DiscordFeed.PUBLIC_OFFERS: "Offres publiques du marché",
     DiscordFeed.SCHEMATICS: "Schematics (salon forum)",
+    DiscordFeed.NETWORK_BOARD: "Tableau d'état du réseau",
 }
 
 _STATUS_LABELS = {
