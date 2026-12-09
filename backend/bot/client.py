@@ -1,0 +1,248 @@
+"""The bot itself: connects to Discord, posts the outbox, reports.
+
+It asks Discord for no privileged intent (no message content, no member
+list, no presence) and needs these permissions only: view channels, send
+messages, embed links. It stays on the configured server: invited anywhere
+else, it leaves.
+"""
+
+import asyncio
+import logging
+from typing import Awaitable, Callable, Optional
+
+import aiohttp
+import discord
+from discord.ext import tasks
+
+from . import store
+from .config import BotConfig
+from .embeds import build_embed
+
+log = logging.getLogger("aide.bot")
+
+# How often the outbox is read, and the status written
+OUTBOX_EVERY = 5  # seconds
+STATUS_EVERY = 60  # seconds
+# The channels are read again every 10 minutes: a role given to the bot
+# (it gets no event for that, without the privileged member intent)
+SYNC_EVERY = 10
+# Sent messages are purged once an hour (every 60 status reports)
+PURGE_EVERY = 60
+
+ChannelLookup = Callable[[int], Awaitable[Optional[discord.abc.Messageable]]]
+
+
+class PermanentError(Exception):
+    """Trying again cannot help: the message is given up at once."""
+
+
+class Courier:
+    """Posts the messages of the outbox (no Discord connection of its own:
+    `find_channel` gives the channel to post to)."""
+
+    def __init__(
+        self,
+        make_session: store.SessionFactory,
+        site_url: str,
+        find_channel: ChannelLookup,
+    ) -> None:
+        self.make_session = make_session
+        self.site_url = site_url
+        self.find_channel = find_channel
+
+    async def run_once(self) -> int:
+        """Post what is due; returns how many messages were posted."""
+        messages = await asyncio.to_thread(store.due_messages, self.make_session)
+        if not messages:
+            return 0
+        faction_ids = [
+            int(m.payload["faction"]["faction_id"])
+            for m in messages
+            if m.payload.get("faction")
+        ]
+        emblems = await asyncio.to_thread(
+            store.emblem_tokens, self.make_session, faction_ids
+        )
+        posted = 0
+        for message in messages:
+            if await self.post(message, emblems):
+                posted += 1
+        return posted
+
+    async def post(self, message: store.Message, emblems: dict[int, str]) -> bool:
+        try:
+            channel = await self.find_channel(message.channel_id)
+            if channel is None:
+                raise PermanentError("Channel not found on the server")
+            faction = message.payload.get("faction") or {}
+            embed = build_embed(
+                message.payload,
+                self.site_url,
+                emblems.get(int(faction["faction_id"])) if faction else None,
+            )
+            await channel.send(
+                embed=embed, allowed_mentions=discord.AllowedMentions.none()
+            )
+        except (PermanentError, discord.Forbidden, discord.NotFound) as exc:
+            await self._failed(message, exc, permanent=True)
+            return False
+        except discord.HTTPException as exc:
+            # 4xx: Discord refuses this message as it is; 5xx: try again
+            await self._failed(message, exc, permanent=exc.status < 500)
+            return False
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as exc:
+            await self._failed(message, exc, permanent=False)
+            return False
+        await asyncio.to_thread(store.mark_sent, self.make_session, message.outbox_id)
+        return True
+
+    async def _failed(
+        self, message: store.Message, exc: Exception, permanent: bool
+    ) -> None:
+        error = f"{type(exc).__name__}: {exc}"
+        status = await asyncio.to_thread(
+            store.mark_failed, self.make_session, message.outbox_id, error, permanent
+        )
+        log.warning(
+            "Message %s not posted (%s), now %s", message.outbox_id, error, status
+        )
+
+
+def seen_channels(guild: discord.Guild) -> list[store.SeenChannel]:
+    """The text channels of the server, and whether the bot may post there."""
+    me = guild.me
+    channels = []
+    for channel in guild.text_channels:
+        perms = channel.permissions_for(me)
+        channels.append(
+            store.SeenChannel(
+                channel_id=channel.id,
+                name=channel.name,
+                category=channel.category.name if channel.category else None,
+                position=channel.position,
+                can_post=perms.view_channel
+                and perms.send_messages
+                and perms.embed_links,
+            )
+        )
+    return channels
+
+
+class AideBot(discord.Client):
+    def __init__(self, config: BotConfig, make_session: store.SessionFactory) -> None:
+        intents = discord.Intents.none()
+        intents.guilds = True  # the server, its channels and roles
+        super().__init__(
+            intents=intents, allowed_mentions=discord.AllowedMentions.none()
+        )
+        self.config = config
+        self.make_session = make_session
+        self.courier = Courier(make_session, config.site_url, self._find_channel)
+        self._reports = 0
+
+    @property
+    def guild(self) -> Optional[discord.Guild]:
+        return self.get_guild(self.config.guild_id)
+
+    async def setup_hook(self) -> None:
+        self.post_outbox.start()
+        self.report.start()
+
+    async def _find_channel(self, channel_id: int) -> Optional[discord.abc.Messageable]:
+        channel = self.get_channel(channel_id)
+        if channel is None:
+            channel = await self.fetch_channel(channel_id)
+        # Only the channels of the configured server
+        guild = getattr(channel, "guild", None)
+        if guild is None or guild.id != self.config.guild_id:
+            raise PermanentError("Channel outside the Discord server of the site")
+        if not isinstance(channel, discord.abc.Messageable):
+            raise PermanentError("Not a text channel")
+        return channel
+
+    async def _sync(self) -> None:
+        guild = self.guild
+        if guild is None:
+            return
+        await asyncio.to_thread(
+            store.sync_channels, self.make_session, seen_channels(guild)
+        )
+
+    async def on_ready(self) -> None:
+        for guild in self.guilds:
+            if guild.id != self.config.guild_id:
+                log.warning(
+                    "Leaving %s (%s): not the server of the site", guild.name, guild.id
+                )
+                await guild.leave()
+        if self.guild is None:
+            log.error(
+                "The bot is not on the server %s: invite it (see the README)",
+                self.config.guild_id,
+            )
+            return
+        log.info("Connected to %s as %s", self.guild.name, self.user)
+        await self._sync()
+        await self._report()
+
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        if guild.id != self.config.guild_id:
+            log.warning("Invited to %s (%s): leaving", guild.name, guild.id)
+            await guild.leave()
+        else:
+            await self._sync()
+
+    # The list of channels follows the server
+    async def on_guild_channel_create(self, channel) -> None:
+        await self._sync()
+
+    async def on_guild_channel_delete(self, channel) -> None:
+        await self._sync()
+
+    async def on_guild_channel_update(self, before, after) -> None:
+        await self._sync()
+
+    async def on_guild_role_update(self, before, after) -> None:
+        # Permissions may have changed where the bot can post
+        await self._sync()
+
+    async def _report(self) -> None:
+        guild = self.guild
+        await asyncio.to_thread(
+            store.report_status,
+            self.make_session,
+            guild.id if guild else None,
+            guild.name if guild else None,
+        )
+
+    @tasks.loop(seconds=OUTBOX_EVERY)
+    async def post_outbox(self) -> None:
+        if self.guild is None:
+            return
+        try:
+            posted = await self.courier.run_once()
+        except Exception:  # the database is down...: try again next round
+            log.exception("Reading the outbox failed")
+            return
+        if posted:
+            log.info("%s message(s) posted", posted)
+
+    @post_outbox.before_loop
+    async def _before_outbox(self) -> None:
+        await self.wait_until_ready()
+
+    @tasks.loop(seconds=STATUS_EVERY)
+    async def report(self) -> None:
+        try:
+            await self._report()
+            self._reports += 1
+            if self._reports % SYNC_EVERY == 0:
+                await self._sync()
+            if self._reports % PURGE_EVERY == 0:
+                await asyncio.to_thread(store.purge_sent, self.make_session)
+        except Exception:
+            log.exception("Reporting the status failed")
+
+    @report.before_loop
+    async def _before_report(self) -> None:
+        await self.wait_until_ready()

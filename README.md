@@ -20,6 +20,7 @@ A.I.D.E est une application web full-stack qui gère l'économie virtuelle d'un 
 - [Tests](#tests)
 - [Déploiement](#déploiement)
 - [HTTPS](#https)
+- [Bot Discord](#bot-discord)
 - [Sécurité](#sécurité)
 - [Contribuer](#contribuer)
 - [Licence](#licence)
@@ -49,6 +50,7 @@ A.I.D.E/
 │   │   ├── crud/            # Accès aux données
 │   │   ├── database/        # Connexion et modèles SQLAlchemy
 │   │   └── schemas/         # Schémas Pydantic
+│   ├── bot/                 # Bot Discord (python -m bot), voir « Bot Discord »
 │   ├── documents/           # Markdown : archives figées (CubeCrusaders), pages d'Age of Steam (AgeOfSteam), documents des factions (AOS/, non versionné)
 │   ├── scripts/             # Utilitaires en ligne de commande (create_admin.py, deploy_helper.py, backup.py)
 │   └── tests/               # Tests pytest
@@ -64,7 +66,7 @@ A.I.D.E/
 ├── scripts/                 # Exploitation du serveur, hors Docker
 │   ├── deploy.bat / deploy.sh   # Mise à jour d'une installation à partir d'une release
 │   ├── backup.bat / backup.sh   # Sauvegarde automatique (base, documents des factions, schematics)
-│   ├── start.bat                # Lancement en production sous Windows (Caddy + backend)
+│   ├── start.bat                # Lancement en production sous Windows (Caddy, bot Discord, backend)
 │   └── Caddyfile                # HTTPS (Caddy)
 ├── docker/                  # Images et Caddyfile de Docker (compose.yaml, compose.prod.yaml)
 └── .github/                 # CodeQL, Dependabot, build du frontend des releases, code de conduite
@@ -434,6 +436,45 @@ Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fasta
 - **HSTS** : `scripts/Caddyfile` demande aux navigateurs de ne plus utiliser que le HTTPS pendant un an. Ne pas y ajouter `includeSubDomains` ni `preload` : le domaine parent appartient à No-IP.
 - **Adresse des joueurs** : Caddy transmet l'adresse réelle du client (`X-Forwarded-For`), que `fastapi run` accepte par défaut depuis `127.0.0.1`. La limitation des tentatives de connexion compte donc bien par joueur, et non pour tout le monde à la fois.
 - **Changer de domaine** : remplacez `cubecrusader.serveminecraft.net` en tête de `scripts/Caddyfile`, puis redémarrez Caddy.
+
+## Bot Discord
+
+Le bot relie le site au serveur Discord de Cube Crusader. Il publie dans les salons choisis sur le site les annonces du serveur, les perturbations de lignes (ouverture et fin), les nouvelles offres publiques et les annonces de chaque faction dans son propre salon. Chaque message est signé par son auteur et renvoie vers la page du site. Le bot ne touche pas au serveur Minecraft.
+
+C'est un programme à part (`backend/bot/`), qui partage la base de données avec le site. Le site écrit chaque message dans une file d'attente (`discord_outbox`), en même temps que l'événement : si le bot est arrêté, les messages l'attendent et partent à son redémarrage. Il ouvre lui-même sa connexion vers Discord : aucun port à ouvrir.
+
+### Créer l'application Discord (une seule fois)
+
+1. Sur le [portail développeur Discord](https://discord.com/developers/applications), **New Application**.
+2. Onglet **Bot** : **Reset Token** et copiez le jeton. Désactivez **Public Bot** (vous seul pouvez l'inviter). Laissez les trois *Privileged Gateway Intents* désactivés : le bot n'en a pas besoin.
+3. Onglet **OAuth2 > URL Generator** : portées `bot` et `applications.commands`, permissions **View Channels**, **Send Messages** et **Embed Links**, rien d'autre (surtout pas *Administrator*). Ouvrez l'adresse générée pour inviter le bot sur le serveur.
+4. Sur Discord, mode développeur activé (Paramètres > Avancés) : clic droit sur le serveur > **Copier l'identifiant du serveur**.
+
+### Configurer et lancer
+
+Dans `backend/app/config/.env` (ou `.env.prod` avec Docker) :
+
+```ini
+DISCORD_BOT_TOKEN=le-jeton-du-bot
+DISCORD_GUILD_ID=identifiant-du-serveur
+# Facultatif, pour les liens des messages
+AIDE_SITE_URL=https://cubecrusader.serveminecraft.net
+```
+
+- **Windows** : `scripts\start.bat` lance le bot dans une fenêtre à part quand `DISCORD_BOT_TOKEN` est rempli. À la main : `cd backend` puis `.venv\Scripts\python -m bot`.
+- **Linux** : `cd backend && .venv/bin/python -m bot`.
+- **Docker** : le service `bot` de `compose.prod.yaml` (même image que le backend). Sans jeton, il s'arrête aussitôt et ne redémarre pas.
+
+Ensuite, sur le site, un admin donne le rôle **Admin Discord** à qui gérera le bot (onglet **Comptes** de l'administration). Être admin ne suffit pas. L'onglet **Discord** de l'administration montre l'état du bot. Il sert à choisir le salon de chaque publication, à attribuer à chaque faction son salon d'annonces et à envoyer un message de test. La faction active ensuite la publication depuis sa page, sous ses annonces. Qui peut lire chaque salon se règle sur Discord.
+
+### Bon à savoir
+
+- **Le jeton est un secret** : qui l'a parle au nom du bot. Il n'est jamais en base, ni affiché, ni écrit dans les journaux. En cas de fuite : **Reset Token** sur le portail, puis remplacez-le dans `.env` et relancez le bot.
+- Le bot ne travaille que sur le serveur `DISCORD_GUILD_ID` : invité ailleurs, il en part.
+- Les mentions sont désactivées : un `@everyone` dans une annonce ou une offre ne notifie personne.
+- Un message refusé est réessayé avec un délai croissant (30 s, 1 min, 2 min... jusqu'à 1 h), puis abandonné après 8 essais, ou tout de suite si le salon n'existe plus ou si le bot n'a pas le droit d'y écrire. L'onglet Discord liste ces messages et permet de les renvoyer. Les messages publiés sont effacés de la file après 30 jours.
+- Un seul bot à la fois : un second, lancé par erreur, s'arrête aussitôt (verrou dans la base).
+- Journal : `backend/logs/bot.log`.
 
 ## Sécurité
 
