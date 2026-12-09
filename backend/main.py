@@ -5,7 +5,8 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
+                               PlainTextResponse)
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (admin, admin_market, announcements, auth, currencies,
@@ -18,6 +19,8 @@ from app.core.csp import csp_headers
 from app.core.errors import register_error_handlers
 from app.core.logger import log_safe, setup_logger
 from app.core.settings import ENV, ORIGINS
+from app.core.share_preview import (has_preview, is_preview_bot, preview_tags,
+                                    with_tags)
 
 version = "1.8.0"
 
@@ -91,7 +94,7 @@ def _is_spa_excluded(path: str) -> bool:
     return any(path == p or path.startswith(p + "/") for p in _NOT_SPA_PREFIXES)
 
 
-def _index_response(index_path: Path) -> FileResponse:
+def _index_response(index_path: Path, request: Request) -> FileResponse | HTMLResponse:
     """index.html for a page opened by a browser.
 
     Pages such as /lines or /stations share their URL with an API route, told
@@ -105,6 +108,11 @@ def _index_response(index_path: Path) -> FileResponse:
         "Vary": "Accept",
         "Cache-Control": "no-cache",
     }
+    # Pages shared on Discord get a preview of what they show
+    tags = preview_tags(request.url.path, request.query_params)
+    if tags:
+        page = with_tags(index_path.read_text(encoding="utf-8"), tags)
+        return HTMLResponse(page, headers=headers)
     return FileResponse(index_path, headers=headers)
 
 
@@ -128,7 +136,7 @@ async def serve_spa_pages(request: Request, call_next):
     ):
         index_path = frontend_dist_path / "client" / "index.html"
         if index_path.is_file():  # no frontend build (development): API only
-            return _index_response(index_path)
+            return _index_response(index_path, request)
     return await call_next(request)
 
 
@@ -259,6 +267,10 @@ def _is_page_request(request: Request, full_path: str) -> bool:
     """
     if "." in full_path.rsplit("/", 1)[-1]:
         return False
+    # Discord and the like build their link previews from the page, whatever
+    # they accept
+    if has_preview(full_path) and is_preview_bot(request.headers.get("user-agent", "")):
+        return True
     return "text/html" in request.headers.get("accept", "")
 
 
@@ -272,4 +284,4 @@ async def root(full_path: str, request: Request):
         raise HTTPException(status_code=404, detail="Not found")
 
     index_path = frontend_dist_path / "client" / "index.html"
-    return _index_response(index_path)
+    return _index_response(index_path, request)
