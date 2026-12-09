@@ -1,4 +1,5 @@
 import AnnouncementBoard from "./announcement_board";
+import FactionDiscord from "./faction_discord";
 import { useFactionAnnouncements } from "../../hooks/announcements/announcements";
 import { useMe } from "../../hooks/users/me";
 import { useRole } from "../../hooks/factions/role";
@@ -36,6 +37,7 @@ export default function FactionAnnouncements({
             error={error}
             canManage={canManage}
             onChange={refresh}
+            footer={canManage ? <FactionDiscord factionId={id} /> : undefined}
         />
     );
 }
