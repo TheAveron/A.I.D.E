@@ -1,7 +1,7 @@
 """
 deploy_helper.py
 
-What deploy.bat and deploy.sh need from Python, the same on Windows and Linux.
+What scripts/deploy.bat and scripts/deploy.sh need from Python, the same on Windows and Linux.
 Run from the backend/ directory, with the virtualenv active:
 
     # Dump the database (pg_dump, custom format) before a deployment changes

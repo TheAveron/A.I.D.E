@@ -1,5 +1,5 @@
 # Development and tests only: never use this file in production
-# (production runs on Windows with deploy.bat, start.bat and Caddy).
+# (production runs on Windows with scripts/deploy.bat, scripts/start.bat and Caddy).
 #
 #   cp .env.example .env
 #   docker compose up --build

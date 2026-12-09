@@ -8,7 +8,7 @@ A.I.D.E est une application web full-stack qui gère l'économie virtuelle d'un 
 
 - **Backend** : FastAPI + PostgreSQL (SQLAlchemy 2.1 avec le pilote psycopg 3, Alembic, authentification JWT)
 - **Frontend** : React 19 + TypeScript 6, React Router 8 (mode SPA) et Vite 8
-- **Déploiement** : le backend sert lui-même le frontend compilé, les cartes et la documentation ; chaque release GitHub fournit le build du frontend, installé par `deploy.bat` / `deploy.sh`
+- **Déploiement** : le backend sert lui-même le frontend compilé, les cartes et la documentation ; chaque release GitHub fournit le build du frontend, installé par `scripts/deploy.bat` / `scripts/deploy.sh`
 
 ## Sommaire
 
@@ -61,11 +61,13 @@ A.I.D.E/
 │           ├── pages/       # Pages (admin, factions, offers, network, archives, auth, users)
 │           ├── types/       # Types TypeScript
 │           └── utils/       # Utilitaires (dont la garde d'authentification)
-├── deploy.bat / deploy.sh   # Mise à jour d'une installation à partir d'une release
-├── backup.bat / backup.sh   # Sauvegarde automatique (base, documents des factions, schematics)
-├── start.bat                # Lancement en production sous Windows (Caddy + backend)
-├── Caddyfile                # HTTPS (Caddy)
-└── .github/                 # CodeQL, Dependabot et build du frontend des releases
+├── scripts/                 # Exploitation du serveur, hors Docker
+│   ├── deploy.bat / deploy.sh   # Mise à jour d'une installation à partir d'une release
+│   ├── backup.bat / backup.sh   # Sauvegarde automatique (base, documents des factions, schematics)
+│   ├── start.bat                # Lancement en production sous Windows (Caddy + backend)
+│   └── Caddyfile                # HTTPS (Caddy)
+├── docker/                  # Images et Caddyfile de Docker (compose.yaml, compose.prod.yaml)
+└── .github/                 # CodeQL, Dependabot, build du frontend des releases, code de conduite
 ```
 
 ## Prérequis
@@ -92,7 +94,7 @@ source .venv/bin/activate        # Windows : .venv\Scripts\activate
 pip install -r requirements-dev.txt
 ```
 
-`requirements-dev.txt` inclut `requirements.txt` et ajoute les outils de développement (pytest, httpx, black, isort). En production, `deploy.bat` / `deploy.sh` n'installent que `requirements.txt`.
+`requirements-dev.txt` inclut `requirements.txt` et ajoute les outils de développement (pytest, httpx, black, isort). En production, `scripts/deploy.bat` / `scripts/deploy.sh` n'installent que `requirements.txt`.
 
 Créez le dossier `backend/app/config/` (il n'est pas versionné) avec deux fichiers.
 
@@ -166,7 +168,7 @@ En mode `development`, le CORS n'autorise que `http://localhost:5173` et `http:/
 
 ### Docker (développement)
 
-`compose.yaml` lance PostgreSQL, le backend (`fastapi dev`, migrations Alembic au démarrage) et le serveur de dev Vite, avec rechargement à chaud : le code est monté, pas copié. **Développement et tests uniquement** : la production reste sur `deploy.bat` / `start.bat` et Caddy.
+`compose.yaml` lance PostgreSQL, le backend (`fastapi dev`, migrations Alembic au démarrage) et le serveur de dev Vite, avec rechargement à chaud : le code est monté, pas copié. **Développement et tests uniquement** : la production reste sur `scripts/deploy.bat` / `scripts/start.bat` et Caddy.
 
 ```bash
 cp .env.example .env            # puis renseignez SECRET_KEY (et AIDE_UID/AIDE_GID si id -u ne donne pas 1000)
@@ -253,8 +255,8 @@ Suivez l'[installation](#installation) du backend (le frontend n'est pas nécess
 Depuis la racine du dépôt :
 
 ```bash
-deploy.bat              # Windows (cmd) : dernière release publiée
-./deploy.sh             # Linux, macOS ou Git Bash
+scripts\deploy.bat      # Windows (cmd) : dernière release publiée
+scripts/deploy.sh       # Linux, macOS ou Git Bash
 ```
 
 Les scripts ne modifient rien tant que tout ce qui peut échouer n'a pas été vérifié :
@@ -270,6 +272,14 @@ Les scripts ne modifient rien tant que tout ce qui peut échouer n'a pas été v
 | 7 | `git checkout` du tag, `pip install`, `alembic upgrade head` | le script indique la sauvegarde |
 | 8 | Remplace `frontend/build` par le nouveau build (l'ancien reste dans `frontend/build.old`) | le script dit quoi faire |
 
+> **Scripts déplacés dans `scripts/`** (après la v1.8.0) : `deploy`, `start`, `backup` et le `Caddyfile` ne sont plus à la racine. Le premier déploiement d'une version qui les contient se lance encore avec l'ancien `deploy.bat` de la racine, qui disparaît ensuite. Une fois sur cette version, à faire une seule fois sur le serveur Windows :
+>
+> - service Caddy (PowerShell administrateur) : `sc.exe config caddy binPath= "C:\caddy\caddy.exe run --config C:\chemin\vers\A.I.D.E\scripts\Caddyfile"`, puis `sc.exe stop caddy` et `sc.exe start caddy` ;
+> - tâche planifiée de sauvegarde : remplacer `backup.bat` par `scripts\backup.bat` dans la commande ;
+> - raccourcis éventuels vers `start.bat` : `scripts\start.bat`.
+>
+> Un retour à une version antérieure remet les anciens scripts à la racine.
+
 Une fois le script terminé, **relancez le site** (voir [Lancer le site en production](#lancer-le-site-en-production)).
 
 > **Installation en v1.3.2b ou avant** : le `deploy.bat` de ces versions est remplacé par le `git checkout` pendant qu'il s'exécute, et `cmd` lit alors la suite au milieu du nouveau fichier (la migration de la base peut être sautée sans message). Les scripts suivants s'en protègent, mais c'est l'ancien qui lance le déploiement : la première fois, passez d'abord sur la nouvelle version à la main, puis lancez son script, qui ne change alors plus en cours de route.
@@ -277,18 +287,18 @@ Une fois le script terminé, **relancez le site** (voir [Lancer le site en produ
 > ```bash
 > git fetch --tags
 > git checkout vX.Y.Z
-> deploy.bat vX.Y.Z
+> scripts\deploy.bat vX.Y.Z
 > ```
 
 ### Lancer le site en production
 
-Sous Windows, depuis la racine du dépôt (double-clic possible) :
+Sous Windows, depuis la racine du dépôt (ou double-clic sur `scripts\start.bat`) :
 
 ```bat
-start.bat
+scripts\start.bat
 ```
 
-Le script ne déploie rien : il vérifie que l'installation est complète (venv, `.env`, `database.ini`, `frontend/build`, `documents/maps`, `Caddyfile`), démarre Caddy s'il ne tourne pas encore (le service Windows `caddy` s'il existe, sinon `caddy.exe` dans une fenêtre à part), puis lance le backend dans la fenêtre du script. S'il manque quelque chose, ou si le port 80 ou 8000 est déjà occupé, il s'arrête en disant pourquoi.
+Le script ne déploie rien : il vérifie que l'installation est complète (venv, `.env`, `database.ini`, `frontend/build`, `documents/maps`, `scripts/Caddyfile`), démarre Caddy s'il ne tourne pas encore (le service Windows `caddy` s'il existe, sinon `caddy.exe` dans une fenêtre à part), puis lance le backend dans la fenêtre du script. S'il manque quelque chose, ou si le port 80 ou 8000 est déjà occupé, il s'arrête en disant pourquoi.
 
 Pour arrêter le site : `Ctrl+C` dans la fenêtre du backend, puis fermez celle de Caddy (ou `sc.exe stop caddy`). Pour un déploiement, seul le backend doit être arrêté : Caddy peut continuer de tourner.
 
@@ -303,7 +313,7 @@ fastapi run main.py --host 127.0.0.1
 ### Revenir à une version précédente
 
 ```bash
-deploy.bat v1.3.2       # ou ./deploy.sh v1.3.2
+scripts\deploy.bat v1.3.2      # ou scripts/deploy.sh v1.3.2
 ```
 
 Si la base contient des migrations que cette version ne connaît pas, le script la fait redescendre **avant** de changer de code (seul le code récent sait défaire ses propres migrations), puis installe l'ancienne version. Les migrations qui transforment des données ne sont pas toutes réversibles : par exemple, la 0019 transforme les marqueurs « gare » en vraies gares, et son retour en arrière ne recrée pas ces marqueurs. Pour retrouver exactement l'état d'avant, restaurez la sauvegarde.
@@ -326,7 +336,7 @@ python -m scripts.deploy_helper backup manuel
 
 ### Sauvegardes automatiques
 
-`backup.sh` (Linux/macOS) et `backup.bat` (Windows) lancent `backend/scripts/backup.py`. Chaque exécution écrit deux fichiers de même horodatage :
+`scripts/backup.sh` (Linux/macOS) et `scripts\backup.bat` (Windows) lancent `backend/scripts/backup.py`. Chaque exécution écrit deux fichiers de même horodatage :
 
 - `aide_AAAAMMJJ-HHMMSS_db.dump` : la base (`pg_dump`, format personnalisé, configuration lue dans `database.ini`) ;
 - `aide_AAAAMMJJ-HHMMSS_files.tar.gz` : les documents des factions (`backend/documents/AgeOfSteam/factions` et `backend/documents/AOS`) et le dossier des schematics (`SCHEMATICS_DIR`). Les cartes (`documents/maps`) n'y sont jamais.
@@ -339,8 +349,8 @@ Codes de sortie : `0` terminé, `1` `pg_dump` introuvable ou en échec, `2` conf
 
 **Planifier**
 
-- Linux (cron, tous les jours à 4 h) : `0 4 * * * /chemin/vers/A.I.D.E/backup.sh --dest /mnt/sauvegardes/aide >> /var/log/aide-backup.log 2>&1`
-- Windows : `schtasks /create /tn "AIDE sauvegarde" /sc daily /st 04:00 /tr "C:\chemin\vers\A.I.D.E\backup.bat --dest D:\sauvegardes\aide"` (ou le Planificateur de tâches, qui permet d'être alerté d'un code de sortie non nul).
+- Linux (cron, tous les jours à 4 h) : `0 4 * * * /chemin/vers/A.I.D.E/scripts/backup.sh --dest /mnt/sauvegardes/aide >> /var/log/aide-backup.log 2>&1`
+- Windows : `schtasks /create /tn "AIDE sauvegarde" /sc daily /st 04:00 /tr "C:\chemin\vers\A.I.D.E\scripts\backup.bat --dest D:\sauvegardes\aide"` (ou le Planificateur de tâches, qui permet d'être alerté d'un code de sortie non nul).
 
 **Restaurer** (backend arrêté)
 
@@ -365,7 +375,7 @@ unmined-cli web render --world="chemin/du/monde" --output="backend/documents/map
 
 ### Docker (production, Linux)
 
-Pas encore utilisé : le serveur actuel tourne sous Windows avec `deploy.bat` et `start.bat`. `compose.prod.yaml` prépare un futur passage sous Linux : PostgreSQL, le backend (image `docker/Dockerfile`, qui contient le frontend compilé) et Caddy pour le HTTPS. Les migrations Alembic s'appliquent au démarrage du backend.
+Pas encore utilisé : le serveur actuel tourne sous Windows avec `scripts/deploy.bat` et `scripts/start.bat`. `compose.prod.yaml` prépare un futur passage sous Linux : PostgreSQL, le backend (image `docker/Dockerfile`, qui contient le frontend compilé) et Caddy pour le HTTPS. Les migrations Alembic s'appliquent au démarrage du backend.
 
 ```bash
 cp .env.prod.example .env.prod      # SECRET_KEY, POSTGRES_PASSWORD, domaine, dossiers
@@ -377,13 +387,13 @@ docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
 - **Sécurité** : réseau interne isolé pour la base (aucun accès à Internet ni depuis l'extérieur), conteneurs en lecture seule sauf leurs volumes, aucun privilège superflu (`cap_drop`, `no-new-privileges`), backend sous un utilisateur sans droits, limites de mémoire, de CPU et de processus pour ne pas gêner le serveur Minecraft, journaux Docker plafonnés. Caddy ajoute les en-têtes de sécurité et refuse les requêtes de plus de 10 Mo. Le backend envoie avec chaque page une politique de sécurité du contenu (CSP) stricte ; en cas de page cassée, `CSP_MODE=report-only` dans l'environnement (ou `app/config/.env`) la fait seulement signaler dans la console du navigateur, `CSP_MODE=off` la retire. Les images sont épinglées (version et empreinte), Dependabot propose les mises à jour.
 - **Données** : la base, les documents des factions, les schematics, les journaux et les certificats de Caddy sont dans des volumes Docker (`docker volume ls`), conservés d'une mise à jour à l'autre. Les cartes (`AIDE_MAPS_DIR`) sont montées en lecture seule, jamais copiées dans l'image.
 - **Mettre à jour** : sauvegarde, `git checkout vX.Y.Z`, puis la même commande `up -d --build`. Pour revenir en arrière, restaurez la sauvegarde avant de relancer l'ancienne version. Si la version majeure de PostgreSQL change, la base doit être restaurée depuis la sauvegarde dans un volume neuf (même principe qu'en développement, voir [Docker (développement)](#docker-développement)) ; le `pg_dump` de l'image du backend suit la version du service `db`.
-- **Sauvegardes** : `docker compose -f compose.prod.yaml --env-file .env.prod exec -T backend python -m scripts.backup` écrit la base et les fichiers dans `AIDE_BACKUP_HOST_DIR`, avec la même rotation que `backup.sh`. À planifier avec cron.
+- **Sauvegardes** : `docker compose -f compose.prod.yaml --env-file .env.prod exec -T backend python -m scripts.backup` écrit la base et les fichiers dans `AIDE_BACKUP_HOST_DIR`, avec la même rotation que `scripts/backup.sh`. À planifier avec cron.
 - **Compte administrateur** : `docker compose -f compose.prod.yaml --env-file .env.prod exec backend python -m scripts.create_admin --username votre_pseudo`.
 - **Reprendre les données du serveur Windows** : restaurer un `pg_dump` dans le conteneur `db` (`pg_restore` via `docker compose exec -T db`), puis copier `documents/AgeOfSteam/factions` et les schematics dans les volumes avec `docker compose cp` (vers `backend:/srv/backend/documents/AgeOfSteam/factions/` et `backend:/srv/data/schematics/`), et les rendre au backend : `docker compose ... exec -u root backend chown -R aide: /srv/backend/documents/AgeOfSteam/factions /srv/data/schematics`.
 
 ## HTTPS
 
-Le site est servi en HTTPS par [Caddy](https://caddyserver.com/), placé devant le backend. Caddy obtient le certificat tout seul (Let's Encrypt, ou ZeroSSL en secours), le renouvelle avant son expiration et redirige `http://` vers `https://`. La configuration est dans le [`Caddyfile`](Caddyfile) à la racine du dépôt.
+Le site est servi en HTTPS par [Caddy](https://caddyserver.com/), placé devant le backend. Caddy obtient le certificat tout seul (Let's Encrypt, ou ZeroSSL en secours), le renouvelle avant son expiration et redirige `http://` vers `https://`. La configuration est dans [`scripts/Caddyfile`](scripts/Caddyfile).
 
 ```
 Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fastapi run)
@@ -401,29 +411,29 @@ Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fasta
    ```
 
 3. **Caddy** : téléchargez `caddy_windows_amd64.exe` depuis [la page de téléchargement](https://caddyserver.com/download) ou les [releases GitHub](https://github.com/caddyserver/caddy/releases), renommez-le `caddy.exe` et placez-le dans `C:\caddy\`.
-4. **Premier essai** : lancez `start.bat`, qui démarre Caddy dans une fenêtre à part puis le backend. Pour lancer Caddy seul, depuis la racine du dépôt :
+4. **Premier essai** : lancez `scripts\start.bat`, qui démarre Caddy dans une fenêtre à part puis le backend. Pour lancer Caddy seul, depuis la racine du dépôt :
 
    ```powershell
-   C:\caddy\caddy.exe run --config Caddyfile
+   C:\caddy\caddy.exe run --config scripts\Caddyfile
    ```
 
    Les premières lignes doivent indiquer `certificate obtained successfully`. Ouvrez https://cubecrusader.serveminecraft.net : le cadenas doit apparaître, et `http://` doit rediriger vers `https://`.
 5. **Service Windows**, pour que Caddy démarre avec la machine (PowerShell administrateur, chemin du dépôt à adapter) :
 
    ```powershell
-   sc.exe create caddy start= auto binPath= "C:\caddy\caddy.exe run --config C:\chemin\vers\A.I.D.E\Caddyfile"
+   sc.exe create caddy start= auto binPath= "C:\caddy\caddy.exe run --config C:\chemin\vers\A.I.D.E\scripts\Caddyfile"
    sc.exe start caddy
    ```
 
-   Après une modification du `Caddyfile` : `sc.exe stop caddy` puis `sc.exe start caddy`.
+   Après une modification de `scripts/Caddyfile` : `sc.exe stop caddy` puis `sc.exe start caddy`.
 
 ### Bon à savoir
 
 - **Le nom de domaine** est un nom No-IP (`serveminecraft.net`). Une adresse gratuite No-IP doit être confirmée tous les 30 jours, sinon elle est supprimée et le certificat ne peut plus être renouvelé. Si l'adresse IP publique change, le client No-IP (DUC) doit tourner sur la machine pour la mettre à jour.
 - **Certificats** : Caddy les stocke dans `%AppData%\Caddy` (compte qui exécute Caddy ; `C:\Windows\System32\config\systemprofile\AppData\Roaming\Caddy` pour le service). Rien à sauvegarder : en cas de perte, Caddy en redemande un.
-- **HSTS** : le `Caddyfile` demande aux navigateurs de ne plus utiliser que le HTTPS pendant un an. Ne pas y ajouter `includeSubDomains` ni `preload` : le domaine parent appartient à No-IP.
+- **HSTS** : `scripts/Caddyfile` demande aux navigateurs de ne plus utiliser que le HTTPS pendant un an. Ne pas y ajouter `includeSubDomains` ni `preload` : le domaine parent appartient à No-IP.
 - **Adresse des joueurs** : Caddy transmet l'adresse réelle du client (`X-Forwarded-For`), que `fastapi run` accepte par défaut depuis `127.0.0.1`. La limitation des tentatives de connexion compte donc bien par joueur, et non pour tout le monde à la fois.
-- **Changer de domaine** : remplacez `cubecrusader.serveminecraft.net` en tête du `Caddyfile`, puis redémarrez Caddy.
+- **Changer de domaine** : remplacez `cubecrusader.serveminecraft.net` en tête de `scripts/Caddyfile`, puis redémarrez Caddy.
 
 ## Sécurité
 
@@ -438,7 +448,7 @@ Pour signaler une faille, ouvrez une issue sans détails sensibles ou contactez 
 
 1. Créez une branche à partir de `main`.
 2. Lancez les tests backend (voir [Tests](#tests)) et `npm run lint` (frontend) avant d'ouvrir une pull request. Le workflow `Tests` les relance sur chaque pull request, avec le typecheck et le build du frontend.
-3. Respectez le [code de conduite](CODE_OF_CONDUCT.md).
+3. Respectez le [code de conduite](.github/CODE_OF_CONDUCT.md).
 
 Rangement du frontend : un fichier va dans le dossier de son domaine (`factions`, `offers`, `currencies`, `transactions`, `admin`, `network`, `users`, `common`, `layout`). Deux fichiers de même nom mais de contenu différent gardent leur nom, c'est le dossier qui les distingue.
 

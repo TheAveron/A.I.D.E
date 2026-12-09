@@ -1,4 +1,4 @@
-# Runtime dependencies, installed in production by deploy.sh.
+# Runtime dependencies, installed in production by scripts/deploy.sh.
 # Tools only used for tests and formatting live in requirements-dev.txt.
 fastapi==0.165.1
 fastapi-cli==0.0.34

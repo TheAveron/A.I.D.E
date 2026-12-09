@@ -1,5 +1,5 @@
 # HTTPS in front of A.I.D.E in the Docker deployment (compose.prod.yaml).
-# Same settings as the Caddyfile at the root of the repository (Windows
+# Same settings as scripts/Caddyfile (Windows
 # deployment); only the backend's address differs.
 
 {$AIDE_DOMAIN} {

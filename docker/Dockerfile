@@ -1,5 +1,5 @@
 # Production image (compose.prod.yaml): the backend serving the compiled
-# frontend. Not used by the current Windows deployment (deploy.bat, start.bat).
+# frontend. Not used by the current Windows deployment (scripts/deploy.bat, scripts/start.bat).
 
 # ---- frontend build ----
 FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS frontend
