@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useFactionDiscord } from "../../hooks/admin/discord";
 import { getErrorMessage } from "../../utils/apierror";
+import FactionJournalDiscord from "./faction_journal_discord";
 
 /**
  * Under a faction's announcements, for those who write them: are they also
@@ -92,6 +93,11 @@ export default function FactionDiscord({ factionId }: { factionId: number }) {
                 </button>
             </div>
             {message && <p role="status">{message}</p>}
+            <FactionJournalDiscord
+                key={channel.journal_groups.join(",")}
+                channel={channel}
+                onSaved={refresh}
+            />
         </div>
     );
 }

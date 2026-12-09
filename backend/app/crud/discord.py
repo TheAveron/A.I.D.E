@@ -20,9 +20,9 @@ from sqlalchemy.orm import Session
 from ..database import (FACTION_ANNOUNCEMENTS, FORUM_FEEDS, Announcement,
                         ChannelKind, DiscordAccount, DiscordBotStatus,
                         DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
-                        DiscordGuildChannel, DiscordOutbox, Faction, Line,
-                        LineNotice, Offer, OutboxStatus, Schematic,
-                        SchematicVersion, User)
+                        DiscordGuildChannel, DiscordOutbox, Faction,
+                        FactionEvent, Line, LineNotice, Offer, OutboxStatus,
+                        Schematic, SchematicVersion, User)
 from ..database.clock import utcnow
 
 # Discord allows 4096 characters in the text of an embed: long announcements
@@ -344,6 +344,10 @@ def schematic_compliant(
 # The outbox "feed" of private messages: channel_id holds the Discord id of
 # the person, not a channel's
 DIRECT_MESSAGE = "direct_message"
+FACTION_JOURNAL = "faction_journal"
+# Messages the discord admins never see in their failures list: private
+# messages, and the activity feeds of the factions (for their members only)
+PRIVATE_FEEDS = (DIRECT_MESSAGE, FACTION_JOURNAL)
 
 
 def direct_message(
@@ -552,8 +556,10 @@ def set_faction_channel(
         row = DiscordFactionChannel(faction_id=faction.faction_id, enabled=False)
         db.add(row)
     if row.channel_id != channel_id:
-        # A new channel is not posted to until the faction says so
+        # A new channel is not posted to until the faction says so (and its
+        # members say again that it is private to them)
         row.enabled = False
+        row.journal_groups = []
     row.channel_id = channel_id
     row.updated_at = utcnow()
     row.updated_by_user_id = admin.user_id
@@ -590,7 +596,7 @@ def outbox_counts(db: Session) -> dict[str, int]:
         db.query(DiscordOutbox.status, func.count(DiscordOutbox.outbox_id))
         .filter(
             DiscordOutbox.status != OutboxStatus.SENT.value,
-            DiscordOutbox.feed != DIRECT_MESSAGE,
+            DiscordOutbox.feed.notin_(PRIVATE_FEEDS),
         )
         .group_by(DiscordOutbox.status)
         .all()
@@ -607,7 +613,7 @@ def failures(db: Session, limit: int = 20) -> list[DiscordOutbox]:
             DiscordOutbox.status == OutboxStatus.FAILED.value,
             # Private messages are nobody else's business (and a closed
             # inbox is the person's choice): not listed, not sent again
-            DiscordOutbox.feed != DIRECT_MESSAGE,
+            DiscordOutbox.feed.notin_(PRIVATE_FEEDS),
         )
         .order_by(DiscordOutbox.outbox_id.desc())
         .limit(limit)
@@ -620,7 +626,7 @@ def retry(db: Session, outbox_id: int) -> DiscordOutbox:
     if (
         message is None
         or message.status != OutboxStatus.FAILED.value
-        or message.feed == DIRECT_MESSAGE
+        or message.feed in PRIVATE_FEEDS
     ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="No failed message here"
@@ -630,3 +636,204 @@ def retry(db: Session, outbox_id: int) -> DiscordOutbox:
     message.next_attempt_at = utcnow()
     message.last_error = None
     return message
+
+
+# The faction's activity feed on its channel
+
+# Groups a faction switches on one by one; join requests are not among them
+# (only the members who handle members see those)
+JOURNAL_GROUPS: dict[str, tuple[str, frozenset[str]]] = {
+    "members": (
+        "Membres (arrivées, départs, rôles, direction)",
+        frozenset(
+            {
+                "member_joined",
+                "member_left",
+                "member_kicked",
+                "member_role_changed",
+                "leadership_transferred",
+            }
+        ),
+    ),
+    "roles": (
+        "Rôles (création, modification, suppression)",
+        frozenset({"role_created", "role_updated", "role_deleted"}),
+    ),
+    "faction": (
+        "Faction (nom, description, adhésions, approbation)",
+        frozenset(
+            {
+                "faction_created",
+                "faction_renamed",
+                "faction_description_changed",
+                "faction_admission_changed",
+                "faction_approved",
+                "faction_unapproved",
+            }
+        ),
+    ),
+    "offers": (
+        "Offres (publiées, modifiées, annulées, acceptées)",
+        frozenset(
+            {
+                "offer_created",
+                "offer_updated",
+                "offer_cancelled",
+                "offer_cancelled_by_admin",
+                "offer_sold",
+                "offer_bought",
+            }
+        ),
+    ),
+    "documents": (
+        "Documents (créés, modifiés, supprimés, restaurés)",
+        frozenset(
+            {
+                "document_created",
+                "document_updated",
+                "document_deleted",
+                "document_restored",
+            }
+        ),
+    ),
+}
+
+
+def journal_group_of(kind: str) -> Optional[str]:
+    for group, (_, kinds) in JOURNAL_GROUPS.items():
+        if kind in kinds:
+            return group
+    return None
+
+
+def describe_event(event: FactionEvent) -> str:
+    """What an event says, as a sentence (as utils/factionevents.ts does)."""
+    actor = event.actor_name or "Quelqu'un"
+    target = event.target_name or "?"
+    detail = event.detail or ""
+    phrases = {
+        "member_joined": (
+            f"{target} a rejoint la faction (demande acceptée par {actor})"
+            if event.actor_name
+            else f"{target} a rejoint la faction"
+        ),
+        "member_left": f"{actor} a quitté la faction",
+        "member_kicked": f"{actor} a exclu {target}",
+        "member_role_changed": f"{actor} a donné le rôle « {detail} » à {target}",
+        "leadership_transferred": (
+            f"{actor} a transmis la direction de la faction à {target}"
+        ),
+        "role_created": f"{actor} a créé le rôle « {target} »",
+        "role_updated": (
+            f"{actor} a modifié le rôle « {target} » (anciennement « {detail} »)"
+            if detail
+            else f"{actor} a modifié le rôle « {target} »"
+        ),
+        "role_deleted": f"{actor} a supprimé le rôle « {target} »",
+        "faction_created": f"{actor} a fondé la faction",
+        "faction_renamed": f"{actor} a renommé la faction « {detail} » en « {target} »",
+        "faction_description_changed": (
+            f"{actor} a modifié la description de la faction"
+        ),
+        "faction_admission_changed": (
+            f"{actor} a soumis les adhésions à validation"
+            if detail == "on_request"
+            else f"{actor} a ouvert la faction à tous"
+        ),
+        "faction_approved": "L'administration a approuvé la faction",
+        "faction_unapproved": "L'administration a retiré l'approbation de la faction",
+        "offer_created": f"{actor} a publié l'offre « {target} » ({detail})",
+        "offer_updated": f"{actor} a modifié l'offre « {target} »",
+        "offer_cancelled": f"{actor} a annulé l'offre « {target} »",
+        "offer_cancelled_by_admin": (
+            f"Un administrateur a annulé l'offre « {target} » : {detail}"
+        ),
+        "offer_sold": (
+            f"{actor} a accepté l'offre « {target} » de la faction ({detail})"
+        ),
+        "offer_bought": (
+            f"{actor} a accepté l'offre « {target} » au nom de la faction ({detail})"
+        ),
+        "document_created": f"{actor} a créé le document « {target} »",
+        "document_updated": f"{actor} a modifié le document « {target} »",
+        "document_deleted": f"{actor} a supprimé le document « {target} »",
+        "document_restored": (
+            f"{actor} a restauré la version {detail} du document « {target} »"
+            if detail
+            else f"{actor} a restauré le document supprimé « {target} »"
+        ),
+    }
+    return phrases.get(event.kind, event.kind)
+
+
+def faction_event_recorded(db: Session, event: FactionEvent) -> Optional[DiscordOutbox]:
+    """Post an event of a faction's activity feed on its channel, if the
+    faction switched its group on there."""
+    if event.restricted:
+        return None
+    group = journal_group_of(event.kind)
+    row = db.get(DiscordFactionChannel, event.faction_id)
+    if (
+        group is None
+        or row is None
+        or not row.channel_id
+        or group not in (row.journal_groups or [])
+    ):
+        return None
+    faction = db.get(Faction, event.faction_id)
+    return _queue(
+        db,
+        FACTION_JOURNAL,
+        row.channel_id,
+        {
+            "type": "faction_event",
+            "title": "Journal de la faction",
+            "text": _cut(describe_event(event), TEXT_MAX),
+            "path": f"/faction/{event.faction_id}",
+            "faction": _faction(faction),
+        },
+    )
+
+
+def set_faction_journal(
+    db: Session,
+    faction: Faction,
+    groups: list[str],
+    private: bool,
+    user: User,
+) -> DiscordFactionChannel:
+    """Choose the groups of the activity feed posted on the faction's channel.
+
+    Switching one on is for a member of the faction who writes its
+    announcements, who says the channel is private to the faction (the bot
+    cannot check who reads it). Anybody allowed here may switch them off."""
+    row = db.get(DiscordFactionChannel, faction.faction_id)
+    if row is None or not row.channel_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This faction has no Discord channel",
+        )
+    unknown = set(groups) - set(JOURNAL_GROUPS)
+    if unknown:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Unknown group: {sorted(unknown)[0]}",
+        )
+    adding = set(groups) - set(row.journal_groups or [])
+    if adding:
+        from .announcement import is_faction_announcer
+
+        if not is_faction_announcer(user, faction.faction_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only a member of the faction may post its activity feed",
+            )
+        if not private:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Confirm that only the faction's members can read the channel",
+            )
+    row.journal_groups = [g for g in JOURNAL_GROUPS if g in groups]
+    row.updated_at = utcnow()
+    row.updated_by_user_id = user.user_id
+    return row
