@@ -3,14 +3,19 @@ only, with the bot's key (core/bot_auth.py). The bot has no database access
 of its own: everything it reads or writes goes through here.
 
 Discord ids travel as text (they do not fit in a JavaScript number).
+
+The slash commands and buttons go through POST /commands/<name>, with the
+Discord id of whoever clicked: the site acts with the rights of the account
+linked to it (discord_commands.py).
 """
 
-from typing import Any, Optional
+from typing import Annotated, Any, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy.orm import Session
 
+from .. import discord_commands
 from ..core import settings
 from ..core.bot_auth import require_bot
 from ..crud import discord as crud_discord
@@ -181,3 +186,32 @@ def save_event(event_id: int, body: EventIn, db: Session = Depends(get_db)):
     crud.save_event(db, event_id, body.discord_event_id, body.digest)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# Arguments of a command: plain values, or one level of them (an offer's
+# draft). 4000: the longest text a Discord form sends.
+_Text = Annotated[str, StringConstraints(max_length=4000)]
+_Value = Union[None, bool, int, float, _Text]
+
+
+class CommandIn(BaseModel):
+    # Who ran the command, clicked the button or typed in the field
+    discord_id: Optional[str] = Field(None, pattern=r"^\d{1,20}$")
+    args: dict[str, Union[_Value, dict[str, _Value]]] = Field(
+        default_factory=dict, max_length=10
+    )
+
+
+@router.post("/commands/{name}")
+def run_command(
+    name: str, body: CommandIn, db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """What a slash command, a button or an autocompletion answers."""
+    discord_id = int(body.discord_id) if body.discord_id else None
+    try:
+        result = discord_commands.run(db, name, discord_id, body.args)
+    except discord_commands.UnknownCommand:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown command")
+    except (ValidationError, discord_commands.BadArguments):
+        raise HTTPException(422, "Invalid command arguments")
+    return {"result": result}

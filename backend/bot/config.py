@@ -1,5 +1,10 @@
-"""The bot's settings, from the environment or backend/app/config/.env
-(the site's own file: one place for the secrets of the server).
+"""The bot's settings, from the environment or backend/bot/.env, the bot's
+own file: the bot never sees the site's secrets (SECRET_KEY, database
+password, OAuth secret), and the site never sees the bot's token.
+
+Until backend/bot/.env exists, the bot reads its own settings (these below,
+nothing else) from the site's file, backend/app/config/.env, and says so in
+its log.
 
 - DISCORD_BOT_TOKEN: the bot's token (Discord developer portal, "Bot").
   Secret: whoever has it speaks as the bot.
@@ -15,15 +20,27 @@
   answering, until the site has told the bot (feed "site_status").
 """
 
+import logging
 import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
-ENV_FILE = Path(__file__).resolve().parent.parent / "app" / "config" / ".env"
+BOT_ENV_FILE = Path(__file__).resolve().parent / ".env"
+SITE_ENV_FILE = Path(__file__).resolve().parent.parent / "app" / "config" / ".env"
+
+# The bot's settings: nothing else is read from the files
+KEYS = (
+    "DISCORD_BOT_TOKEN",
+    "DISCORD_GUILD_ID",
+    "AIDE_SITE_URL",
+    "AIDE_BOT_API_KEY",
+    "AIDE_API_URL",
+    "DISCORD_ALERT_CHANNEL_ID",
+)
 
 DEFAULT_SITE_URL = "https://cubecrusader.serveminecraft.net"
 DEFAULT_API_URL = "http://127.0.0.1:8000"
@@ -56,12 +73,33 @@ class BotConfig:
         )
 
 
+def read_settings(
+    bot_file: Path = BOT_ENV_FILE, site_file: Path = SITE_ENV_FILE
+) -> dict[str, str]:
+    """The bot's settings: the environment first, then its own file (or the
+    site's, while it has none). Only KEYS: the other lines of the site's file
+    are not read into the bot."""
+    source = bot_file if bot_file.is_file() else site_file
+    if source == site_file and site_file.is_file():
+        logging.getLogger("aide.bot").warning(
+            "No %s: the bot's settings are read from the site's %s. Move them "
+            "to the bot's own file (see the README, Bot Discord)",
+            bot_file,
+            site_file,
+        )
+    found = dotenv_values(source) if source.is_file() else {}
+    return {
+        key: value
+        for key in KEYS
+        if (value := os.environ.get(key) or found.get(key) or "")
+    }
+
+
 def load_config(
-    environ: "os._Environ[str] | dict[str, str] | None" = None,
+    environ: "dict[str, str] | None" = None,
 ) -> BotConfig:
     if environ is None:
-        load_dotenv(ENV_FILE)
-        environ = os.environ
+        environ = read_settings()
     token = (environ.get("DISCORD_BOT_TOKEN") or "").strip()
     if not token:
         raise NotConfigured("DISCORD_BOT_TOKEN is not set")

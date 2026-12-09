@@ -10,13 +10,11 @@ still has it).
 
 import asyncio
 import logging
-from datetime import timezone
+from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Optional
 
 import aiohttp
 import discord
-
-from app.database.clock import utcnow
 
 from .api import Api
 from .embeds import FOOTER, GREEN, GREY, ORANGE, RED, YELLOW
@@ -34,7 +32,7 @@ def build_board_embed(content: dict[str, Any], site_url: str) -> discord.Embed:
         description=content["text"],
         url=f"{site_url}/lines",
         color=COLORS.get(content["state"], GREY),
-        timestamp=utcnow().replace(tzinfo=timezone.utc),
+        timestamp=datetime.now(timezone.utc),
     )
     if content["later"]:
         embed.add_field(name="À venir", value="\n".join(content["later"]))
