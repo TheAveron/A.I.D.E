@@ -183,6 +183,29 @@ class SlashCommands:
             reply = await self.run(commands.line_state, self.site_url, ligne)
             await self._answer(interaction, reply)
 
+        async def station_autocomplete(
+            interaction: discord.Interaction, current: str
+        ) -> list[app_commands.Choice[str]]:
+            choices = await self.run(commands.station_choices, current)
+            return [app_commands.Choice(name=n, value=v) for n, v in choices]
+
+        @tree.command(
+            name="itineraire",
+            description="Trajet en train entre deux gares",
+            guild=guild,
+        )
+        @app_commands.describe(depart="Gare de départ", arrivee="Gare d'arrivée")
+        @app_commands.autocomplete(
+            depart=station_autocomplete, arrivee=station_autocomplete
+        )
+        async def itineraire(
+            interaction: discord.Interaction,
+            depart: app_commands.Range[str, 1, 60],
+            arrivee: app_commands.Range[str, 1, 60],
+        ) -> None:
+            reply = await self.run(commands.route_plan, self.site_url, depart, arrivee)
+            await self._answer(interaction, reply)
+
         @tree.command(
             name="offres",
             description="Les dernières offres publiques du marché",
@@ -260,5 +283,24 @@ class SlashCommands:
                 etat.value,
                 message,
                 heures,
+            )
+            await interaction.followup.send(**to_message(reply))
+
+        @tree.command(
+            name="retour-normal",
+            description="Clore les avis en cours d'une ligne (compte lié requis)",
+            guild=guild,
+        )
+        @app_commands.describe(ligne="Code de la ligne")
+        @app_commands.autocomplete(ligne=line_autocomplete)
+        async def retour_normal(
+            interaction: discord.Interaction, ligne: app_commands.Range[str, 1, 20]
+        ) -> None:
+            if not self._here(interaction):
+                await interaction.response.send_message(NOT_HERE, ephemeral=True)
+                return
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            reply = await self.run(
+                commands.end_disruption, self.site_url, interaction.user.id, ligne
             )
             await interaction.followup.send(**to_message(reply))

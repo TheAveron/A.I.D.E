@@ -475,10 +475,12 @@ Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au 
 | --- | --- | --- |
 | `/carte x z [dimension] [nom]` | tout le monde | Lien vers cette position de la carte, avec son aperçu |
 | `/ligne <ligne>` | tout le monde | État de la ligne et perturbations en cours |
+| `/itineraire <départ> <arrivée>` | tout le monde | Trajet en train entre deux gares, avec les perturbations sur le chemin |
 | `/offres` | tout le monde | Les 5 dernières offres publiques ouvertes (réponse visible de vous seul) |
 | `/lier` | tout le monde | À quel compte du site votre Discord est lié, ou comment le lier |
 | `/annonce <faction\|serveur>` | compte lié | Formulaire titre + texte, publié sur le site avec les droits du compte lié |
 | `/perturbation <ligne> <état> <message> [heures]` | compte lié | Avis sur une ligne, avec les droits du compte lié |
+| `/retour-normal <ligne>` | compte lié | Clôt les avis en cours de la ligne (mêmes droits que `/perturbation`) |
 
 Les commandes qui modifient le site passent par les mêmes fonctions que le site : mêmes droits (chef ou rôle « annonces » pour une faction, admin pour le serveur, admin trains ou faction responsable pour une ligne), mêmes notifications, même journal d'audit. Ce qui en sort est signé du compte du site et du compte Discord, avec la mention « publié depuis Discord ».
 
