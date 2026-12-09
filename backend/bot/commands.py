@@ -10,6 +10,7 @@ Each function takes an open session and returns a Reply; the client runs
 them in a thread.
 """
 
+import re
 import urllib.parse
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -26,10 +27,13 @@ from app.crud import discord as crud_discord
 from app.crud import line_notice as crud_notice
 from app.crud.announcement import check_can_manage
 from app.crud.train import can_manage_line
-from app.database import DiscordAccount, Line, Offer, Station, User
+from app.database import (DiscordAccount, Faction, Line, Offer, Role, Station,
+                          User)
 from app.database.clock import utcnow
-from app.misc import LineStatus, OfferStatus
+from app.misc import LEADER_ROLE_NAME, LineStatus, OfferStatus
 from app.schemas import AnnouncementCreate, LineNoticeCreate
+
+from .embeds import _plain
 
 # Same as the map's own links (frontend/src/app/utils/maplink.ts)
 MAP_PATH = "/actual"
@@ -67,6 +71,7 @@ class Reply:
     title: Optional[str] = None
     url: Optional[str] = None
     color: Optional[str] = None  # "#rrggbb"
+    thumbnail: Optional[str] = None
     fields: list[tuple[str, str]] = field(default_factory=list)
 
 
@@ -291,6 +296,170 @@ def route_plan(db: Session, site_url: str, origin: str, destination: str) -> Rep
     reply.fields.append(
         ("Trajet", f"{summary}, {route.stops} arrêts, {route.distance:.0f} blocs")
     )
+    return reply
+
+
+# Coordinates in a message: "x: 120 z: -340", "120 64 -340", "120, -340"
+_LABELLED = re.compile(
+    r"\bx\s*[:=]?\s*(-?\d{1,8})\b.*?\bz\s*[:=]?\s*(-?\d{1,8})\b",
+    re.IGNORECASE | re.DOTALL,
+)
+_NUMBERS = re.compile(
+    r"(?<![\w.])(-?\d{1,8})[\s,;/]+(-?\d{1,8})(?:[\s,;/]+(-?\d{1,8}))?(?![\w.])"
+)
+
+
+def coordinates_in(text: str) -> Optional[tuple[int, int, str]]:
+    """(x, z, dimension) of the first position written in `text`, if any.
+    Three numbers are x y z, two are x z."""
+    found = _LABELLED.search(text)
+    if found:
+        x, z = int(found.group(1)), int(found.group(2))
+    else:
+        found = _NUMBERS.search(text)
+        if not found:
+            return None
+        if found.group(3) is not None:
+            x, z = int(found.group(1)), int(found.group(3))
+        else:
+            x, z = int(found.group(1)), int(found.group(2))
+    lowered = text.lower()
+    dimension = (
+        "nether"
+        if "nether" in lowered
+        else "end" if re.search(r"\bend\b", lowered) else "overworld"
+    )
+    return x, z, dimension
+
+
+def map_link_in_message(site_url: str, text: str) -> Reply:
+    """ "Ouvrir sur la carte" on a message: the position it gives."""
+    position = coordinates_in(text or "")
+    if position is None:
+        return Reply(
+            "❌ Aucune coordonnée trouvée dans ce message "
+            "(exemples : « 120 64 -340 », « x: 120 z: -340 »)."
+        )
+    x, z, dimension = position
+    return map_link(site_url, x, z, dimension)
+
+
+def faction_choices(db: Session, typed: str) -> list[tuple[str, str]]:
+    typed = typed.strip().lower()
+    factions = (
+        db.query(Faction)
+        .filter(Faction.deleted_at.is_(None))
+        .order_by(Faction.name)
+        .all()
+    )
+    starts = [f for f in factions if f.name.lower().startswith(typed)]
+    inside = [f for f in factions if typed in f.name.lower() and f not in starts]
+    return [(f.name[:100], str(f.faction_id)) for f in (starts + inside)][
+        :LINES_SUGGESTED
+    ]
+
+
+def faction_card(db: Session, site_url: str, value: str) -> Reply:
+    """The public card of a faction (what its page shows to anybody)."""
+    value = value.strip()
+    faction = None
+    if value.isdigit():
+        faction = db.get(Faction, int(value))
+    if faction is None:
+        faction = db.query(Faction).filter(Faction.name.ilike(value)).first()
+    if faction is None or faction.deleted_at is not None:
+        return Reply(f"❌ Aucune faction « {value[:60]} ».")
+    members = db.query(User).filter(User.faction_id == faction.faction_id).count()
+    leader = (
+        db.query(User)
+        .join(Role, Role.role_id == User.role_id)
+        .filter(
+            User.faction_id == faction.faction_id,
+            Role.faction_id == faction.faction_id,
+            Role.name == LEADER_ROLE_NAME,
+        )
+        .first()
+    )
+    reply = Reply(
+        _short(faction.description or "", 600),
+        public=True,
+        title=faction.name,
+        url=f"{site_url}/faction/{faction.faction_id}",
+        color=faction.color,
+    )
+    if faction.emblem_token:
+        reply.thumbnail = (
+            f"{site_url}/factions/emblem/{faction.faction_id}?v={faction.emblem_token}"
+        )
+    reply.fields.append(("Membres", str(members)))
+    if leader is not None:
+        reply.fields.append(("Chef", leader.username))
+    if not faction.is_approved:
+        reply.fields.append(("Statut", "En attente d'approbation"))
+    return reply
+
+
+def user_choices(db: Session, typed: str) -> list[tuple[str, str]]:
+    typed = typed.strip().lower()
+    if not typed:
+        return []
+    users = (
+        db.query(User)
+        .filter(User.username.ilike(f"{_escape_like(typed)}%", escape="\\"))
+        .order_by(User.username)
+        .limit(LINES_SUGGESTED)
+        .all()
+    )
+    return [(u.username[:100], str(u.user_id)) for u in users]
+
+
+def _escape_like(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def profile_card(
+    db: Session,
+    site_url: str,
+    asker_discord_id: int,
+    name: Optional[str] = None,
+    member_discord_id: Optional[int] = None,
+) -> Reply:
+    """The public profile of a player: picked by name, by their Discord
+    account (if they linked it), or one's own."""
+    user = None
+    if name:
+        name = name.strip()
+        if name.isdigit():
+            user = db.get(User, int(name))
+        if user is None:
+            user = db.query(User).filter(User.username.ilike(name)).first()
+        if user is None:
+            return Reply(f"❌ Aucun joueur « {name[:50]} » sur le site.")
+    else:
+        target = member_discord_id or asker_discord_id
+        user = linked_user(db, target)
+        if user is None:
+            if target == asker_discord_id:
+                return Reply(NOT_LINKED.format(site=site_url))
+            return Reply("Ce membre n'a pas lié de compte du site.")
+    reply = Reply(
+        _short(user.bio or "", 600),
+        public=True,
+        title=user.username,
+        url=f"{site_url}/user/{user.user_id}",
+    )
+    faction = db.get(Faction, user.faction_id) if user.faction_id else None
+    if faction is not None and faction.deleted_at is None:
+        reply.color = faction.color
+        reply.fields.append(
+            (
+                "Faction",
+                f"[{_plain(faction.name)}]({site_url}/faction/{faction.faction_id})",
+            )
+        )
+    if user.mc_username:
+        reply.fields.append(("Pseudo Minecraft (déclaré)", user.mc_username))
+    reply.fields.append(("Inscrit", f"<t:{_epoch(user.created_at)}:D>"))
     return reply
 
 

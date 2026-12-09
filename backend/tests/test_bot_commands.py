@@ -11,7 +11,7 @@ from test_trains import tenv  # noqa: F401  (pytest fixture)
 
 from app.api import announcements, line_notices
 from app.database import (Announcement, DiscordAccount, DiscordFeedChannel,
-                          DiscordOutbox, LineNotice, Offer)
+                          DiscordOutbox, Faction, LineNotice, Offer, User)
 from app.database.clock import utcnow
 from app.misc import OfferStatus, OfferType
 from bot import commands, slash
@@ -196,6 +196,80 @@ def test_route_errors(cenv):
     assert r.status_code == 201, r.text
     reply = cenv.run(commands.route_plan, SITE, "Isolée", "Sud")
     assert reply.text.startswith("Aucune ligne")
+
+
+# "Ouvrir sur la carte"
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Ma base est en 120 64 -340", (120, -340, "overworld")),
+        ("x: 120, z: -340 au nether", (120, -340, "nether")),
+        ("X=5 Y=70 Z=-6", (5, -6, "overworld")),
+        ("rdv 120, -340 dans l'end", (120, -340, "end")),
+        ("120/-340", (120, -340, "overworld")),
+        ("il est 12h30, rien à voir", None),
+        ("version 1.20.4", None),
+        ("", None),
+    ],
+)
+def test_coordinates_in_a_message(text, expected):
+    assert commands.coordinates_in(text) == expected
+
+
+def test_open_a_message_on_the_map():
+    reply = commands.map_link_in_message(SITE, "base en 120 64 -340")
+    assert reply.public and reply.text == f"{SITE}/actual?x=120&z=-340"
+    assert not commands.map_link_in_message(SITE, "bonjour").public
+
+
+# /faction et /profil
+
+
+def test_a_faction_card(cenv):
+    s = cenv.Session()
+    alpha = s.get(Faction, 1)
+    alpha.description = "Les premiers."
+    alpha.color = "#123456"
+    alpha.emblem_token = "abc"
+    s.commit()
+    s.close()
+    assert cenv.run(commands.faction_choices, "al") == [("Alpha", "1")]
+    reply = cenv.run(commands.faction_card, SITE, "1")
+    assert reply.public and reply.title == "Alpha"
+    assert reply.text == "Les premiers."
+    assert reply.url == f"{SITE}/faction/1" and reply.color == "#123456"
+    assert reply.thumbnail == f"{SITE}/factions/emblem/1?v=abc"
+    fields = dict(reply.fields)
+    assert fields["Chef"] == "alice"
+    assert fields["Membres"] == "3"  # alice, mina and rory
+    assert cenv.run(commands.faction_card, SITE, "alpha").title == "Alpha"
+    assert not cenv.run(commands.faction_card, SITE, "Beta").public
+
+
+def test_a_profile_card(cenv):
+    s = cenv.Session()
+    alice = s.get(User, 1)
+    alice.mc_username = "Alice_MC"
+    alice.bio = "Marchande."
+    s.commit()
+    s.close()
+    assert cenv.run(commands.user_choices, "AL") == [("alice", "1")]
+    assert cenv.run(commands.user_choices, "") == []
+    assert cenv.run(commands.user_choices, "%") == []  # not a wildcard
+    reply = cenv.run(commands.profile_card, SITE, STRANGER, "alice")
+    assert reply.public and reply.title == "alice" and reply.text == "Marchande."
+    fields = dict(reply.fields)
+    assert fields["Faction"] == f"[Alpha]({SITE}/faction/1)"
+    assert fields["Pseudo Minecraft (déclaré)"] == "Alice_MC"
+    # By Discord member, or one's own
+    assert cenv.run(commands.profile_card, SITE, STRANGER, None, ALICE).title == "alice"
+    assert cenv.run(commands.profile_card, SITE, ALICE).title == "alice"
+    assert "parametres" in cenv.run(commands.profile_card, SITE, STRANGER).text
+    reply = cenv.run(commands.profile_card, SITE, ALICE, None, STRANGER)
+    assert reply.text == "Ce membre n'a pas lié de compte du site."
+    assert not cenv.run(commands.profile_card, SITE, ALICE, "personne").public
 
 
 # /offres
@@ -401,6 +475,9 @@ def test_the_commands_are_registered_on_the_server_only():
         "annonce",
         "perturbation",
         "retour-normal",
+        "faction",
+        "profil",
+        "Ouvrir sur la carte",
     }
     assert tree.get_commands() == []  # nothing global
 
