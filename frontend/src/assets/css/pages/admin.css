@@ -267,3 +267,12 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.discord-factions select {
+    width: 100%;
+    min-width: 12rem;
+}
+
+.discord-factions .discord-lost {
+    margin: 0.25rem 0 0;
+}

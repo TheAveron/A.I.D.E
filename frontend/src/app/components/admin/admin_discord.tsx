@@ -6,6 +6,7 @@ import { getErrorMessage } from "../../utils/apierror";
 import { formatDateTime } from "../../utils/dates";
 import type {
     DiscordChannelType,
+    DiscordFactionChannelType,
     DiscordFeed,
     DiscordFeedType,
     DiscordSettingsType,
@@ -63,11 +64,23 @@ export default function AdminDiscord() {
                             key={`${feed.feed}-${feed.channel_id}-${feed.enabled}`}
                             feed={feed}
                             channels={settings.channels}
+                            factionChannels={
+                                new Map(
+                                    settings.factions
+                                        .filter((f) => f.channel_id)
+                                        .map((f) => [
+                                            f.channel_id as string,
+                                            f.faction_name,
+                                        ]),
+                                )
+                            }
                             onDone={done}
                         />
                     ))}
                 </ul>
             </div>
+
+            <FactionChannels settings={settings} onDone={done} />
 
             {settings.failures.length > 0 && (
                 <Failures settings={settings} onDone={done} />
@@ -113,19 +126,37 @@ function BotStatus({ settings }: { settings: DiscordSettingsType }) {
     );
 }
 
-/** The channels as Discord shows them: grouped by category. */
-function ChannelOptions({ channels }: { channels: DiscordChannelType[] }) {
+/** The channels as Discord shows them: grouped by category. `taken` (id →
+ * who uses it) greys out the channels that belong to somebody else. */
+function ChannelOptions({
+    channels,
+    taken = new Map(),
+}: {
+    channels: DiscordChannelType[];
+    taken?: Map<string, string>;
+}) {
     const groups = new Map<string, DiscordChannelType[]>();
     for (const channel of channels) {
         const key = channel.category ?? "";
         groups.set(key, [...(groups.get(key) ?? []), channel]);
     }
-    const option = (c: DiscordChannelType) => (
-        <option key={c.channel_id} value={c.channel_id} disabled={!c.can_post}>
-            #{c.name}
-            {c.can_post ? "" : " (le bot ne peut pas y écrire)"}
-        </option>
-    );
+    const option = (c: DiscordChannelType) => {
+        const user = taken.get(c.channel_id);
+        return (
+            <option
+                key={c.channel_id}
+                value={c.channel_id}
+                disabled={!c.can_post || user !== undefined}
+            >
+                #{c.name}
+                {!c.can_post
+                    ? " (le bot ne peut pas y écrire)"
+                    : user
+                      ? ` (${user})`
+                      : ""}
+            </option>
+        );
+    };
     return (
         <>
             {[...groups.entries()].map(([category, list]) =>
@@ -144,10 +175,13 @@ function ChannelOptions({ channels }: { channels: DiscordChannelType[] }) {
 function FeedRow({
     feed,
     channels,
+    factionChannels,
     onDone,
 }: {
     feed: DiscordFeedType;
     channels: DiscordChannelType[];
+    /** The factions' channels, which a feed may not use */
+    factionChannels: Map<string, string>;
     onDone: (message: string, changed: boolean) => void;
 }) {
     const [channelId, setChannelId] = useState(feed.channel_id ?? "");
@@ -221,7 +255,10 @@ function FeedRow({
                         }}
                     >
                         <option value="">Aucun salon</option>
-                        <ChannelOptions channels={channels} />
+                        <ChannelOptions
+                            channels={channels}
+                            taken={factionChannels}
+                        />
                     </select>
                     <label className="discord-switch">
                         <input
@@ -327,6 +364,119 @@ function Failures({
                     </tbody>
                 </table>
             </div>
+        </div>
+    );
+}
+
+/** Each faction's announcement channel: given here, switched on by the
+ * faction (those who write its announcements) on its page. */
+function FactionChannels({
+    settings,
+    onDone,
+}: {
+    settings: DiscordSettingsType;
+    onDone: (message: string, changed: boolean) => void;
+}) {
+    const [busy, setBusy] = useState<number | null>(null);
+
+    // Who uses each channel already: a channel serves one faction or one feed
+    const usedBy = (faction: DiscordFactionChannelType) => {
+        const taken = new Map<string, string>();
+        for (const f of settings.feeds) {
+            if (f.channel_id) taken.set(f.channel_id, f.label);
+        }
+        for (const f of settings.factions) {
+            if (f.channel_id && f.faction_id !== faction.faction_id) {
+                taken.set(f.channel_id, f.faction_name);
+            }
+        }
+        return taken;
+    };
+
+    const give = async (
+        faction: DiscordFactionChannelType,
+        channelId: string,
+    ) => {
+        setBusy(faction.faction_id);
+        try {
+            await axios.put(`/discord/factions/${faction.faction_id}/channel`, {
+                channel_id: channelId || null,
+            });
+            onDone(
+                channelId
+                    ? `✅ Salon attribué à ${faction.faction_name}. La faction active la publication depuis sa page.`
+                    : `✅ Salon retiré à ${faction.faction_name}`,
+                true,
+            );
+        } catch (err) {
+            onDone(`❌ ${getErrorMessage(err)}`, false);
+        } finally {
+            setBusy(null);
+        }
+    };
+
+    return (
+        <div className="snippet-container">
+            <h2>Salons d&apos;annonces des factions</h2>
+            <p className="admin-note">
+                Attribuez à une faction son salon d&apos;annonces, après en
+                avoir réglé l&apos;accès sur Discord. Ceux qui écrivent les
+                annonces de la faction choisissent ensuite, sur sa page, de
+                les y publier. Un salon ne sert qu&apos;à une faction.
+            </p>
+            {settings.factions.length === 0 ? (
+                <p className="empty-state">Aucune faction approuvée.</p>
+            ) : (
+                <div className="table-container">
+                    <table className="discord-factions">
+                        <thead>
+                            <tr>
+                                <th scope="col">Faction</th>
+                                <th scope="col">Salon</th>
+                                <th scope="col">Publication</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {settings.factions.map((f) => (
+                                <tr key={f.faction_id}>
+                                    <th scope="row">{f.faction_name}</th>
+                                    <td>
+                                        <select
+                                            aria-label={`Salon de ${f.faction_name}`}
+                                            value={f.channel_id ?? ""}
+                                            disabled={
+                                                busy !== null ||
+                                                settings.channels.length === 0
+                                            }
+                                            onChange={(e) =>
+                                                give(f, e.target.value)
+                                            }
+                                        >
+                                            <option value="">Aucun salon</option>
+                                            <ChannelOptions
+                                                channels={settings.channels}
+                                                taken={usedBy(f)}
+                                            />
+                                        </select>
+                                        {f.channel_id && !f.channel_name && (
+                                            <p className="discord-lost">
+                                                Ce salon n&apos;existe plus.
+                                            </p>
+                                        )}
+                                    </td>
+                                    <td>
+                                        {!f.channel_id
+                                            ? "-"
+                                            : f.enabled
+                                              ? "Activée par la faction"
+                                              : "Pas encore activée"}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
         </div>
     );
 }

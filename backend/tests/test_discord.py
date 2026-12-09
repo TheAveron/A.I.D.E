@@ -9,7 +9,7 @@ from test_trains import tenv  # noqa: F401  (pytest fixture, used by nenv)
 
 from app.api import announcements, discord
 from app.database import (DiscordBotStatus, DiscordGuildChannel, DiscordOutbox,
-                          User)
+                          Faction, User)
 from app.database.clock import utcnow
 
 NEWS = "100000000000000001"
@@ -176,15 +176,120 @@ def test_switching_a_feed_off_queues_nothing(denv):
     assert _outbox(denv) == []
 
 
-def test_a_faction_announcement_stays_on_the_site(denv):
-    assert denv.feed("server_announcements", NEWS).status_code == 200
-    r = denv.client.post(
+def _faction_announce(env, who="alice"):
+    return env.client.post(
         "/announcements",
         json={"title": "Réunion", "content": "Ce soir", "faction_id": 1},
-        headers=denv.h("alice"),
+        headers=env.h(who),
     )
-    assert r.status_code == 201, r.text
+
+
+def _give_channel(env, channel_id, faction_id=1, who="disco"):
+    return env.client.put(
+        f"/discord/factions/{faction_id}/channel",
+        json={"channel_id": channel_id},
+        headers=env.h(who),
+    )
+
+
+def _switch(env, enabled, who="alice", faction_id=1):
+    return env.client.put(
+        f"/discord/factions/{faction_id}/enabled",
+        json={"enabled": enabled},
+        headers=env.h(who),
+    )
+
+
+def test_a_faction_announcement_goes_to_the_faction_channel_once_switched_on(denv):
+    assert denv.feed("server_announcements", NEWS).status_code == 200
+    assert _faction_announce(denv).status_code == 201
+    assert _outbox(denv) == []  # no channel: never on the server's one
+
+    r = _give_channel(denv, RAILS)
+    assert r.status_code == 200, r.text
+    assert r.json()["enabled"] is False  # until the faction says so
+    assert _faction_announce(denv).status_code == 201
     assert _outbox(denv) == []
+
+    r = _switch(denv, True)
+    assert r.status_code == 200, r.text
+    assert r.json()["enabled"] is True and r.json()["channel_name"] == "réseau"
+    assert _faction_announce(denv).status_code == 201
+    ((feed, channel, payload),) = _outbox(denv)
+    assert (feed, channel) == ("faction_announcements", RAILS)
+    assert payload["type"] == "faction_announcement"
+    assert payload["faction"]["name"] == "Alpha"
+    assert payload["author"]["username"] == "alice"
+    assert payload["path"] == "/faction/1"
+
+    # Another channel: off again
+    r = _give_channel(denv, MARKET)
+    assert r.json()["enabled"] is False
+
+
+def test_who_may_set_up_a_faction_channel(denv):
+    # Giving the channel: discord admins only
+    for who in ("alice", "root", "rails"):
+        assert _give_channel(denv, RAILS, who=who).status_code == 403, who
+    assert _give_channel(denv, RAILS).status_code == 200
+    # Switching it on: who writes the announcements, an admin, a discord admin
+    assert _switch(denv, True, who="newbie").status_code == 403
+    assert _switch(denv, True, who="mina").status_code == 403  # no permission
+    r = denv.client.get("/discord/factions/1", headers=denv.h("newbie"))
+    assert r.status_code == 403
+    r = denv.client.get("/discord/factions/1", headers=denv.h("alice"))
+    assert r.status_code == 200 and r.json()["channel_name"] == "réseau"
+    for who in ("alice", "root", "disco"):
+        assert _switch(denv, True, who=who).status_code == 200, who
+    # Staff acting for the faction goes to the trail, the faction itself not
+    r = denv.client.get("/admin/audit", headers=denv.h("disco"))
+    trail = [(e["actor_name"], e["detail"]) for e in r.json()]
+    assert trail == [
+        ("disco", "Publication activée"),
+        ("root", "Publication activée"),
+        ("disco", "#réseau"),
+    ]
+    # Unknown faction, or the faction of those without one
+    assert _give_channel(denv, MARKET, faction_id=99).status_code == 404
+    assert _give_channel(denv, MARKET, faction_id=3).status_code == 404
+
+
+def test_a_faction_without_channel_cannot_switch_on_or_test(denv):
+    assert _switch(denv, True).status_code == 409
+    r = denv.client.post("/discord/factions/1/test", headers=denv.h("alice"))
+    assert r.status_code == 409
+    assert _give_channel(denv, RAILS).status_code == 200
+    r = denv.client.post("/discord/factions/1/test", headers=denv.h("alice"))
+    assert r.status_code == 202, r.text
+    r = denv.client.post("/discord/factions/1/test", headers=denv.h("alice"))
+    assert r.status_code == 409  # one at a time
+    ((feed, channel, payload),) = _outbox(denv)
+    assert payload["type"] == "test" and channel == RAILS
+    # Taking the channel back switches posting off
+    assert _switch(denv, True).status_code == 200
+    r = _give_channel(denv, None)
+    assert r.status_code == 200 and r.json()["enabled"] is False
+
+
+def test_a_channel_serves_one_faction_or_one_feed(denv):
+    s = denv.Session()
+    s.add(Faction(faction_id=2, name="Beta", is_approved=True))
+    s.commit()
+    s.close()
+    assert _give_channel(denv, RAILS).status_code == 200
+    r = _give_channel(denv, RAILS, faction_id=2)
+    assert r.status_code == 409 and "another faction" in r.json()["detail"]
+    assert denv.feed("line_notices", RAILS).status_code == 409
+    assert denv.feed("line_notices", MARKET).status_code == 200
+    assert _give_channel(denv, MARKET, faction_id=2).status_code == 409
+    assert _give_channel(denv, LOCKED, faction_id=2).status_code == 422
+    # Giving a faction its own channel again is fine
+    assert _give_channel(denv, RAILS).status_code == 200
+    factions = _settings(denv)["factions"]
+    assert [(f["faction_name"], f["channel_name"]) for f in factions] == [
+        ("Alpha", "réseau"),
+        ("Beta", None),
+    ]
 
 
 def test_line_notices_are_queued_when_published_and_closed(denv):

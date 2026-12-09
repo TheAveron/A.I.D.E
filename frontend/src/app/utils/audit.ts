@@ -34,6 +34,7 @@ export const AUDIT_LABELS: Record<string, string> = {
     schematic_changed: "Schematic modifié",
     schematic_deleted: "Schematic supprimé",
     discord_feed_changed: "Publication Discord modifiée",
+    discord_faction_channel_changed: "Salon Discord de faction modifié",
 };
 
 export const GLOBAL_ROLE_LABELS: Record<string, string> = {

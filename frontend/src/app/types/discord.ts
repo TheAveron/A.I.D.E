@@ -36,8 +36,19 @@ export interface DiscordSettingsType {
         last_seen_at: string | null;
     };
     feeds: DiscordFeedType[];
+    factions: DiscordFactionChannelType[];
     channels: DiscordChannelType[];
     pending: number;
     failed: number;
     failures: DiscordFailureType[];
+}
+
+export interface DiscordFactionChannelType {
+    faction_id: number;
+    faction_name: string;
+    channel_id: string | null;
+    channel_name: string | null;
+    enabled: boolean;
+    updated_at: string | null;
+    updated_by: string | null;
 }

@@ -34,6 +34,25 @@ class DiscordFeedUpdate(BaseModel):
     enabled: bool
 
 
+class DiscordFactionChannelOut(BaseModel):
+    faction_id: int
+    faction_name: str
+    channel_id: Optional[str]
+    channel_name: Optional[str]
+    enabled: bool
+    updated_at: Optional[UTCDatetime]
+    updated_by: Optional[str]
+
+
+class DiscordFactionChannelUpdate(BaseModel):
+    # None takes the channel back
+    channel_id: Optional[str] = Field(None, pattern=SNOWFLAKE)
+
+
+class DiscordFactionEnabled(BaseModel):
+    enabled: bool
+
+
 class DiscordBotOut(BaseModel):
     running: bool
     guild_name: Optional[str]
@@ -52,6 +71,7 @@ class DiscordFailureOut(BaseModel):
 class DiscordSettingsOut(BaseModel):
     bot: DiscordBotOut
     feeds: list[DiscordFeedOut]
+    factions: list[DiscordFactionChannelOut]
     channels: list[DiscordChannelOut]
     pending: int
     failed: int

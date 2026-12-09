@@ -16,9 +16,10 @@ from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..database import (Announcement, DiscordBotStatus, DiscordFeed,
-                        DiscordFeedChannel, DiscordGuildChannel, DiscordOutbox,
-                        Faction, Line, LineNotice, Offer, OutboxStatus, User)
+from ..database import (FACTION_ANNOUNCEMENTS, Announcement, DiscordBotStatus,
+                        DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
+                        DiscordGuildChannel, DiscordOutbox, Faction, Line,
+                        LineNotice, Offer, OutboxStatus, User)
 from ..database.clock import utcnow
 
 # Discord allows 4096 characters in the text of an embed: long announcements
@@ -78,6 +79,29 @@ def feed_channel(db: Session, feed: DiscordFeed) -> Optional[str]:
     return row.channel_id
 
 
+def faction_channel(db: Session, faction_id: int) -> Optional[str]:
+    """The channel of a faction's announcements, or None when it is off."""
+    row = db.get(DiscordFactionChannel, faction_id)
+    if row is None or not row.enabled or not row.channel_id:
+        return None
+    return row.channel_id
+
+
+def _queue(
+    db: Session, feed: str, channel_id: str, payload: dict[str, Any]
+) -> DiscordOutbox:
+    message = DiscordOutbox(
+        feed=feed,
+        channel_id=channel_id,
+        payload={"feed": feed, **payload},
+        status=OutboxStatus.PENDING.value,
+        attempts=0,
+        next_attempt_at=utcnow(),
+    )
+    db.add(message)
+    return message
+
+
 def enqueue(
     db: Session, feed: DiscordFeed, payload: dict[str, Any]
 ) -> Optional[DiscordOutbox]:
@@ -89,16 +113,7 @@ def enqueue(
     channel_id = feed_channel(db, feed)
     if channel_id is None:
         return None
-    message = DiscordOutbox(
-        feed=feed.value,
-        channel_id=channel_id,
-        payload={"feed": feed.value, **payload},
-        status=OutboxStatus.PENDING.value,
-        attempts=0,
-        next_attempt_at=utcnow(),
-    )
-    db.add(message)
-    return message
+    return _queue(db, feed.value, channel_id, payload)
 
 
 # What the site posts
@@ -107,9 +122,26 @@ def enqueue(
 def announcement_published(
     db: Session, announcement: Announcement, author: User
 ) -> Optional[DiscordOutbox]:
-    """A server announcement (a faction's stay on the site for now)."""
+    """A server announcement, or a faction's on the faction's own channel."""
     if announcement.faction_id is not None:
-        return None
+        channel_id = faction_channel(db, announcement.faction_id)
+        if channel_id is None:
+            return None
+        faction = db.get(Faction, announcement.faction_id)
+        return _queue(
+            db,
+            FACTION_ANNOUNCEMENTS,
+            channel_id,
+            {
+                "type": "faction_announcement",
+                "title": _cut(announcement.title, TITLE_MAX),
+                "text": _cut(announcement.content, TEXT_MAX),
+                "path": f"/faction/{announcement.faction_id}",
+                "author": _author(author),
+                "faction": _faction(faction),
+                "ends_at": _iso(announcement.ends_at),
+            },
+        )
     return enqueue(
         db,
         DiscordFeed.SERVER_ANNOUNCEMENTS,
@@ -202,18 +234,13 @@ def offer_published(
     )
 
 
-def post_test_message(db: Session, feed: DiscordFeed, author: User) -> DiscordOutbox:
-    """The "send a test message" button: posted even if the feed is off."""
-    row = db.get(DiscordFeedChannel, feed.value)
-    if row is None or not row.channel_id:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Choose a channel for this feed first",
-        )
+def _check_no_test_waiting(db: Session, channel_id: str) -> None:
+    """One test message at a time in a channel: the button is not a way to
+    flood it while the bot is stopped."""
     waiting = (
         db.query(DiscordOutbox.outbox_id)
         .filter(
-            DiscordOutbox.feed == feed.value,
+            DiscordOutbox.channel_id == channel_id,
             DiscordOutbox.status == OutboxStatus.PENDING.value,
             DiscordOutbox.payload["type"].as_string() == "test",
         )
@@ -224,23 +251,54 @@ def post_test_message(db: Session, feed: DiscordFeed, author: User) -> DiscordOu
             status_code=status.HTTP_409_CONFLICT,
             detail="A test message is already waiting for the bot",
         )
-    message = DiscordOutbox(
-        feed=feed.value,
-        channel_id=row.channel_id,
-        payload={
-            "feed": feed.value,
+
+
+def post_test_message(db: Session, feed: DiscordFeed, author: User) -> DiscordOutbox:
+    """The "send a test message" button: posted even if the feed is off."""
+    row = db.get(DiscordFeedChannel, feed.value)
+    if row is None or not row.channel_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Choose a channel for this feed first",
+        )
+    _check_no_test_waiting(db, row.channel_id)
+    return _queue(
+        db,
+        feed.value,
+        row.channel_id,
+        {
             "type": "test",
             "title": "Message de test",
             "text": f"Ce salon reçoit : {FEED_LABELS[feed]}.",
             "path": "/",
             "author": _author(author),
         },
-        status=OutboxStatus.PENDING.value,
-        attempts=0,
-        next_attempt_at=utcnow(),
     )
-    db.add(message)
-    return message
+
+
+def post_faction_test_message(
+    db: Session, faction: Faction, author: User
+) -> DiscordOutbox:
+    row = db.get(DiscordFactionChannel, faction.faction_id)
+    if row is None or not row.channel_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This faction has no Discord channel",
+        )
+    _check_no_test_waiting(db, row.channel_id)
+    return _queue(
+        db,
+        FACTION_ANNOUNCEMENTS,
+        row.channel_id,
+        {
+            "type": "test",
+            "title": "Message de test",
+            "text": f"Ce salon reçoit les annonces de {faction.name}.",
+            "path": f"/faction/{faction.faction_id}",
+            "author": _author(author),
+            "faction": _faction(faction),
+        },
+    )
 
 
 # Setting it up
@@ -258,6 +316,21 @@ def guild_channels(db: Session) -> list[DiscordGuildChannel]:
     )
 
 
+def _check_postable(db: Session, channel_id: str) -> DiscordGuildChannel:
+    channel = db.get(DiscordGuildChannel, channel_id)
+    if channel is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Unknown channel: the bot has not seen it on the server",
+        )
+    if not channel.can_post:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The bot is not allowed to post in this channel",
+        )
+    return channel
+
+
 def set_feed(
     db: Session,
     feed: DiscordFeed,
@@ -267,16 +340,16 @@ def set_feed(
 ) -> DiscordFeedChannel:
     """Point `feed` at a channel the bot has seen (and may post to)."""
     if channel_id is not None:
-        channel = db.get(DiscordGuildChannel, channel_id)
-        if channel is None:
+        _check_postable(db, channel_id)
+        taken = (
+            db.query(DiscordFactionChannel.faction_id)
+            .filter(DiscordFactionChannel.channel_id == channel_id)
+            .first()
+        )
+        if taken is not None:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Unknown channel: the bot has not seen it on the server",
-            )
-        if not channel.can_post:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="The bot is not allowed to post in this channel",
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This channel is a faction's announcement channel",
             )
     if enabled and channel_id is None:
         raise HTTPException(
@@ -291,6 +364,65 @@ def set_feed(
     row.enabled = enabled
     row.updated_at = utcnow()
     row.updated_by_user_id = admin.user_id
+    return row
+
+
+def set_faction_channel(
+    db: Session, faction: Faction, channel_id: Optional[str], admin: User
+) -> DiscordFactionChannel:
+    """Give a faction its announcement channel (a discord admin), or take it
+    back (None, which also switches posting off)."""
+    if channel_id is not None:
+        _check_postable(db, channel_id)
+        other = (
+            db.query(DiscordFactionChannel.faction_id)
+            .filter(
+                DiscordFactionChannel.channel_id == channel_id,
+                DiscordFactionChannel.faction_id != faction.faction_id,
+            )
+            .first()
+        )
+        if other is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This channel already belongs to another faction",
+            )
+        feed = (
+            db.query(DiscordFeedChannel.feed)
+            .filter(DiscordFeedChannel.channel_id == channel_id)
+            .first()
+        )
+        if feed is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This channel already receives a feed of the site",
+            )
+    row = db.get(DiscordFactionChannel, faction.faction_id)
+    if row is None:
+        row = DiscordFactionChannel(faction_id=faction.faction_id, enabled=False)
+        db.add(row)
+    if row.channel_id != channel_id:
+        # A new channel is not posted to until the faction says so
+        row.enabled = False
+    row.channel_id = channel_id
+    row.updated_at = utcnow()
+    row.updated_by_user_id = admin.user_id
+    return row
+
+
+def set_faction_enabled(
+    db: Session, faction: Faction, enabled: bool, user: User
+) -> DiscordFactionChannel:
+    """Post the faction's announcements on its channel, or stop."""
+    row = db.get(DiscordFactionChannel, faction.faction_id)
+    if row is None or not row.channel_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This faction has no Discord channel",
+        )
+    row.enabled = enabled
+    row.updated_at = utcnow()
+    row.updated_by_user_id = user.user_id
     return row
 
 

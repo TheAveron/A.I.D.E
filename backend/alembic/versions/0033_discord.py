@@ -6,13 +6,16 @@ Create Date: 2026-12-09 10:00:00.000000
 
 - discord_feed_channels: the channel each feed (server announcements, line
   notices, public offers) is posted to, chosen by the discord admins;
+- discord_faction_channels: the channel of each faction's announcements
+  (given by a discord admin, switched on by the faction), one faction a
+  channel;
 - discord_outbox: the messages waiting for the bot, written in the same
   transaction as their event;
 - discord_guild_channels, discord_bot_status: written by the bot (the
   channels it can see, whether it is running).
 
 The "discord_admin" role needs no migration (user_global_roles.role is text).
-Downgrade drops the four tables.
+Downgrade drops the five tables.
 """
 
 from typing import Sequence, Union
@@ -39,6 +42,22 @@ def upgrade() -> None:
             ["updated_by_user_id"], ["users.user_id"], ondelete="SET NULL"
         ),
         sa.PrimaryKeyConstraint("feed"),
+    )
+    op.create_table(
+        "discord_faction_channels",
+        sa.Column("faction_id", sa.Integer(), nullable=False),
+        sa.Column("channel_id", sa.String(length=20), nullable=True),
+        sa.Column("enabled", sa.Boolean(), nullable=False),
+        sa.Column("updated_at", sa.DateTime(), nullable=False),
+        sa.Column("updated_by_user_id", sa.Integer(), nullable=True),
+        sa.ForeignKeyConstraint(
+            ["faction_id"], ["factions.faction_id"], ondelete="CASCADE"
+        ),
+        sa.ForeignKeyConstraint(
+            ["updated_by_user_id"], ["users.user_id"], ondelete="SET NULL"
+        ),
+        sa.PrimaryKeyConstraint("faction_id"),
+        sa.UniqueConstraint("channel_id", name="uq_discord_faction_channels_channel"),
     )
     op.create_table(
         "discord_guild_channels",
@@ -83,4 +102,5 @@ def downgrade() -> None:
     op.drop_table("discord_outbox")
     op.drop_table("discord_bot_status")
     op.drop_table("discord_guild_channels")
+    op.drop_table("discord_faction_channels")
     op.drop_table("discord_feed_channels")

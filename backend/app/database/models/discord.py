@@ -4,7 +4,9 @@ The bot (a process of its own, see the README) and the site share the
 database and nothing else:
 
 - the discord admins choose, on the site, which channel each feed is posted
-  to (`DiscordFeedChannel`);
+  to (`DiscordFeedChannel`), and give each faction a channel of its own for
+  its announcements (`DiscordFactionChannel`), which those who write them
+  switch on or off;
 - the site writes what is to be posted in `DiscordOutbox`, in the same
   transaction as the event it reports: a message exists exactly when its
   event does, and waits there while the bot is stopped;
@@ -20,7 +22,7 @@ from enum import Enum
 from typing import Any, Optional
 
 from sqlalchemy import (JSON, Boolean, DateTime, ForeignKey, Index, Integer,
-                        String)
+                        String, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..clock import utcnow
@@ -49,6 +51,38 @@ class DiscordFeedChannel(Base):
 
     # A DiscordFeed value
     feed: Mapped[str] = mapped_column(String(30), primary_key=True)
+    channel_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow, nullable=False
+    )
+    updated_by_user_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
+    )
+
+
+# The outbox "feed" of the announcements of a faction (not a DiscordFeed: the
+# channel is the faction's, not one for the whole site)
+FACTION_ANNOUNCEMENTS = "faction_announcements"
+
+
+class DiscordFactionChannel(Base):
+    """The channel of a faction's announcements.
+
+    A discord admin gives it (they set who can read it on Discord); those who
+    write the faction's announcements decide whether they are posted there.
+    A channel belongs to one faction at most.
+    """
+
+    __tablename__ = "discord_faction_channels"
+    __table_args__ = (
+        UniqueConstraint("channel_id", name="uq_discord_faction_channels_channel"),
+    )
+
+    faction_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("factions.faction_id", ondelete="CASCADE"), primary_key=True
+    )
     channel_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
