@@ -314,8 +314,9 @@ class AideBot(discord.Client):
             await self.api.call(
                 "POST", "/internal/bot/stopped", json={"instance_id": self.instance_id}
             )
-        except (ApiUnavailable, ApiRefused):
-            pass
+        except (ApiUnavailable, ApiRefused) as exc:
+            # The site frees the lease by itself after a while
+            log.info("Could not tell the site the bot stopped: %s", exc)
         await self.api.close()
         await super().close()
 
