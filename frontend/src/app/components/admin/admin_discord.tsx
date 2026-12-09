@@ -21,6 +21,8 @@ const FEED_HINTS: Record<DiscordFeed, string> = {
         "Chaque nouvelle offre publique du marché. Les offres privées ne sont jamais publiées.",
     schematics:
         "Un salon de type forum : un fil par schematic publié, où arrivent ses nouvelles versions et le badge « conforme aux normes ferroviaires ».",
+    network_board:
+        "Un seul message que le bot met à jour : l'état de chaque ligne et les perturbations en cours. Choisissez un salon où personne n'écrit, et épinglez-y le message si vous le souhaitez.",
 };
 
 /** The Discord settings: is the bot running, where each feed is posted. */

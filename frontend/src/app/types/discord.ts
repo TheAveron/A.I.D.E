@@ -2,7 +2,8 @@ export type DiscordFeed =
     | "server_announcements"
     | "line_notices"
     | "public_offers"
-    | "schematics";
+    | "schematics"
+    | "network_board";
 
 export interface DiscordChannelType {
     channel_id: string;
