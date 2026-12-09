@@ -61,6 +61,10 @@ class AuditAction(str, Enum):
     DISCORD_FEED_CHANGED = "discord_feed_changed"
     DISCORD_FACTION_CHANNEL_CHANGED = "discord_faction_channel_changed"
     DISCORD_BOT_KEY_CHANGED = "discord_bot_key_changed"
+    # The package address registry, written by admins only
+    ADDRESS_CODE_CHANGED = "address_code_changed"
+    ADDRESS_CODE_FREED = "address_code_freed"
+    ADDRESS_CODE_REFUSED = "address_code_refused"
 
 
 # What a train admin (who is not an admin) is allowed to read in the trail

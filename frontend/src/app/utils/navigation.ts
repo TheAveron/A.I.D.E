@@ -59,6 +59,7 @@ export const NAV_SECTIONS: NavSection[] = [
                 label: "Schematics",
                 match: ["/schematique/"],
             },
+            { to: "/codes-adresse", label: "Codes d'adresse", public: true },
             { to: "/archives", label: "Archives", public: true },
             { to: "/contribuer", label: "Contribuer" },
         ],
