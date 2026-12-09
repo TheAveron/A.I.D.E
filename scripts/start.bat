@@ -87,15 +87,22 @@ start "A.I.D.E - Caddy (HTTPS)" "%CADDY_EXE%" run --config "%~dp0Caddyfile"
 
 :backend
 REM --- 3. Le bot Discord, dans une fenetre a part, s'il est configure ---
-REM Un second bot lance par erreur s'arrete tout seul (verrou dans la base).
+REM Un second bot lance par erreur s'arrete tout seul (le site n'accepte
+REM qu'un bot a la fois). Le bot passe par le site avec sa cle AIDE_BOT_API_KEY.
 findstr /r /c:"^DISCORD_BOT_TOKEN=." backend\app\config\.env >nul
 if errorlevel 1 (
   echo Bot Discord non configure ^(pas de DISCORD_BOT_TOKEN dans .env^) : il n'est pas lance.
+  goto :backend_only
+)
+findstr /r /c:"^AIDE_BOT_API_KEY=." backend\app\config\.env >nul
+if errorlevel 1 (
+  echo Bot Discord non lance : AIDE_BOT_API_KEY manque dans .env ^(cle a creer dans Administration, onglet Discord^).
 ) else (
   echo Demarrage du bot Discord dans une nouvelle fenetre...
   start "A.I.D.E - Bot Discord" /d "%~dp0..\backend" cmd /c ".venv\Scripts\python.exe -m bot & echo. & echo Bot Discord arrete. & pause"
 )
 
+:backend_only
 REM --- 4. Le backend, dans cette fenetre (Ctrl+C pour l'arreter) ---
 netstat -ano | findstr /r /c:"TCP *[^ ]*:8000 " >nul
 if not errorlevel 1 (

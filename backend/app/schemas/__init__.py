@@ -10,7 +10,7 @@ from .currency import (CurrencyBase, CurrencyCreate, CurrencyFactionOut,
                        CurrencyInvite, CurrencyLinkRequestOut, CurrencyOut,
                        CurrencyPublic, CurrencyUpdate)
 from .currency_history import CurrencyHistoryBase, CurrencyHistoryOut
-from .discord import (DiscordBotOut, DiscordChannelOut,
+from .discord import (DiscordBotKeyOut, DiscordBotOut, DiscordChannelOut,
                       DiscordFactionChannelOut, DiscordFactionChannelUpdate,
                       DiscordFactionEnabled, DiscordFactionJournal,
                       DiscordFailureOut, DiscordFeedOut, DiscordFeedUpdate,

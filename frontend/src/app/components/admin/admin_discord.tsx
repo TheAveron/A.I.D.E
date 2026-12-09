@@ -23,10 +23,13 @@ const FEED_HINTS: Record<DiscordFeed, string> = {
         "Un salon de type forum : un fil par schematic publié, où arrivent ses nouvelles versions et le badge « conforme aux normes ferroviaires ».",
     network_board:
         "Un seul message que le bot met à jour : l'état de chaque ligne et les perturbations en cours. Choisissez un salon où personne n'écrit, et épinglez-y le message si vous le souhaitez.",
+    events: "Les événements du serveur publiés sur le site, et leur rappel une heure avant.",
+    site_status:
+        "Le bot prévient ici quand le site ne lui répond plus depuis une minute et demie, puis quand il répond de nouveau. Un salon lu par l'équipe suffit.",
 };
 
 /** The Discord settings: is the bot running, where each feed is posted. */
-export default function AdminDiscord() {
+export default function AdminDiscord({ isAdmin }: { isAdmin: boolean }) {
     const { settings, loading, error, refresh } = useDiscordSettings();
     const [message, setMessage] = useState("");
 
@@ -41,6 +44,9 @@ export default function AdminDiscord() {
     return (
         <>
             <BotStatus settings={settings} />
+            {isAdmin && (
+                <BotKey settings={settings} onGenerated={() => refresh()} />
+            )}
 
             <div className="snippet-container">
                 <h2>Publications sur Discord</h2>
@@ -126,6 +132,81 @@ function BotStatus({ settings }: { settings: DiscordSettingsType }) {
                 {failed > 0 &&
                     ` ${failed} message${failed > 1 ? "s" : ""} en échec (voir plus bas).`}
             </p>
+        </div>
+    );
+}
+
+/** The key the bot uses to call the site. Shown once, when generated: only
+ * its fingerprint is kept. */
+function BotKey({
+    settings,
+    onGenerated,
+}: {
+    settings: DiscordSettingsType;
+    onGenerated: () => void;
+}) {
+    const created = settings.bot.key_created_at;
+    const [key, setKey] = useState("");
+    const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
+
+    const generate = async () => {
+        if (
+            created &&
+            !window.confirm(
+                "L'ancienne clé cessera aussitôt de fonctionner : le bot s'arrêtera jusqu'à ce que la nouvelle soit dans ses réglages. Continuer ?",
+            )
+        )
+            return;
+        setBusy(true);
+        setError("");
+        try {
+            const r = await axios.post<{ key: string }>("/discord/bot-key");
+            setKey(r.data.key);
+            onGenerated();
+        } catch (err) {
+            setError(`❌ ${getErrorMessage(err)}`);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="snippet-container">
+            <h2>Clé du bot</h2>
+            <p className="admin-note">
+                Le bot passe par le site avec cette clé, et seulement depuis
+                la machine du site.{" "}
+                {created
+                    ? `Clé actuelle créée le ${formatDateTime(created)}.`
+                    : "Aucune clé pour l'instant : le bot ne peut pas fonctionner."}
+            </p>
+            {key ? (
+                <div className="discord-key" role="status">
+                    <p>
+                        Copiez cette clé dans le réglage{" "}
+                        <code>AIDE_BOT_API_KEY</code> du bot, puis redémarrez le
+                        bot. Elle ne sera plus jamais affichée.
+                    </p>
+                    <input
+                        type="text"
+                        readOnly
+                        value={key}
+                        aria-label="Nouvelle clé du bot"
+                        onFocus={(e) => e.target.select()}
+                    />
+                </div>
+            ) : (
+                <button
+                    type="button"
+                    className="button"
+                    disabled={busy}
+                    onClick={generate}
+                >
+                    {created ? "Changer la clé" : "Créer la clé"}
+                </button>
+            )}
+            {error && <p role="alert">{error}</p>}
         </div>
     );
 }

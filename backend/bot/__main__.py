@@ -7,7 +7,7 @@ from pathlib import Path
 from app.core.logger import setup_logger
 from app.database import SessionLocal
 
-from . import store
+from .api import HttpApi, SiteWatch
 from .client import AideBot
 from .config import ConfigError, NotConfigured, load_config
 
@@ -27,16 +27,10 @@ def main() -> int:
         log.error("%s (backend/app/config/.env, see the README)", exc)
         return 2
 
-    # Held until the bot stops: a second bot would post everything twice
-    lock = SessionLocal()
-    try:
-        if not store.take_lock(lock):
-            log.error("Another bot is already running on this database")
-            return 3
-        log.info("Starting the bot for %s", config.site_url)
-        AideBot(config, SessionLocal).run(config.token, log_handler=None)
-    finally:
-        lock.close()
+    # A second bot is refused by the site (it reports which bot it is)
+    log.info("Starting the bot for %s (site API %s)", config.site_url, config.api_url)
+    api = HttpApi(config.api_url, config.api_key, SiteWatch())
+    AideBot(config, api, SessionLocal).run(config.token, log_handler=None)
     return 0
 
 

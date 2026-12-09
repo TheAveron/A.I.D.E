@@ -1,4 +1,5 @@
-"""The network board: one message the bot keeps up to date (bot/board.py)."""
+"""The network board: one message the bot keeps up to date (bot/board.py),
+with what the site says it must show (crud/discord_bot.py)."""
 
 import asyncio
 from datetime import timedelta
@@ -6,12 +7,12 @@ from types import SimpleNamespace
 
 import discord
 import pytest
-from sqlalchemy.orm import sessionmaker
 
+from app.crud.discord_bot import board_content
 from app.database import (DiscordFeedChannel, DiscordLiveMessage, Line,
                           LineNotice)
 from app.database.clock import utcnow
-from bot.board import Board, board_content
+from bot.board import Board
 from bot.embeds import GREEN, RED
 
 SITE = "https://aide.example"
@@ -49,8 +50,8 @@ class FakeChannel:
 
 
 @pytest.fixture
-def board(db_engine):
-    make_session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
+def board(bot_api):
+    make_session = bot_api.make_session
     channels = {CHANNEL: FakeChannel(CHANNEL), OTHER: FakeChannel(OTHER)}
 
     async def find(channel_id):
@@ -60,7 +61,7 @@ def board(db_engine):
         db.add(Line(line_id=1, code="A", name="Ligne A"))
         db.add(Line(line_id=2, code="B"))
         db.commit()
-    b = Board(make_session, SITE, find)
+    b = Board(bot_api, SITE, find)
     b.channels = channels
     b.make = make_session
     return b

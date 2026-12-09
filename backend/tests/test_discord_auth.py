@@ -29,6 +29,8 @@ def denv(env, monkeypatch):  # noqa: F811
     monkeypatch.setattr(settings, "DISCORD_CLIENT_ID", "123")
     monkeypatch.setattr(settings, "DISCORD_CLIENT_SECRET", "secret")
     monkeypatch.setattr(settings, "SITE_URL", SITE)
+    # No server id: no account creation with Discord (test_discord_signup)
+    monkeypatch.setattr(settings, "DISCORD_GUILD_ID", "")
     asked = []
 
     def identify(code):
@@ -113,7 +115,9 @@ def test_the_address_of_discord(denv):
     url = urlparse(r.headers["location"])
     assert (url.scheme, url.netloc) == ("https", "discord.com")
     query = parse_qs(url.query)
-    assert query["scope"] == ["identify"]  # nothing more
+    # Nothing more (denv has no server id: no account creation, so no
+    # membership scope either)
+    assert query["scope"] == ["identify"]
     assert query["redirect_uri"] == [SITE + "/auth/discord/callback"]
     assert query["client_id"] == ["123"]
     assert len(query["state"][0]) >= 40
