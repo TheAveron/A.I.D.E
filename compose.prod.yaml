@@ -108,6 +108,44 @@ services:
       db:
         condition: service_healthy
 
+  # The Discord bot (see the README, "Bot Discord"): same image, another
+  # command. It reaches Discord (outbound only, no published port) and the
+  # database. Without DISCORD_BOT_TOKEN in .env.prod it stops at once, and
+  # stays stopped.
+  bot:
+    image: aide:latest
+    <<: *hardening
+    # Not "unless-stopped": a bot that is not configured exits normally
+    restart: on-failure
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 100
+    networks: [internal, outbound]
+    command: ["python", "-m", "bot"]
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-aide}
+      POSTGRES_USER: ${POSTGRES_USER:-aide}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AIDE_DATABASE_INI: /tmp/aide/database.ini
+      # The app's settings are loaded too (models, logger): it needs a key,
+      # but signs nothing
+      SECRET_KEY: ${SECRET_KEY}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      AIDE_SITE_URL: https://${AIDE_DOMAIN:-cubecrusader.serveminecraft.net}
+    volumes:
+      - logs:/srv/backend/logs
+    depends_on:
+      # The backend applies the migrations the bot's tables come from
+      backend:
+        condition: service_healthy
+
   caddy:
     <<: *hardening
     image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
@@ -144,6 +182,8 @@ networks:
     internal: true
   # Caddy and the backend; the only published ports are Caddy's.
   edge:
+  # The bot's way out to Discord (nothing comes in).
+  outbound:
 
 volumes:
   db-data:

@@ -68,6 +68,9 @@ def _faction(faction: Optional[Faction]) -> Optional[dict[str, Any]]:
         "faction_id": faction.faction_id,
         "name": faction.name,
         "color": faction.color,
+        # The emblem's address changes with it (no stale image in Discord's
+        # cache): /factions/emblem/{id}?v={token}
+        "emblem_token": faction.emblem_token,
     }
 
 
