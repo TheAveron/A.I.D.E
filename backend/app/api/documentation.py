@@ -1,18 +1,22 @@
 import logging
 import re
 from pathlib import Path
+from typing import Callable, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
 from ..crud import faction as faction_crud
+from ..crud import faction_document as doc_crud
 from ..crud import faction_event, normalize
+from ..crud.faction_document import DocumentAction, file_text
 from ..crud.faction_event import FactionEventKind
-from ..database import User, get_db
+from ..database import FactionDocument, User, get_db
 from ..misc import FactionPermission, check_faction_permission
+from ..schemas.base import UTCDatetime
 
 # Anchored on this file rather than on the current working directory, so the
 # documents are found wherever the server is started from.
@@ -34,7 +38,9 @@ MAX_DOCUMENTS_PER_FACTION = 200
 #   only from the folders listed here;
 # - the current server, Age of Steam, in one folder: its own pages
 #   (AgeOfSteam/*.md) and the documents its factions write
-#   (AgeOfSteam/factions/<faction>/*.md, not versioned).
+#   (AgeOfSteam/factions/<faction>/*.md). The file is the current text of a
+#   faction document; its former versions are kept in the database
+#   (crud/faction_document.py).
 ARCHIVED_SERVERS = frozenset({"CubeCrusaders"})
 CURRENT_DOCS_FOLDER = "AgeOfSteam"
 FACTION_DOCS = (CURRENT_DOCS_FOLDER, "factions")
@@ -252,18 +258,44 @@ def create_document(
                 detail=f"A faction can have at most {MAX_DOCUMENTS_PER_FACTION} documents",
             )
 
+    faction_id = current_user.faction_id
+    # A row left by a file removed outside the site must not take the name
+    doc_crud.forget_live(db, faction_id, doc_name)
+    document = FactionDocument(
+        faction_id=faction_id, doc_name=doc_name, title=doc_info.title
+    )
+    db.add(document)
+    db.flush()
+    doc_crud.add_version(
+        db,
+        document,
+        DocumentAction.CREATED,
+        doc_info.title,
+        doc_info.content,
+        author=current_user,
+    )
+    faction_event.record(
+        db,
+        faction_id,
+        FactionEventKind.DOCUMENT_CREATED,
+        actor=current_user,
+        target_name=doc_info.title,
+    )
+
     try:
         file_path.parent.mkdir(parents=True, exist_ok=True)
         # Mode "x" creates the file or fails: the check and the write are one
         # atomic step, so two requests can't both think they created it.
         with file_path.open("x", encoding="utf-8") as f:
-            f.write(f"# {doc_info.title}\n\n{doc_info.content}")
+            f.write(file_text(doc_info.title, doc_info.content))
     except FileExistsError:
+        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="A document with this title already exists",
         )
     except OSError:
+        db.rollback()
         # The OS message contains server paths: log it, don't send it.
         logger.exception("Could not save document %s", file_path)
         raise HTTPException(
@@ -271,23 +303,40 @@ def create_document(
             detail="Could not save the document",
         )
 
-    _record_document_event(
-        db, current_user, FactionEventKind.DOCUMENT_CREATED, doc_info.title
-    )
+    _commit_or_undo(db, file_path.unlink)
     return doc_info
 
 
-def _record_document_event(
-    db: Session, actor: User, kind: FactionEventKind, title: str
-) -> None:
-    """Tell the faction's feed; the file is already written, so a failure
-    here is logged and doesn't turn the request into an error."""
+def _commit_or_undo(db: Session, undo: Callable[[], object]) -> None:
+    """Commit what goes with a file change, or put the file back as it was:
+    the history must not miss a change, nor hold one that didn't happen."""
     try:
-        faction_event.record(db, actor.faction_id, kind, actor=actor, target_name=title)
         db.commit()
     except SQLAlchemyError:
         db.rollback()
-        logger.exception("Could not record the document event %s", kind.value)
+        logger.exception("Could not save the document history")
+        try:
+            undo()
+        except OSError:
+            logger.exception("Could not undo a document change")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not save the document",
+        )
+
+
+def _replace_file(path: Path, target: Path, text: str) -> None:
+    """Write `text` at `target`, `path` being the document's current file
+    (removed when the two differ: a new title renames the file)."""
+    if target == path:
+        # Replace atomically: a crash must not leave half a document.
+        tmp = path.with_name(f".{path.name}.tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(path)
+    else:
+        with target.open("x", encoding="utf-8") as f:
+            f.write(text)
+        path.unlink()
 
 
 def _title_of(path: Path) -> str:
@@ -436,7 +485,51 @@ def update_document(
             status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
         )
 
-    new_name = normalize(doc_info.title)
+    _rewrite(
+        db,
+        current_user,
+        faction_id,
+        path,
+        doc_info.title,
+        doc_info.content,
+        DocumentAction.EDITED,
+        FactionEventKind.DOCUMENT_UPDATED,
+    )
+    return doc_info
+
+
+def _read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        logger.exception("Could not read document %s", path)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not read the document",
+        )
+
+
+def _tracked(db: Session, faction_id: int, path: Path) -> tuple[FactionDocument, str]:
+    """The history row of an existing document file, and the file's text
+    (recorded as a version first if the history doesn't have it yet)."""
+    text = _read_text(path)
+    title, body = _split_title(text, path.stem)
+    return doc_crud.track(db, faction_id, path.stem, title, body), text
+
+
+def _rewrite(
+    db: Session,
+    user: User,
+    faction_id: int,
+    path: Path,
+    title: str,
+    content: str,
+    action: DocumentAction,
+    event: FactionEventKind,
+    restored_from: Optional[int] = None,
+) -> None:
+    """Give an existing document a new title and body, with its version."""
+    new_name = normalize(title)
     if not new_name:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -447,33 +540,41 @@ def update_document(
             status_code=status.HTTP_400_BAD_REQUEST, detail="The title is too long"
         )
 
+    document, old_text = _tracked(db, faction_id, path)
     target = path.with_name(f"{new_name}.md")
-    text = f"# {doc_info.title}\n\n{doc_info.content}"
+    if target != path:
+        doc_crud.forget_live(db, faction_id, new_name)
+    doc_crud.add_version(
+        db, document, action, title, content, author=user, restored_from=restored_from
+    )
+    document.doc_name = new_name
+    document.title = title[:200]
+    faction_event.record(
+        db,
+        faction_id,
+        event,
+        actor=user,
+        target_name=title,
+        # the version brought back
+        detail=str(restored_from) if restored_from else None,
+    )
+
     try:
-        if target == path:
-            # Replace atomically: a crash must not leave half a document.
-            tmp = path.with_name(f".{path.name}.tmp")
-            tmp.write_text(text, encoding="utf-8")
-            tmp.replace(path)
-        else:
-            with target.open("x", encoding="utf-8") as f:
-                f.write(text)
-            path.unlink()
+        _replace_file(path, target, file_text(title, content))
     except FileExistsError:
+        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="A document with this title already exists",
         )
     except OSError:
+        db.rollback()
         logger.exception("Could not save document %s", path)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not save the document",
         )
-    _record_document_event(
-        db, current_user, FactionEventKind.DOCUMENT_UPDATED, doc_info.title
-    )
-    return doc_info
+    _commit_or_undo(db, lambda: _replace_file(target, path, old_text))
 
 
 @router.delete(
@@ -491,21 +592,309 @@ def delete_document(
     )
     folder = _faction_folder(db, faction_id)
     path = _document_path(*FACTION_DOCS, folder.name, doc_name=doc_name)
-    title = _title_of(path) if path.is_file() else doc_name
+    if not path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
+        )
+    # Recorded first: a document deleted is kept in its history
+    document, text = _tracked(db, faction_id, path)
+    doc_crud.mark_deleted(db, document, current_user)
+    faction_event.record(
+        db,
+        faction_id,
+        FactionEventKind.DOCUMENT_DELETED,
+        actor=current_user,
+        target_name=document.title,
+    )
     try:
         path.unlink()
     except FileNotFoundError:
+        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
         )
     except OSError:
+        db.rollback()
         logger.exception("Could not delete document %s", path)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not delete the document",
         )
-    _record_document_event(db, current_user, FactionEventKind.DOCUMENT_DELETED, title)
+    _commit_or_undo(db, lambda: path.write_text(text, encoding="utf-8"))
     return None
+
+
+# --- History -----------------------------------------------------------------
+
+
+class VersionSummary(BaseModel):
+    number: int
+    action: str
+    restored_from: Optional[int]
+    title: str
+    author_name: Optional[str]
+    created_at: UTCDatetime
+
+
+class VersionOut(VersionSummary):
+    content: str
+
+
+class DiffLine(BaseModel):
+    op: Literal["equal", "delete", "insert"]
+    text: str
+
+
+class VersionDiff(BaseModel):
+    """What changed from version `against` (None: nothing before) to `number`."""
+
+    number: int
+    against: Optional[int]
+    lines: list[DiffLine]
+
+
+class DeletedDocument(BaseModel):
+    document_id: int
+    doc_name: str
+    title: str
+    deleted_at: Optional[UTCDatetime]
+    deleted_by_name: Optional[str]
+
+
+class DocumentHistory(BaseModel):
+    doc_name: str
+    title: str
+    versions: list[VersionSummary]
+
+
+def _check_member(user: User, faction_id: int) -> None:
+    """The history is the faction's own: a version taken off the public
+    document on purpose must not stay readable by everybody."""
+    if user.faction_id != faction_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the faction's members can read its document history",
+        )
+
+
+def _history_of(
+    db: Session, faction_id: int, doc_name: str, user: User
+) -> tuple[FactionDocument, Path]:
+    """The history row and file of a faction's current document, for one
+    of its members (an untracked document gets its first version here)."""
+    _check_member(user, faction_id)
+    folder = _faction_folder(db, faction_id)
+    path = _document_path(*FACTION_DOCS, folder.name, doc_name=doc_name)
+    if not path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
+        )
+    document, _ = _tracked(db, faction_id, path)
+    return document, path
+
+
+def _version_of(db: Session, document: FactionDocument, number: int):
+    version = doc_crud.get_version(db, document, number)
+    if version is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Version not found"
+        )
+    return version
+
+
+@router.get("/faction/{faction_id}/{doc_name}/versions", response_model=DocumentHistory)
+def list_document_versions(
+    faction_id: int,
+    doc_name: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The versions of a faction document, newest first (members only)."""
+    document, _ = _history_of(db, faction_id, doc_name, current_user)
+    versions = doc_crud.list_versions(db, document)
+    db.commit()  # keeps the first version of a document seen for the first time
+    return DocumentHistory(
+        doc_name=document.doc_name,
+        title=document.title,
+        versions=[
+            VersionSummary.model_validate(v, from_attributes=True) for v in versions
+        ],
+    )
+
+
+@router.get(
+    "/faction/{faction_id}/{doc_name}/versions/{number}", response_model=VersionOut
+)
+def get_document_version(
+    faction_id: int,
+    doc_name: str,
+    number: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """One version of a faction document, with its body (members only)."""
+    document, _ = _history_of(db, faction_id, doc_name, current_user)
+    version = _version_of(db, document, number)
+    out = VersionOut.model_validate(version, from_attributes=True)
+    db.commit()
+    return out
+
+
+@router.get(
+    "/faction/{faction_id}/{doc_name}/versions/{number}/diff",
+    response_model=VersionDiff,
+)
+def diff_document_version(
+    faction_id: int,
+    doc_name: str,
+    number: int,
+    against: Optional[int] = Query(None, ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """What a version changed, line by line, from the one before it (or
+    from version `against`). Members only."""
+    document, _ = _history_of(db, faction_id, doc_name, current_user)
+    version = _version_of(db, document, number)
+    if against is None and number > 1:
+        against = number - 1
+    old = _version_of(db, document, against) if against else None
+    lines = doc_crud.diff_lines(
+        file_text(old.title, old.content) if old else "",
+        file_text(version.title, version.content),
+    )
+    db.commit()
+    return VersionDiff(
+        number=number,
+        against=against,
+        lines=[DiffLine(op=op, text=text) for op, text in lines],
+    )
+
+
+@router.post(
+    "/faction/{faction_id}/{doc_name}/versions/{number}/restore",
+    response_model=DocSummary,
+)
+def restore_document_version(
+    faction_id: int,
+    doc_name: str,
+    number: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Make a former version the current text again. Nothing is lost: the
+    restore is a new version, after the one it replaces."""
+    check_faction_permission(
+        current_user, FactionPermission.MANAGE_DOCS, target_faction_id=faction_id
+    )
+    document, path = _history_of(db, faction_id, doc_name, current_user)
+    version = _version_of(db, document, number)
+    last = doc_crud.latest_version(db, document)
+    if last and (last.title, last.content) == (version.title, version.content):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This version is already the current text",
+        )
+    title, content = version.title, version.content
+    _rewrite(
+        db,
+        current_user,
+        faction_id,
+        path,
+        title,
+        content,
+        DocumentAction.RESTORED,
+        FactionEventKind.DOCUMENT_RESTORED,
+        restored_from=number,
+    )
+    return DocSummary(doc_name=normalize(title), title=title)
+
+
+@router.get("/deleted/faction/{faction_id}", response_model=list[DeletedDocument])
+def list_deleted_documents(
+    faction_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The faction's deleted documents, last deleted first (members only)."""
+    _check_member(current_user, faction_id)
+    return doc_crud.list_deleted(db, faction_id)
+
+
+@router.post(
+    "/deleted/faction/{faction_id}/{document_id}/restore",
+    response_model=DocSummary,
+)
+def restore_deleted_document(
+    faction_id: int,
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Bring back a deleted document, as its last version."""
+    check_faction_permission(
+        current_user, FactionPermission.MANAGE_DOCS, target_faction_id=faction_id
+    )
+    folder = _faction_folder(db, faction_id)
+    document = doc_crud.get_deleted(db, faction_id, document_id)
+    last = doc_crud.latest_version(db, document) if document else None
+    if document is None or last is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
+        )
+    path = _document_path(*FACTION_DOCS, folder.name, doc_name=document.doc_name)
+    if path.exists() or doc_crud.live_document(db, faction_id, document.doc_name):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A document with this title already exists",
+        )
+    if path.parent.is_dir():
+        if sum(1 for _ in path.parent.glob("*.md")) >= MAX_DOCUMENTS_PER_FACTION:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"A faction can have at most {MAX_DOCUMENTS_PER_FACTION} documents",
+            )
+
+    document.deleted_at = None
+    document.deleted_by_name = None
+    doc_crud.add_version(
+        db,
+        document,
+        DocumentAction.RESTORED,
+        last.title,
+        last.content,
+        author=current_user,
+        restored_from=last.number,
+    )
+    faction_event.record(
+        db,
+        faction_id,
+        FactionEventKind.DOCUMENT_RESTORED,
+        actor=current_user,
+        target_name=last.title,
+    )
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8") as f:
+            f.write(file_text(last.title, last.content))
+    except FileExistsError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A document with this title already exists",
+        )
+    except OSError:
+        db.rollback()
+        logger.exception("Could not restore document %s", path)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not save the document",
+        )
+    _commit_or_undo(db, path.unlink)
+    return DocSummary(doc_name=document.doc_name, title=last.title)
 
 
 def _read_document(path: Path) -> DocBase:
