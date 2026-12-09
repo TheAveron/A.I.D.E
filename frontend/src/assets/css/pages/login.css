@@ -72,3 +72,12 @@
     margin-top: 1rem;
     color: var(--muted);
 }
+
+.discord-signup-title {
+    font-size: 1.4rem;
+    margin: 0 0 0.5rem;
+}
+
+.discord-signup-error {
+    color: var(--danger);
+}

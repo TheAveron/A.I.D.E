@@ -93,16 +93,16 @@ def _linked(env):
 
 
 def test_nothing_works_without_https_or_settings(denv, monkeypatch):
-    assert denv.web.get("/auth/discord/enabled").json() == {"enabled": True}
+    assert denv.web.get("/auth/discord/enabled").json()["enabled"] is True
     monkeypatch.setattr(settings, "SITE_URL", "http://aide.example")
-    assert denv.web.get("/auth/discord/enabled").json() == {"enabled": False}
+    assert denv.web.get("/auth/discord/enabled").json()["enabled"] is False
     assert denv.web.get("/auth/discord/login").status_code == 404
     assert _start_link(denv).status_code == 404
     # Development, on the machine itself
     monkeypatch.setattr(settings, "SITE_URL", "http://localhost:5173")
-    assert denv.web.get("/auth/discord/enabled").json() == {"enabled": True}
+    assert denv.web.get("/auth/discord/enabled").json()["enabled"] is True
     monkeypatch.setattr(settings, "SITE_URL", "http://localhost.evil.example")
-    assert denv.web.get("/auth/discord/enabled").json() == {"enabled": False}
+    assert denv.web.get("/auth/discord/enabled").json()["enabled"] is False
     monkeypatch.setattr(settings, "SITE_URL", SITE)
     monkeypatch.setattr(settings, "DISCORD_CLIENT_SECRET", "")
     assert denv.web.get("/auth/discord/login").status_code == 404

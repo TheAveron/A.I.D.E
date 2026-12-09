@@ -21,7 +21,8 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
 
     email: Mapped[str] = mapped_column(String(120), unique=True, nullable=True)
-    hashed_password: Mapped[str] = mapped_column(String(128), nullable=False)
+    # None for an account created with Discord, until a password is set
+    hashed_password: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
 
     # Declared by the player, never checked against the game: a label only
     mc_username: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
@@ -69,6 +70,10 @@ class User(Base):
         cascade="all, delete-orphan",
         lazy="selectin",
     )
+
+    @property
+    def has_password(self) -> bool:
+        return self.hashed_password is not None
 
     @property
     def global_role_names(self) -> list[str]:

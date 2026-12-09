@@ -45,6 +45,10 @@ SITE_URL = (
 ).rstrip("/")
 DISCORD_CLIENT_ID = (os.getenv("DISCORD_CLIENT_ID") or "").strip()
 DISCORD_CLIENT_SECRET = (os.getenv("DISCORD_CLIENT_SECRET") or "").strip()
+# Shared with the bot: creating an account with Discord asks Discord, with the
+# bot's token, whether the person is a member of the server
+DISCORD_BOT_TOKEN = (os.getenv("DISCORD_BOT_TOKEN") or "").strip()
+DISCORD_GUILD_ID = (os.getenv("DISCORD_GUILD_ID") or "").strip()
 
 
 def discord_login_enabled() -> bool:
@@ -55,4 +59,13 @@ def discord_login_enabled() -> bool:
     # plain HTTP only for a site on the developer's own machine
     return SITE_URL.startswith("https://") or SITE_URL.startswith(
         ("http://localhost:", "http://127.0.0.1:")
+    )
+
+
+def discord_signup_enabled() -> bool:
+    """Whether a member of the Discord server can create an account with it."""
+    return (
+        discord_login_enabled()
+        and bool(DISCORD_BOT_TOKEN)
+        and DISCORD_GUILD_ID.isdigit()
     )

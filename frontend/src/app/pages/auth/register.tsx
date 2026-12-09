@@ -1,11 +1,14 @@
 import { Link } from "react-router";
 
+import { useDiscordOffer } from "../../hooks/discord/discord";
 import { useRegister } from "../../hooks/users/auth";
 
 import logo from "../../../assets/images/CC_logo.png";
+import "../../../assets/css/pages/login.css";
 
 function Register() {
     const { form, loading, message, onSubmit } = useRegister();
+    const discordSignup = useDiscordOffer().signup;
 
     const {
         register,
@@ -95,6 +98,19 @@ function Register() {
                                 />
                                 <Link to="../login">Déjà un compte ?</Link>
                             </div>
+                            {discordSignup && (
+                                <div className="login-discord">
+                                    <span>ou</span>
+                                    {/* Same trip as logging in: an unknown
+                                        Discord account gets the signup page */}
+                                    <a
+                                        className="button button-quiet"
+                                        href="/auth/discord/login"
+                                    >
+                                        Créer un compte avec Discord
+                                    </a>
+                                </div>
+                            )}
                         </div>
                     </form>
                 </section>
