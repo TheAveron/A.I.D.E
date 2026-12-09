@@ -36,3 +36,23 @@ SCHEMATICS_DIR = Path(
     os.getenv("SCHEMATICS_DIR")
     or Path(__file__).resolve().parent.parent.parent / "uploads" / "schematics"
 )
+
+# Logging in with Discord (OAuth2, see the README, "Bot Discord"). The public
+# address of the site gives Discord's redirect address; it must be HTTPS,
+# except on the developer's machine (http://localhost:5173).
+SITE_URL = (
+    os.getenv("AIDE_SITE_URL") or "https://cubecrusader.serveminecraft.net"
+).rstrip("/")
+DISCORD_CLIENT_ID = (os.getenv("DISCORD_CLIENT_ID") or "").strip()
+DISCORD_CLIENT_SECRET = (os.getenv("DISCORD_CLIENT_SECRET") or "").strip()
+
+
+def discord_login_enabled() -> bool:
+    """Whether the site offers to link an account and log in with Discord."""
+    if not (DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET):
+        return False
+    # Without HTTPS the code Discord sends back would travel in the clear;
+    # plain HTTP only for a site on the developer's own machine
+    return SITE_URL.startswith("https://") or SITE_URL.startswith(
+        ("http://localhost:", "http://127.0.0.1:")
+    )

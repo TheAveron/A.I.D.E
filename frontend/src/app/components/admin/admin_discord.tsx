@@ -43,14 +43,14 @@ export default function AdminDiscord() {
                 <p className="admin-note">
                     Choisissez le salon où le site publie chaque type de
                     message. Un type désactivé ne publie rien, et rien ne
-                    s&apos;accumule en attendant : le réactiver ne republie
-                    pas le passé.
+                    s&apos;accumule en attendant : le réactiver ne republie pas
+                    le passé.
                 </p>
                 {settings.channels.length === 0 && (
                     <p className="discord-empty">
-                        Aucun salon connu pour l&apos;instant : le bot
-                        transmet la liste des salons du serveur Discord dès
-                        qu&apos;il est connecté.
+                        Aucun salon connu pour l&apos;instant : le bot transmet
+                        la liste des salons du serveur Discord dès qu&apos;il
+                        est connecté.
                     </p>
                 )}
                 {message && (
@@ -104,15 +104,15 @@ function BotStatus({ settings }: { settings: DiscordSettingsType }) {
                 {bot.last_seen_at && (
                     <span className="admin-note">
                         {" "}
-                        · dernière activité le {formatDateTime(bot.last_seen_at)}
+                        · dernière activité le{" "}
+                        {formatDateTime(bot.last_seen_at)}
                     </span>
                 )}
             </p>
             {!bot.last_seen_at && (
                 <p className="admin-note">
                     Le bot n&apos;a encore jamais été lancé. Les messages
-                    l&apos;attendent : il les publiera à son premier
-                    démarrage.
+                    l&apos;attendent : il les publiera à son premier démarrage.
                 </p>
             )}
             <p>
@@ -324,8 +324,8 @@ function Failures({
         <div className="snippet-container">
             <h2>Messages en échec</h2>
             <p className="admin-note">
-                Le bot a abandonné ces messages après plusieurs essais.
-                Corrigez la cause (salon supprimé, permissions du bot), puis
+                Le bot a abandonné ces messages après plusieurs essais. Corrigez
+                la cause (salon supprimé, permissions du bot), puis
                 renvoyez-les.
             </p>
             <div className="table-container">
@@ -336,9 +336,7 @@ function Failures({
                             <th scope="col">Type</th>
                             <th scope="col">Message</th>
                             <th scope="col">Erreur</th>
-                            <th scope="col">
-                                Action
-                            </th>
+                            <th scope="col">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -421,8 +419,8 @@ function FactionChannels({
             <p className="admin-note">
                 Attribuez à une faction son salon d&apos;annonces, après en
                 avoir réglé l&apos;accès sur Discord. Ceux qui écrivent les
-                annonces de la faction choisissent ensuite, sur sa page, de
-                les y publier. Un salon ne sert qu&apos;à une faction.
+                annonces de la faction choisissent ensuite, sur sa page, de les
+                y publier. Un salon ne sert qu&apos;à une faction.
             </p>
             {settings.factions.length === 0 ? (
                 <p className="empty-state">Aucune faction approuvée.</p>
@@ -452,7 +450,9 @@ function FactionChannels({
                                                 give(f, e.target.value)
                                             }
                                         >
-                                            <option value="">Aucun salon</option>
+                                            <option value="">
+                                                Aucun salon
+                                            </option>
                                             <ChannelOptions
                                                 channels={settings.channels}
                                                 taken={usedBy(f)}

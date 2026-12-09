@@ -1,6 +1,7 @@
 import PageHeader from "../../components/common/page_header";
 import { LeaveFactionButton } from "../../components/factions/leavefaction";
 import ChangePassword from "../../components/users/change_password";
+import DiscordAccount from "../../components/users/discord_account";
 import LogoutAll from "../../components/users/logout_all";
 import PreferencesPanel from "../../components/users/preferences_panel";
 import ProfileEditor from "../../components/users/profile_editor";
@@ -35,6 +36,7 @@ export default function SettingsPage() {
             <ProfileEditor user={user} onSaved={refresh} />
             <PreferencesPanel />
             <ChangePassword />
+            <DiscordAccount />
             <LogoutAll />
             <LeaveFactionButton />
         </div>

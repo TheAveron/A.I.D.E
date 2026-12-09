@@ -82,6 +82,10 @@ services:
       AIDE_DATABASE_INI: /tmp/aide/database.ini
       SCHEMATICS_DIR: /srv/data/schematics
       AIDE_BACKUP_DIR: /srv/backups
+      # Logging in with Discord (optional, see the README)
+      AIDE_SITE_URL: https://${AIDE_DOMAIN:-cubecrusader.serveminecraft.net}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
       # Trust X-Forwarded-For from any address: the backend publishes no port,
       # so only Caddy, on the compose network, can reach it.
       FORWARDED_ALLOW_IPS: "*"

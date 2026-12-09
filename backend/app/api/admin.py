@@ -17,8 +17,8 @@ from ..core import hash_password, require_global_role
 from ..crud import audit
 from ..crud import faction as faction_crud
 from ..crud.notification import notify
-from ..database import (AuditLog, Faction, GlobalRole, GlobalRoleName, Offer,
-                        Role, Schematic, User, get_db)
+from ..database import (AuditLog, DiscordAccount, Faction, GlobalRole,
+                        GlobalRoleName, Offer, Role, Schematic, User, get_db)
 from ..database.clock import utcnow
 from ..misc import OfferStatus
 from ..schemas import (AdminFactionOut, AdminPasswordReset, AdminUserOut,
@@ -74,7 +74,12 @@ def read_audit(
     return query.order_by(AuditLog.log_id.desc()).offset(skip).limit(limit).all()
 
 
-def _user_out(user: User, faction_names: dict, role_names: dict) -> AdminUserOut:
+def _user_out(
+    user: User,
+    faction_names: dict,
+    role_names: dict,
+    discord_names: Optional[dict] = None,
+) -> AdminUserOut:
     return AdminUserOut(
         user_id=user.user_id,
         username=user.username,
@@ -84,6 +89,7 @@ def _user_out(user: User, faction_names: dict, role_names: dict) -> AdminUserOut
         role_id=user.role_id,
         role_name=role_names.get(user.role_id),
         global_roles=user.global_role_names,
+        discord_username=(discord_names or {}).get(user.user_id),
         created_at=user.created_at,
     )
 
@@ -127,7 +133,13 @@ def search_users(
             Role.role_id.in_({u.role_id for u in users if u.role_id})
         )
     }
-    return [_user_out(u, faction_names, role_names) for u in users]
+    discord_names = {
+        uid: name
+        for uid, name in db.query(
+            DiscordAccount.user_id, DiscordAccount.discord_username
+        ).filter(DiscordAccount.user_id.in_([u.user_id for u in users]))
+    }
+    return [_user_out(u, faction_names, role_names, discord_names) for u in users]
 
 
 def _target_user(db: Session, user_id: int) -> User:
@@ -157,6 +169,38 @@ def reset_password(
         "password_reset",
         "Un administrateur a réinitialisé votre mot de passe : changez-le dès "
         "votre connexion.",
+        "/parametres",
+    )
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/users/{user_id}/discord", status_code=status.HTTP_204_NO_CONTENT)
+def unlink_discord(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(_admin_only),
+):
+    """Unlink a player's Discord account (lost or stolen Discord account)."""
+    user = _target_user(db, user_id)
+    link = db.get(DiscordAccount, user.user_id)
+    if link is None:
+        raise HTTPException(status_code=404, detail="No Discord account linked")
+    audit.record(
+        db,
+        admin,
+        audit.AuditAction.DISCORD_UNLINKED,
+        "user",
+        user.user_id,
+        user.username,
+        link.discord_username,
+    )
+    db.delete(link)
+    notify(
+        db,
+        user.user_id,
+        "discord_account",
+        "Un administrateur a délié le compte Discord de votre compte.",
         "/parametres",
     )
     db.commit()
