@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 from pathlib import Path
 from typing import Callable, Literal, Optional
@@ -328,7 +329,14 @@ def _commit_or_undo(db: Session, undo: Callable[[], object]) -> None:
 def _replace_file(path: Path, target: Path, text: str) -> None:
     """Write `text` at `target`, `path` being the document's current file
     (removed when the two differ: a new title renames the file)."""
-    if target == path:
+    # Both come from normalized names, but check again where the file is
+    # written: nothing outside DOCS_DIR, whatever the name holds.
+    root = os.path.realpath(DOCS_DIR)
+    real_target = os.path.realpath(target)
+    if not real_target.startswith(root + os.sep):
+        raise OSError("Document path outside the documents folder")
+    target = Path(real_target)
+    if target == path.resolve():
         # Replace atomically: a crash must not leave half a document.
         tmp = path.with_name(f".{path.name}.tmp")
         tmp.write_text(text, encoding="utf-8")
