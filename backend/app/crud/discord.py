@@ -95,9 +95,18 @@ def feed_channel(db: Session, feed: DiscordFeed) -> Optional[str]:
     return row.channel_id
 
 
+def _posting_row(db: Session, faction_id: int) -> Optional[DiscordFactionChannel]:
+    """The Discord settings of a faction, or None while it waits for the
+    staff's approval: an unapproved faction posts nothing on Discord."""
+    faction = db.get(Faction, faction_id)
+    if faction is None or not faction.is_approved:
+        return None
+    return db.get(DiscordFactionChannel, faction_id)
+
+
 def faction_channel(db: Session, faction_id: int) -> Optional[str]:
     """The channel of a faction's announcements, or None when it is off."""
-    row = db.get(DiscordFactionChannel, faction_id)
+    row = _posting_row(db, faction_id)
     if row is None or not row.enabled or not row.channel_id:
         return None
     return row.channel_id
@@ -800,7 +809,7 @@ def faction_event_recorded(db: Session, event: FactionEvent) -> Optional[Discord
     if event.restricted:
         return None
     group = journal_group_of(event.kind)
-    row = db.get(DiscordFactionChannel, event.faction_id)
+    row = _posting_row(db, event.faction_id)
     if (
         group is None
         or row is None
@@ -878,7 +887,7 @@ def join_request_created(
 ) -> Optional[DiscordOutbox]:
     """A new join request on the faction's channel, with the buttons to
     answer it (the bot checks the rights of whoever clicks)."""
-    row = db.get(DiscordFactionChannel, faction.faction_id)
+    row = _posting_row(db, faction.faction_id)
     if (
         row is None
         or not row.channel_id

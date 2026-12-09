@@ -13,6 +13,10 @@ export function useTrainRights() {
     const factionId =
         role?.manage_trains && user?.faction_id ? user.faction_id : null;
 
+    // The faction that may receive new trains and lines: once the staff
+    // approved it (crud/train._owner_faction); what it owns stays manageable
+    const ownerFactionId = user?.faction_approved === false ? null : factionId;
+
     const canManage = (train: TrainType): boolean =>
         isTrainAdmin ||
         (!!user && train.owner_user_id === user.user_id) ||
@@ -23,6 +27,7 @@ export function useTrainRights() {
         isTrainAdmin,
         // The faction whose trains and lines the user can manage, if any
         factionId,
+        ownerFactionId,
         canManage,
         loading: userLoading || roleLoading,
     };

@@ -18,6 +18,7 @@ from ..crud import discord as crud
 from ..crud import faction as faction_crud
 from ..database import (DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
                         Faction, GlobalRoleName, User, get_db)
+from ..misc import check_faction_approved
 from ..schemas import (DiscordBotOut, DiscordChannelOut,
                        DiscordFactionChannelOut, DiscordFactionChannelUpdate,
                        DiscordFactionEnabled, DiscordFactionJournal,
@@ -167,6 +168,8 @@ def update_faction_channel(
     """Give a faction its announcement channel, or take it back. Posting
     stays off until the faction switches it on."""
     faction = _faction_or_404(db, faction_id)
+    if body.channel_id:
+        check_faction_approved(faction)
     row = crud.set_faction_channel(db, faction, body.channel_id, admin)
     names = _channel_names(db)
     audit.record(
@@ -204,6 +207,8 @@ def switch_faction_channel(
     """Post the faction's next announcements on its channel, or stop."""
     faction = _faction_or_404(db, faction_id)
     _check_faction_rights(current_user, faction_id)
+    if body.enabled:
+        check_faction_approved(faction)
     crud.set_faction_enabled(db, faction, body.enabled, current_user)
     if not announcement_crud.is_faction_announcer(current_user, faction_id):
         # Staff acting for the faction
@@ -230,6 +235,8 @@ def set_faction_journal(
     """Post groups of the faction's activity feed on its channel, or stop."""
     faction = _faction_or_404(db, faction_id)
     _check_faction_rights(current_user, faction_id)
+    if body.groups:
+        check_faction_approved(faction)
     row = crud.set_faction_journal(db, faction, body.groups, body.private, current_user)
     if not announcement_crud.is_faction_announcer(current_user, faction_id):
         # Staff acting for the faction (switching off only)
@@ -255,6 +262,7 @@ def send_faction_test(
     """Post a test message on the faction's channel (even if posting is off)."""
     faction = _faction_or_404(db, faction_id)
     _check_faction_rights(current_user, faction_id)
+    check_faction_approved(faction)
     crud.post_faction_test_message(db, faction, current_user)
     db.commit()
     return {"detail": "Queued"}

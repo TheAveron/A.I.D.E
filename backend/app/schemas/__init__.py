@@ -19,8 +19,8 @@ from .faction_event import FactionEventOut
 from .faction_member import (FactionMemberBase, FactionMemberCreate,
                              FactionMemberOut)
 from .faction_role import RoleBase, RoleCreate, RoleOut, RoleUpdate
-from .factions import (FactionBase, FactionCreate, FactionOut, FactionUpdate,
-                       LeadershipTransfer)
+from .factions import (FactionApprovalOut, FactionBase, FactionCreate,
+                       FactionOut, FactionUpdate, LeadershipTransfer)
 from .global_role import GlobalRoleOut
 from .join_request import JoinRequestCreate, JoinRequestOut
 from .line_notice import LineNoticeCreate, LineNoticeOut, LineNoticeUpdate

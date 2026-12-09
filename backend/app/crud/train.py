@@ -23,7 +23,8 @@ from ..database import (Faction, GlobalRoleName, Line, LineStop, Station,
                         Train, TrainHistory, User)
 from ..database.clock import utcnow
 from ..database.models.train import MAINTENANCE_LINE
-from ..misc import FactionPermission, TrainAction, check_faction_permission
+from ..misc import (FactionPermission, TrainAction, check_faction_approved,
+                    check_faction_permission)
 from ..schemas import (LineCreate, LineUpdate, StopsUpdate, TrainCreate,
                        TrainUpdate)
 
@@ -64,6 +65,18 @@ def _live_faction(db: Session, faction_id: int) -> Faction:
     return faction
 
 
+def _owner_faction(
+    db: Session, faction_id: int, current: Optional[int] = None
+) -> Faction:
+    """A faction about to own a line or a train: it must exist and be
+    approved by the staff (for everybody, train admins included). What it
+    already owns stays its own (`current`: the present owner)."""
+    faction = _live_faction(db, faction_id)
+    if faction_id != current:
+        check_faction_approved(faction)
+    return faction
+
+
 # ---- lines ----
 
 
@@ -96,7 +109,7 @@ def create_line(db: Session, user: User, data: LineCreate) -> Line:
     if owner_id is None and not admin:
         owner_id = user.faction_id
     if owner_id is not None:
-        _live_faction(db, owner_id)
+        _owner_faction(db, owner_id)
     if not admin and not holds_manage_trains(user, owner_id):
         raise _error(
             status.HTTP_403_FORBIDDEN,
@@ -130,7 +143,7 @@ def update_line(db: Session, user: User, line: Line, data: LineUpdate) -> Line:
                 "Only a train admin can hand a line over to another faction",
             )
         if changes["owner_faction_id"] is not None:
-            _live_faction(db, changes["owner_faction_id"])
+            _owner_faction(db, changes["owner_faction_id"], line.owner_faction_id)
     for field, value in changes.items():
         setattr(line, field, value)
     db.commit()
@@ -344,6 +357,7 @@ def _resolve_new_owner(
     user: User,
     owner_user_id: Optional[int],
     owner_faction_id: Optional[int],
+    current_faction_id: Optional[int] = None,
 ) -> tuple[Optional[int], Optional[int]]:
     """Check that `user` may register / hand a train to this owner.
 
@@ -353,7 +367,7 @@ def _resolve_new_owner(
     """
     admin = is_train_admin(user)
     if owner_faction_id is not None:
-        _live_faction(db, owner_faction_id)
+        _owner_faction(db, owner_faction_id, current_faction_id)
         if not admin and not holds_manage_trains(user, owner_faction_id):
             raise _error(
                 status.HTTP_403_FORBIDDEN,
@@ -469,6 +483,7 @@ def update_train(db: Session, user: User, train: Train, data: TrainUpdate) -> Tr
             user,
             changes.get("owner_user_id"),
             changes.get("owner_faction_id"),
+            train.owner_faction_id,
         )
         if "owner_user_id" in changes and "owner_faction_id" in changes:
             if owner_user_id is None and owner_faction_id is None:

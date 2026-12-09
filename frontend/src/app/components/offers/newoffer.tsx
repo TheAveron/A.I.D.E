@@ -6,6 +6,8 @@ import { useCurrencies } from "../../hooks/currencies/currency_links";
 export function NewOffer({ onCreated }: { onCreated?: () => void }) {
     const { user } = useMe();
     const { role } = useRole(user?.role_id ?? null);
+    // A faction waiting for the staff's approval publishes nothing (API rule)
+    const approved = user?.faction_approved !== false;
 
     const {
         form,
@@ -137,13 +139,29 @@ export function NewOffer({ onCreated }: { onCreated?: () => void }) {
                                     <label>
                                         <input
                                             type="checkbox"
-                                            checked={forFaction}
+                                            checked={forFaction && approved}
+                                            disabled={!approved}
+                                            aria-describedby={
+                                                approved
+                                                    ? undefined
+                                                    : "offer-faction-pending"
+                                            }
                                             onChange={(e) =>
                                                 setForFaction(e.target.checked)
                                             }
                                         />
                                         Pour la faction
                                     </label>
+                                    {!approved && (
+                                        <p
+                                            id="offer-faction-pending"
+                                            className="pending-hint"
+                                        >
+                                            Votre faction attend l'approbation
+                                            de l'équipe : en attendant, vous
+                                            publiez en votre nom.
+                                        </p>
+                                    )}
                                 </div>
                             ) : (
                                 <></>

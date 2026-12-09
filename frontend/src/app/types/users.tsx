@@ -21,6 +21,9 @@ export interface UserType extends UserBase {
     // False for an account created with Discord, until a password is set
     // (only on /users/me)
     has_password?: boolean;
+    // False while the user's faction waits for (or lost) the staff's
+    // approval (only on /users/me)
+    faction_approved?: boolean;
 }
 
 export interface UserLoginForm extends UserBase {

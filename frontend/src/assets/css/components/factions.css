@@ -156,3 +156,58 @@
 .form-dialog form.info-row .button {
     align-self: flex-start;
 }
+
+/* A faction waiting for (or that lost) the staff's approval, on its own
+   page (components/factions/faction_approval_notice.tsx) */
+.approval-notice {
+    gap: 0.5rem;
+    margin: 1rem 0;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--pending-fg);
+    border-radius: 0.6rem;
+    background: var(--pending-bg);
+}
+
+/* Above the tabs, on the whole width of the dashboard grid */
+.information-container > .approval-notice {
+    grid-column: 1 / -1;
+}
+
+.approval-notice h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    color: var(--pending-fg);
+}
+
+.approval-notice h3 {
+    margin: 0 0 0.25rem;
+    font-size: 0.95rem;
+}
+
+.approval-notice p {
+    margin: 0;
+}
+
+.approval-notice-lists {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+}
+
+.approval-notice-lists > div {
+    flex: 1 1 16rem;
+}
+
+.approval-notice ul {
+    margin: 0;
+    padding-left: 1.25rem;
+    list-style: disc;
+}
+
+/* Why a faction action is off (unapproved faction), under its field */
+.pending-hint,
+.modal-field p.pending-hint {
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
