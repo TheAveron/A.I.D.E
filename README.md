@@ -8,7 +8,7 @@ A.I.D.E est une application web full-stack qui gère l'économie virtuelle d'un 
 
 - **Backend** : FastAPI + PostgreSQL (SQLAlchemy 2.1 avec le pilote psycopg 3, Alembic, authentification JWT)
 - **Frontend** : React 19 + TypeScript 6, React Router 8 (mode SPA) et Vite 8
-- **Déploiement** : le backend sert lui-même le frontend compilé, les cartes et la documentation ; chaque release GitHub fournit le build du frontend, installé par `scripts/deploy.bat` / `scripts/deploy.sh`
+- **Déploiement** : le backend sert lui-même le frontend compilé, les cartes et la documentation, derrière Caddy (HTTPS). Deux façons de l'installer : sous Windows, la release GitHub installée par `scripts/deploy.bat` (installation actuelle) ; sous Linux, Docker avec `compose.prod.yaml` (prêt, pas encore utilisé)
 
 ## Sommaire
 
@@ -74,9 +74,10 @@ A.I.D.E/
 
 ## Prérequis
 
-- Python 3.11 ou plus récent
+- Python 3.11 ou plus récent (la CI teste en 3.13, les images Docker utilisent 3.15)
 - Node.js 22.22 ou plus récent et npm (version utilisée pour les releases : `frontend/.nvmrc`, actuellement Node 26 LTS)
-- PostgreSQL
+- PostgreSQL (version 19 dans Docker et dans la CI). Le `pg_dump` des sauvegardes doit être de la même version majeure que le serveur, ou plus récent
+- Facultatif : Docker avec Compose, pour le [développement](#docker-développement) et les [tests](#tests) sans PostgreSQL local
 
 ## Installation
 
@@ -235,6 +236,18 @@ npm run lint
 
 ## Déploiement
 
+Deux installations de production sont possibles. Dans les deux cas, Caddy sert le site en HTTPS devant le backend, et le backend envoie la politique de sécurité du contenu (voir [Sécurité](#sécurité)).
+
+| | Windows (installation actuelle) | Docker sous Linux (prêt, pas encore utilisé) |
+|---|---|---|
+| Mise à jour | `scripts\deploy.bat` depuis une release GitHub | `git checkout vX.Y.Z` puis `docker compose ... up -d --build` |
+| Lancement | `scripts\start.bat` (Caddy, bot Discord, backend) | `compose.prod.yaml` (base, backend, bot, Caddy) |
+| Réglages | `backend/app/config/.env`, `database.ini`, `backend/bot/.env` | `.env.prod` |
+| HTTPS | `scripts/Caddyfile` (voir [HTTPS](#https)) | `docker/Caddyfile` |
+| Sauvegardes | `scripts\backup.bat` (tâche planifiée) | `scripts.backup` dans le conteneur (cron) |
+
+Les sections qui suivent décrivent l'installation Windows (les scripts `.sh` font de même sous Linux, hors Docker) ; Docker a sa propre section, [Docker (production, Linux)](#docker-production-linux).
+
 Une installation de production se met à jour à partir des **releases GitHub** : le code vient du tag de la release, le frontend déjà compilé vient du zip attaché à la release. La machine de déploiement n'a donc besoin ni de Node.js ni de npm.
 
 ### Publier une version
@@ -250,7 +263,22 @@ Suivez l'[installation](#installation) du backend (le frontend n'est pas nécess
 - dans `backend/app/config/.env`, mettez `ENV=production` (la liste CORS est alors vide, le frontend étant servi par le même domaine que l'API) et une `SECRET_KEY` longue et unique, jamais partagée ;
 - installez les outils clients de PostgreSQL : le déploiement sauvegarde la base avec `pg_dump`. Le script utilise, dans l'ordre : la variable d'environnement `PG_DUMP` (chemin complet de l'exécutable), le `PATH`, puis `C:\Program Files\PostgreSQL\*\bin` ;
 - créez `backend/documents/maps` et déposez-y les exports de carte (voir [Cartes](#cartes)) ;
-- installez Caddy, qui fournit le certificat HTTPS (voir [HTTPS](#https)). Les journaux du backend sont écrits dans `backend/logs/aide.log`.
+- installez Caddy, qui fournit le certificat HTTPS (voir [HTTPS](#https)). Les journaux du backend sont écrits dans `backend/logs/aide.log` ;
+- facultatif : le bot Discord (voir [Bot Discord](#bot-discord)), et les réglages ci-dessous dans `backend/app/config/.env`.
+
+| Variable | Rôle |
+|---|---|
+| `SECRET_KEY` | Obligatoire. Signe les sessions : longue, aléatoire, unique |
+| `ENV` | `production` sur le serveur (CORS fermé) ; `development` par défaut |
+| `SCHEMATICS_DIR` | Dossier des schematics envoyés par les joueurs. Par défaut `backend/uploads/schematics` ; de préférence hors du dépôt |
+| `AIDE_BACKUP_DIR` | Dossier des [sauvegardes automatiques](#sauvegardes-automatiques) |
+| `AIDE_SITE_URL` | Adresse publique du site (liens, connexion Discord). Par défaut `https://cubecrusader.serveminecraft.net` |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID` | [Connexion](#connexion-avec-discord) et [création de compte](#créer-un-compte-avec-discord) avec Discord |
+| `CSP_MODE` | `enforce` par défaut ; `report-only` ou `off` pour diagnostiquer une page cassée (voir [Sécurité](#sécurité)) |
+| `AIDE_INTERNAL_NETWORKS` | Réseaux, en plus de `127.0.0.1`, autorisés sur l'API interne du bot. Inutile sous Windows (réglé par `compose.prod.yaml` avec Docker) |
+| `PG_DUMP` | Chemin complet de `pg_dump`, s'il n'est pas trouvé tout seul |
+
+Les réglages du bot (`DISCORD_BOT_TOKEN`, `AIDE_BOT_API_KEY`, `DISCORD_ALERT_CHANNEL_ID`) vont dans `backend/bot/.env`, pas dans celui du site.
 
 ### Mettre à jour
 
@@ -274,7 +302,7 @@ Les scripts ne modifient rien tant que tout ce qui peut échouer n'a pas été v
 | 7 | `git checkout` du tag, `pip install`, `alembic upgrade head` | le script indique la sauvegarde |
 | 8 | Remplace `frontend/build` par le nouveau build (l'ancien reste dans `frontend/build.old`) | le script dit quoi faire |
 
-> **Scripts déplacés dans `scripts/`** (après la v1.8.0) : `deploy`, `start`, `backup` et le `Caddyfile` ne sont plus à la racine. Le premier déploiement d'une version qui les contient se lance encore avec l'ancien `deploy.bat` de la racine, qui disparaît ensuite. Une fois sur cette version, à faire une seule fois sur le serveur Windows :
+> **Scripts déplacés dans `scripts/`** (à partir de la v1.9.0) : `deploy`, `start`, `backup` et le `Caddyfile` ne sont plus à la racine. Le premier déploiement d'une version qui les contient se lance encore avec l'ancien `deploy.bat` de la racine, qui disparaît ensuite. Une fois sur cette version, à faire une seule fois sur le serveur Windows :
 >
 > - service Caddy (PowerShell administrateur) : `sc.exe config caddy binPath= "C:\caddy\caddy.exe run --config C:\chemin\vers\A.I.D.E\scripts\Caddyfile"`, puis `sc.exe stop caddy` et `sc.exe start caddy` ;
 > - tâche planifiée de sauvegarde : remplacer `backup.bat` par `scripts\backup.bat` dans la commande ;
@@ -300,11 +328,11 @@ Sous Windows, depuis la racine du dépôt (ou double-clic sur `scripts\start.bat
 scripts\start.bat
 ```
 
-Le script ne déploie rien : il vérifie que l'installation est complète (venv, `.env`, `database.ini`, `frontend/build`, `documents/maps`, `scripts/Caddyfile`), démarre Caddy s'il ne tourne pas encore (le service Windows `caddy` s'il existe, sinon `caddy.exe` dans une fenêtre à part), puis lance le backend dans la fenêtre du script. S'il manque quelque chose, ou si le port 80 ou 8000 est déjà occupé, il s'arrête en disant pourquoi.
+Le script ne déploie rien : il vérifie que l'installation est complète (venv, `.env`, `database.ini`, `frontend/build`, `documents/maps`, `scripts/Caddyfile`), démarre Caddy s'il ne tourne pas encore (le service Windows `caddy` s'il existe, sinon `caddy.exe` dans une fenêtre à part), lance le bot Discord dans une autre fenêtre s'il est configuré (`DISCORD_BOT_TOKEN` et `AIDE_BOT_API_KEY`), puis le backend dans la fenêtre du script. S'il manque quelque chose, ou si le port 80 ou 8000 est déjà occupé, il s'arrête en disant pourquoi.
 
-Pour arrêter le site : `Ctrl+C` dans la fenêtre du backend, puis fermez celle de Caddy (ou `sc.exe stop caddy`). Pour un déploiement, seul le backend doit être arrêté : Caddy peut continuer de tourner.
+Pour arrêter le site : `Ctrl+C` dans la fenêtre du backend, puis fermez celles du bot Discord et de Caddy (ou `sc.exe stop caddy`). Pour un déploiement, arrêtez le backend **et le bot**, qui utilisent le même venv (Windows refuse à `pip install` de remplacer un module chargé par un programme en marche) ; Caddy peut continuer de tourner.
 
-Sur Linux, depuis `backend/`, venv activé :
+Sur Linux sans Docker, depuis `backend/`, venv activé (et le bot, s'il est configuré : `python -m bot` dans un autre terminal) :
 
 ```bash
 fastapi run main.py --host 127.0.0.1
@@ -377,7 +405,7 @@ unmined-cli web render --world="chemin/du/monde" --output="backend/documents/map
 
 ### Docker (production, Linux)
 
-Pas encore utilisé : le serveur actuel tourne sous Windows avec `scripts/deploy.bat` et `scripts/start.bat`. `compose.prod.yaml` prépare un futur passage sous Linux : PostgreSQL, le backend (image `docker/Dockerfile`, qui contient le frontend compilé) et Caddy pour le HTTPS. Les migrations Alembic s'appliquent au démarrage du backend.
+Pas encore utilisé : le serveur actuel tourne sous Windows avec `scripts/deploy.bat` et `scripts/start.bat`. `compose.prod.yaml` prépare un futur passage sous Linux : PostgreSQL, le backend (image `docker/Dockerfile`, qui contient le frontend compilé), le bot Discord (même image, voir [Bot Discord](#bot-discord)) et Caddy pour le HTTPS (`docker/Caddyfile`). Les réglages, bot compris, sont tous dans `.env.prod` (modèle commenté : `.env.prod.example`) ; les conteneurs ignorent `backend/app/config/`. Les migrations Alembic s'appliquent au démarrage du backend.
 
 ```bash
 cp .env.prod.example .env.prod      # SECRET_KEY, POSTGRES_PASSWORD, domaine, dossiers
@@ -386,7 +414,7 @@ docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
 ```
 
 - **Ports** : seul Caddy est exposé (80 et 443). La base et le backend ne sont joignables que par le réseau interne du compose. Si la machine fait aussi tourner autre chose sur 80/443 (par exemple le panel d'administration Minecraft servi par Tailscale, qui n'est pas géré par ce dépôt), mettez dans `AIDE_BIND_IP` l'adresse locale de la machine : Caddy n'écoutera que sur celle-ci. Ce compose ne touche ni à Tailscale ni au panel.
-- **Sécurité** : réseau interne isolé pour la base (aucun accès à Internet ni depuis l'extérieur), conteneurs en lecture seule sauf leurs volumes, aucun privilège superflu (`cap_drop`, `no-new-privileges`), backend sous un utilisateur sans droits, limites de mémoire, de CPU et de processus pour ne pas gêner le serveur Minecraft, journaux Docker plafonnés. Caddy ajoute les en-têtes de sécurité et refuse les requêtes de plus de 10 Mo. Le backend envoie avec chaque page une politique de sécurité du contenu (CSP) stricte ; en cas de page cassée, `CSP_MODE=report-only` dans l'environnement (ou `app/config/.env`) la fait seulement signaler dans la console du navigateur, `CSP_MODE=off` la retire. Les images sont épinglées (version et empreinte), Dependabot propose les mises à jour.
+- **Sécurité** : réseau interne isolé pour la base (aucun accès à Internet ni depuis l'extérieur), conteneurs en lecture seule sauf leurs volumes, aucun privilège superflu (`cap_drop`, `no-new-privileges`), backend sous un utilisateur sans droits, limites de mémoire, de CPU et de processus pour ne pas gêner le serveur Minecraft, journaux Docker plafonnés. Caddy ajoute les en-têtes de sécurité et refuse les requêtes de plus de 10 Mo. La politique de sécurité du contenu (CSP) vient du backend, comme sous Windows (voir [Sécurité](#sécurité)) ; `.env.prod` ne transmet pas `CSP_MODE`, ajoutez `CSP_MODE: report-only` à l'`environment` du service `backend` pour la diagnostiquer. Les images sont épinglées (version et empreinte), Dependabot propose les mises à jour.
 - **Données** : la base, les documents des factions, les schematics, les journaux et les certificats de Caddy sont dans des volumes Docker (`docker volume ls`), conservés d'une mise à jour à l'autre. Les cartes (`AIDE_MAPS_DIR`) sont montées en lecture seule, jamais copiées dans l'image.
 - **Mettre à jour** : sauvegarde, `git checkout vX.Y.Z`, puis la même commande `up -d --build`. Pour revenir en arrière, restaurez la sauvegarde avant de relancer l'ancienne version. Si la version majeure de PostgreSQL change, la base doit être restaurée depuis la sauvegarde dans un volume neuf (même principe qu'en développement, voir [Docker (développement)](#docker-développement)) ; le `pg_dump` de l'image du backend suit la version du service `db`.
 - **Sauvegardes** : `docker compose -f compose.prod.yaml --env-file .env.prod exec -T backend python -m scripts.backup` écrit la base et les fichiers dans `AIDE_BACKUP_HOST_DIR`, avec la même rotation que `scripts/backup.sh`. À planifier avec cron.
@@ -559,6 +587,8 @@ La création par Discord compte dans la même limite que l'inscription classique
 ## Sécurité
 
 - Le site n'est servi qu'en HTTPS (Caddy, voir [HTTPS](#https)).
+- Le backend envoie avec chaque page une politique de sécurité du contenu (CSP) stricte (`backend/app/core/csp.py`), quelle que soit l'installation : seuls le site, Google Fonts, `data:` et `blob:` sont autorisés, et les scripts en ligne du build par leur empreinte. Si une page est cassée, `CSP_MODE=report-only` (dans `backend/app/config/.env` ou l'environnement) fait seulement signaler les blocages dans la console du navigateur, `CSP_MODE=off` retire la politique. Les cartes archivées (`/maps`) n'en reçoivent pas.
+- L'API interne du bot Discord (`/internal/...`) n'est jamais joignable d'Internet (voir [Bot Discord](#bot-discord)).
 - Les mots de passe sont hachés ; les sessions utilisent des JWT signés avec `SECRET_KEY`.
 - Seul un administrateur peut approuver une faction ou créer un compte administrateur (via le script en ligne de commande).
 - Un scan CodeQL et Dependabot tournent sur le dépôt.
