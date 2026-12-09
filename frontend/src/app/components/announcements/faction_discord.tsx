@@ -19,9 +19,8 @@ export default function FactionDiscord({ factionId }: { factionId: number }) {
     if (!channel.channel_id) {
         return (
             <p className="faction-discord admin-note">
-                Discord : aucun salon n&apos;est attribué à la faction. Un
-                admin Discord peut vous en attribuer un pour y publier vos
-                annonces.
+                Discord : aucun salon n&apos;est attribué à la faction. Un admin
+                Discord peut vous en attribuer un pour y publier vos annonces.
             </p>
         );
     }
@@ -82,7 +81,9 @@ export default function FactionDiscord({ factionId }: { factionId: number }) {
                     onClick={() =>
                         act(
                             () =>
-                                axios.post(`/discord/factions/${factionId}/test`),
+                                axios.post(
+                                    `/discord/factions/${factionId}/test`,
+                                ),
                             "✅ Message de test envoyé au bot",
                         )
                     }

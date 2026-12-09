@@ -18,6 +18,7 @@ class AuditAction(str, Enum):
     PASSWORD_RESET = "password_reset"
     USER_REMOVED_FROM_FACTION = "user_removed_from_faction"
     PROFILE_CLEARED = "profile_cleared"
+    DISCORD_UNLINKED = "discord_unlinked"
     FACTION_APPROVED = "faction_approved"
     FACTION_UNAPPROVED = "faction_unapproved"
     FACTION_DELETED = "faction_deleted"

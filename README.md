@@ -467,9 +467,28 @@ AIDE_SITE_URL=https://cubecrusader.serveminecraft.net
 
 Ensuite, sur le site, un admin donne le rôle **Admin Discord** à qui gérera le bot (onglet **Comptes** de l'administration). Être admin ne suffit pas. L'onglet **Discord** de l'administration montre l'état du bot. Il sert à choisir le salon de chaque publication, à attribuer à chaque faction son salon d'annonces et à envoyer un message de test. La faction active ensuite la publication depuis sa page, sous ses annonces. Qui peut lire chaque salon se règle sur Discord.
 
+### Connexion avec Discord
+
+Un joueur peut lier son compte du site à son compte Discord (Paramètres > Compte Discord, avec son mot de passe), puis se connecter avec le bouton « Se connecter avec Discord ». Le site ne reçoit de Discord que l'identifiant et le pseudo (portée `identify`), et ne garde aucun jeton Discord. Les comptes de l'équipe (admin, admin trains, admin monnaies, admin Discord) peuvent lier Discord mais se connectent toujours avec leur mot de passe. Si un joueur perd son compte Discord, un admin le délie depuis l'onglet Comptes et lui donne un nouveau mot de passe.
+
+Pour l'activer :
+
+1. Sur le portail, onglet **OAuth2** : ajoutez la redirection `https://cubecrusader.serveminecraft.net/auth/discord/callback` (le domaine du site, à l'identique), puis copiez le **Client ID** et le **Client Secret** (**Reset Secret**).
+2. Dans `backend/app/config/.env` (ou `.env.prod`) :
+
+   ```ini
+   DISCORD_CLIENT_ID=identifiant-client
+   DISCORD_CLIENT_SECRET=secret-client
+   AIDE_SITE_URL=https://cubecrusader.serveminecraft.net
+   ```
+
+3. Relancez le backend.
+
+**HTTPS obligatoire** : si `AIDE_SITE_URL` ne commence pas par `https://`, le site n'affiche ni le bouton ni la liaison (le code renvoyé par Discord circulerait en clair). Seule exception, une adresse locale (`http://localhost:...` ou `http://127.0.0.1:...`) pour le développement, avec la redirection correspondante ajoutée sur le portail. Le serveur Vite ne transmet pas ces adresses au backend : testez sur le site servi par le backend (`npm run build`).
+
 ### Bon à savoir
 
-- **Le jeton est un secret** : qui l'a parle au nom du bot. Il n'est jamais en base, ni affiché, ni écrit dans les journaux. En cas de fuite : **Reset Token** sur le portail, puis remplacez-le dans `.env` et relancez le bot.
+- **Le jeton et le secret client sont des secrets** : qui les a parle au nom du bot ou de l'application. Ils ne sont jamais en base, ni affichés, ni écrits dans les journaux. En cas de fuite : **Reset Token** (ou **Reset Secret**) sur le portail, puis remplacez-le dans `.env` et relancez le bot et le backend.
 - Le bot ne travaille que sur le serveur `DISCORD_GUILD_ID` : invité ailleurs, il en part.
 - Les mentions sont désactivées : un `@everyone` dans une annonce ou une offre ne notifie personne.
 - Un message refusé est réessayé avec un délai croissant (30 s, 1 min, 2 min... jusqu'à 1 h), puis abandonné après 8 essais, ou tout de suite si le salon n'existe plus ou si le bot n'a pas le droit d'y écrire. L'onglet Discord liste ces messages et permet de les renvoyer. Les messages publiés sont effacés de la file après 30 jours.

@@ -10,11 +10,11 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (admin, admin_market, announcements, auth, currencies,
-                     dashboard, discord, documentation, faction, global_roles,
-                     join_requests, line_notices, lines, map_overlay, network,
-                     notifications, offer, offer_history, offer_watches,
-                     preferences, role, schematics, search, stations, stats,
-                     trains, transactions, user)
+                     dashboard, discord, discord_auth, documentation, faction,
+                     global_roles, join_requests, line_notices, lines,
+                     map_overlay, network, notifications, offer, offer_history,
+                     offer_watches, preferences, role, schematics, search,
+                     stations, stats, trains, transactions, user)
 from app.core.csp import csp_headers
 from app.core.errors import register_error_handlers
 from app.core.logger import log_safe, setup_logger
@@ -85,6 +85,8 @@ _NOT_SPA_PREFIXES = tuple(
         app.openapi_url,
         "/maps",
         "/assets",
+        # Opened by the browser (to and back from Discord), answered by the API
+        "/auth/discord",
     )
     if p
 )
@@ -181,6 +183,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 
 app.include_router(auth.router)
+app.include_router(discord_auth.router)
 app.include_router(user.router)
 app.include_router(faction.router)
 app.include_router(role.router)

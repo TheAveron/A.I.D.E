@@ -21,6 +21,7 @@ export interface AdminUserType {
     role_id: number | null;
     role_name: string | null;
     global_roles: string[];
+    discord_username: string | null;
     created_at: string;
 }
 

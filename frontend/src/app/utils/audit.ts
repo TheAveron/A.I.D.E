@@ -5,6 +5,7 @@ export const AUDIT_LABELS: Record<string, string> = {
     password_reset: "Mot de passe réinitialisé",
     user_removed_from_faction: "Retiré d'une faction",
     profile_cleared: "Profil effacé",
+    discord_unlinked: "Discord délié d'un compte",
     faction_approved: "Faction approuvée",
     faction_unapproved: "Approbation retirée",
     faction_deleted: "Faction supprimée",

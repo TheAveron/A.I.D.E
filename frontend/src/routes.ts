@@ -11,6 +11,8 @@ const aideRoutes = [
 
     route("login", "./app/pages/auth/login.tsx"),
     route("register", "./app/pages/auth/register.tsx"),
+    // Back from Discord (the backend's /auth/discord/callback sends here)
+    route("connexion/discord", "./app/pages/auth/discord_login.tsx"),
 
     layout("./app/utils/requireauth.tsx", [
         route("contribuer", "./app/pages/contribution.tsx"),

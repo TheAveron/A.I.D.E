@@ -154,6 +154,20 @@ export default function AdminUsers() {
         );
     };
 
+    const unlinkDiscord = (user: AdminUserType) => {
+        if (
+            !window.confirm(
+                `Délier le compte Discord « ${user.discord_username} » de ${user.username} ? À faire si ce compte Discord est perdu ou volé.`,
+            )
+        ) {
+            return;
+        }
+        return run(
+            () => axios.delete(`/admin/users/${user.user_id}/discord`),
+            `✅ Discord délié du compte de ${user.username}`,
+        );
+    };
+
     return (
         <div className="snippet-container">
             <h2>Comptes</h2>
@@ -230,6 +244,15 @@ export default function AdminUsers() {
                                             {u.role_name && (
                                                 <small> ({u.role_name})</small>
                                             )}
+                                            {u.discord_username && (
+                                                <>
+                                                    <br />
+                                                    <small>
+                                                        Discord :{" "}
+                                                        {u.discord_username}
+                                                    </small>
+                                                </>
+                                            )}
                                         </td>
                                         <td>
                                             {GLOBAL_ROLES.map((r) => (
@@ -275,6 +298,19 @@ export default function AdminUsers() {
                                             >
                                                 Effacer le profil
                                             </button>{" "}
+                                            {u.discord_username && (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        className="button button-quiet button-danger"
+                                                        onClick={() =>
+                                                            unlinkDiscord(u)
+                                                        }
+                                                    >
+                                                        Délier Discord
+                                                    </button>{" "}
+                                                </>
+                                            )}
                                             {/* A leader hands over first (409) */}
                                             {u.faction_name &&
                                                 u.faction_name !==
