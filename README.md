@@ -490,6 +490,7 @@ Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au 
 | `/retour-normal <ligne>` | compte lié | Clôt les avis en cours de la ligne (mêmes droits que `/perturbation`) |
 | `/alerte ajouter <mot-clé> [type] [monnaie]`, `/alerte liste`, `/alerte supprimer <alerte>` | compte lié | Vos alertes sur les nouvelles offres, comme « Mes alertes » du marché (20 au plus) |
 | `/offre <type> <objet> <quantité> <prix> <monnaie> [au nom de] [jours]` | compte lié | Récapitulatif visible de vous seul, puis bouton **Publier** (5 minutes) : offre publique publiée avec les droits du compte lié (au nom de la faction : chef ou rôle « créer des offres ») |
+| Bouton **Accepter** sous une offre publique du salon des offres | compte lié | Visible de vous seul : pour vous ou pour votre faction (chef ou rôle « accepter des offres »), puis la quantité ; l'offre est acceptée avec les droits du compte lié, comme sur le site |
 | `/notification [type] [on\|off] [où]` | compte lié | Sans argument : vos réglages. Sinon active ou coupe un type de notification (ou toutes) en message privé, ou sur le site avec `où: site` |
 
 ### Notifications en message privé
