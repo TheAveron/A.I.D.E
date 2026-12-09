@@ -35,6 +35,10 @@ WHERE_CHOICES = [
     app_commands.Choice(name="En message privé Discord", value="discord"),
     app_commands.Choice(name="Sur le site", value="site"),
 ]
+OFFER_TYPE_CHOICES = [
+    app_commands.Choice(name="Vente", value="SELL"),
+    app_commands.Choice(name="Achat", value="BUY"),
+]
 SCOPE_CHOICES = [
     app_commands.Choice(name="Faction (la vôtre)", value="faction"),
     app_commands.Choice(name="Serveur (admins)", value="serveur"),
@@ -409,3 +413,69 @@ class SlashCommands:
                     ou.value if ou else "discord",
                 )
             await self._answer(interaction, reply)
+
+        alert_group = app_commands.Group(
+            name="alerte", description="Vos alertes sur les nouvelles offres du marché"
+        )
+
+        async def currency_autocomplete(
+            interaction: discord.Interaction, current: str
+        ) -> list[app_commands.Choice[str]]:
+            found = await self.run(commands.currency_choices, current)
+            return [app_commands.Choice(name=n, value=v) for n, v in found]
+
+        async def alert_autocomplete(
+            interaction: discord.Interaction, current: str
+        ) -> list[app_commands.Choice[str]]:
+            found = await self.run(commands.alert_choices, interaction.user.id, current)
+            return [app_commands.Choice(name=n, value=v) for n, v in found]
+
+        @alert_group.command(name="liste", description="Voir vos alertes")
+        async def alerte_liste(interaction: discord.Interaction) -> None:
+            reply = await self.run(
+                commands.alert_list, self.site_url, interaction.user.id
+            )
+            await self._answer(interaction, reply)
+
+        @alert_group.command(
+            name="ajouter",
+            description="Être prévenu quand une offre correspond à un mot-clé",
+        )
+        @app_commands.describe(
+            mot_cle="Mot cherché dans l'objet des offres (ex. : fer)",
+            type="Vente, achat, ou les deux (vide)",
+            monnaie="Seulement les offres dans cette monnaie (facultatif)",
+        )
+        @app_commands.choices(type=OFFER_TYPE_CHOICES)
+        @app_commands.autocomplete(monnaie=currency_autocomplete)
+        async def alerte_ajouter(
+            interaction: discord.Interaction,
+            mot_cle: app_commands.Range[str, 1, 100],
+            type: Optional[app_commands.Choice[str]] = None,
+            monnaie: Optional[app_commands.Range[str, 1, 100]] = None,
+        ) -> None:
+            reply = await self.run(
+                commands.alert_add,
+                self.site_url,
+                interaction.user.id,
+                mot_cle,
+                type.value if type else None,
+                monnaie,
+            )
+            await self._answer(interaction, reply)
+
+        @alert_group.command(
+            name="supprimer", description="Supprimer une de vos alertes"
+        )
+        @app_commands.describe(alerte="L'alerte à supprimer")
+        @app_commands.autocomplete(alerte=alert_autocomplete)
+        async def alerte_supprimer(
+            interaction: discord.Interaction,
+            alerte: app_commands.Range[str, 1, 20],
+        ) -> None:
+            reply = await self.run(
+                commands.alert_delete, self.site_url, interaction.user.id, alerte
+            )
+            await self._answer(interaction, reply)
+
+        tree.add_command(alert_group, guild=guild)

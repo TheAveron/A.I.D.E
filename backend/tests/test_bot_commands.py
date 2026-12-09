@@ -478,6 +478,7 @@ def test_the_commands_are_registered_on_the_server_only():
         "faction",
         "profil",
         "notification",
+        "alerte",
         "Ouvrir sur la carte",
     }
     assert tree.get_commands() == []  # nothing global

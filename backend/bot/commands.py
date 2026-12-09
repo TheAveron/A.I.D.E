@@ -23,16 +23,19 @@ from sqlalchemy.orm import Session
 from app.api import announcements as announcements_api
 from app.api import line_notices as line_notices_api
 from app.api import network as network_api
+from app.api import offer_watches as offer_watches_api
 from app.crud import discord as crud_discord
 from app.crud import line_notice as crud_notice
 from app.crud import notification_settings as crud_settings
+from app.crud import offer_watch as crud_watch
 from app.crud.announcement import check_can_manage
 from app.crud.train import can_manage_line
-from app.database import (DiscordAccount, Faction, Line, Offer, Role, Station,
-                          User)
+from app.database import (Currency, DiscordAccount, Faction, Line, Offer,
+                          OfferWatch, Role, Station, User)
 from app.database.clock import utcnow
-from app.misc import LEADER_ROLE_NAME, LineStatus, OfferStatus
+from app.misc import LEADER_ROLE_NAME, LineStatus, OfferStatus, OfferType
 from app.schemas import AnnouncementCreate, LineNoticeCreate
+from app.schemas.offer_watch import OfferWatchCreate
 
 from .embeds import _plain
 
@@ -674,3 +677,122 @@ def notification_set(
     place = "sur le site" if where == "site" else "en message privé"
     state = "activé" if on else "désactivé"
     return Reply(f"✅ {what} : {state} {place}.")
+
+
+# Offer alerts
+
+OFFER_TYPE_LABELS = {OfferType.SELL.value: "vente", OfferType.BUY.value: "achat"}
+
+
+def currency_choices(db: Session, typed: str) -> list[tuple[str, str]]:
+    query = db.query(Currency.name)
+    if typed.strip():
+        query = query.filter(Currency.name.ilike(f"%{_escape_like(typed.strip())}%"))
+    return [(n, n) for (n,) in query.order_by(Currency.name).limit(LINES_SUGGESTED)]
+
+
+def _alert_label(db: Session, watch: OfferWatch) -> str:
+    parts = [f"« {_plain(watch.keyword)} »"]
+    if watch.offer_type:
+        parts.append(OFFER_TYPE_LABELS.get(watch.offer_type, watch.offer_type))
+    if watch.currency_id:
+        currency = db.get(Currency, watch.currency_id)
+        if currency:
+            parts.append(f"en {_plain(currency.name)}")
+    return " · ".join(parts)
+
+
+def alert_choices(db: Session, discord_id: int, typed: str) -> list[tuple[str, str]]:
+    """(label, watch id) of the caller's own alerts."""
+    user = linked_user(db, discord_id)
+    if user is None:
+        return []
+    typed = typed.strip().lower()
+    found = []
+    for watch in crud_watch.list_watches(db, user.user_id):
+        label = _alert_label(db, watch)
+        if not typed or typed in label.lower():
+            found.append((label[:100], str(watch.watch_id)))
+    return found[:LINES_SUGGESTED]
+
+
+def _dm_hint(db: Session, user: User) -> str:
+    if crud_settings.wants_on_discord(db, user.user_id, "offer_watch"):
+        return "Elle arrivera en message privé."
+    return (
+        "Elle arrivera sur le site. Pour la recevoir aussi en message privé : "
+        "`/notification` « nouvelle offre », état on."
+    )
+
+
+def alert_list(db: Session, site_url: str, discord_id: int) -> Reply:
+    user = linked_user(db, discord_id)
+    if user is None:
+        return Reply(NOT_LINKED.format(site=site_url))
+    watches = crud_watch.list_watches(db, user.user_id)
+    if not watches:
+        text = "Vous n'avez aucune alerte. Créez-en une avec `/alerte ajouter`."
+    else:
+        text = "\n".join(f"• {_alert_label(db, w)}" for w in watches)
+    return Reply(
+        text,
+        title="Vos alertes sur les offres",
+        url=f"{site_url}/offers",
+        fields=[
+            (
+                "Fonctionnement",
+                "Une nouvelle offre dont l'objet contient le mot-clé vous est "
+                "signalée (une fois par heure et par alerte au plus). "
+                + _dm_hint(db, user),
+            )
+        ],
+    )
+
+
+def alert_add(
+    db: Session,
+    site_url: str,
+    discord_id: int,
+    keyword: str,
+    offer_type: Optional[str] = None,
+    currency: Optional[str] = None,
+) -> Reply:
+    user = linked_user(db, discord_id)
+    if user is None:
+        return Reply(NOT_LINKED.format(site=site_url))
+    try:
+        body = OfferWatchCreate(
+            keyword=keyword, offer_type=offer_type, currency_name=currency or None
+        )
+        watch = offer_watches_api.create_watch(body=body, db=db, current_user=user)
+    except ValidationError:
+        db.rollback()
+        return Reply("❌ Mot-clé refusé : 1 à 100 caractères.")
+    except HTTPException as exc:
+        db.rollback()
+        detail = str(exc.detail)
+        if exc.status_code == 409:
+            return Reply("Vous avez déjà cette alerte.")
+        if "at most" in detail:
+            return Reply(
+                f"❌ {crud_watch.MAX_WATCHES_PER_USER} alertes au plus : "
+                "supprimez-en une avec `/alerte supprimer`."
+            )
+        if "currency" in detail:
+            return Reply("❌ Monnaie inconnue : choisissez-la dans la liste.")
+        if "keyword" in detail:
+            return Reply("❌ Le mot-clé doit contenir des lettres ou des chiffres.")
+        return Reply(_refusal(exc))
+    return Reply(f"✅ Alerte créée : {_alert_label(db, watch)}. {_dm_hint(db, user)}")
+
+
+def alert_delete(db: Session, site_url: str, discord_id: int, watch_id: str) -> Reply:
+    user = linked_user(db, discord_id)
+    if user is None:
+        return Reply(NOT_LINKED.format(site=site_url))
+    watch = db.get(OfferWatch, int(watch_id)) if watch_id.isdigit() else None
+    if watch is None or watch.user_id != user.user_id:
+        return Reply("❌ Alerte introuvable : choisissez-la dans la liste.")
+    label = _alert_label(db, watch)
+    offer_watches_api.delete_watch(watch_id=watch.watch_id, db=db, current_user=user)
+    return Reply(f"✅ Alerte supprimée : {label}.")
