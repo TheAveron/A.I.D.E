@@ -28,6 +28,7 @@ from ..database.clock import utcnow
 from ..schemas.schematic import (MaterialCount, SchematicOut, SchematicSummary,
                                  VersionOut, clean_comment, clean_description,
                                  clean_tags, clean_title)
+from . import discord
 
 logger = logging.getLogger("aide")
 
@@ -350,6 +351,8 @@ def create_schematic(
             schematic.preview_type = preview[2]
             written.append(schematic.preview_file)
         db.add(schematic)
+        db.flush()  # its id, for the Discord post
+        discord.schematic_published(db, schematic, user)
     except Exception:
         _remove(written)
         raise
@@ -387,6 +390,7 @@ def add_version(
     )
     db.add(version)
     schematic.updated_at = utcnow()
+    discord.schematic_version_added(db, schematic, version, user)
     _commit(db, written)
     db.refresh(schematic)
     return version
@@ -435,6 +439,8 @@ def set_preview(
 def set_compliant(
     db: Session, user: User, version: SchematicVersion, compliant: bool
 ) -> SchematicVersion:
+    if compliant and not version.compliant:
+        discord.schematic_compliant(db, version.schematic, version, user)
     version.compliant = compliant
     version.compliant_by_user_id = user.user_id if compliant else None
     version.compliant_at = utcnow() if compliant else None

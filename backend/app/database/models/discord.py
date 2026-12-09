@@ -35,6 +35,17 @@ class DiscordFeed(str, Enum):
     SERVER_ANNOUNCEMENTS = "server_announcements"
     LINE_NOTICES = "line_notices"
     PUBLIC_OFFERS = "public_offers"
+    # A forum channel: one post per schematic, its news in the post
+    SCHEMATICS = "schematics"
+
+
+# Feeds posted to a forum channel (the others go to text channels)
+FORUM_FEEDS = frozenset({DiscordFeed.SCHEMATICS})
+
+
+class ChannelKind(str, Enum):
+    TEXT = "text"
+    FORUM = "forum"
 
 
 class OutboxStatus(str, Enum):
@@ -95,7 +106,7 @@ class DiscordFactionChannel(Base):
 
 
 class DiscordGuildChannel(Base):
-    """A text channel of the Discord server, as the bot last saw it."""
+    """A text or forum channel of the Discord server, as the bot last saw it."""
 
     __tablename__ = "discord_guild_channels"
 
@@ -106,6 +117,25 @@ class DiscordGuildChannel(Base):
     position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     # Whether the bot may post there (its permissions in that channel)
     can_post: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # A ChannelKind value
+    kind: Mapped[str] = mapped_column(
+        String(10), default="text", server_default="text", nullable=False
+    )
+
+
+class DiscordThread(Base):
+    """The post of a forum channel that gathers the news of one thing (a
+    schematic: "schematic:12"), written by the bot when it opens the post."""
+
+    __tablename__ = "discord_threads"
+
+    thread_key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    # The forum the post is in: a feed moved to another forum opens new posts
+    channel_id: Mapped[str] = mapped_column(String(20), nullable=False)
+    thread_id: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False
+    )
 
 
 class DiscordBotStatus(Base):

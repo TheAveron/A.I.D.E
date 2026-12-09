@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from app.database import (DiscordBotStatus, DiscordGuildChannel, DiscordOutbox,
-                          Faction)
+                          DiscordThread, Faction)
 from app.database.clock import utcnow
 from bot import store
 from bot.client import Courier
@@ -146,13 +146,20 @@ def test_the_status_and_the_channels_reach_the_site(make_session):
     # A channel deleted on Discord leaves the list, a renamed one follows
     store.sync_channels(
         make_session,
-        [store.SeenChannel(1000000000000000001, "annonces-rp", None, 0, True)],
+        [
+            store.SeenChannel(1000000000000000001, "annonces-rp", None, 0, True),
+            store.SeenChannel(
+                1000000000000000003, "schematics", None, 2, True, "forum"
+            ),
+        ],
     )
     with make_session() as db:
         status = db.get(DiscordBotStatus, 1)
         assert status.guild_name == "Cube Crusader" and status.guild_id == GUILD
-        assert [(c.channel_id, c.name) for c in db.query(DiscordGuildChannel)] == [
-            ("1000000000000000001", "annonces-rp")
+        rows = db.query(DiscordGuildChannel).order_by(DiscordGuildChannel.channel_id)
+        assert [(c.channel_id, c.name, c.kind) for c in rows] == [
+            ("1000000000000000001", "annonces-rp", "text"),
+            ("1000000000000000003", "schematics", "forum"),
         ]
 
 
@@ -319,3 +326,99 @@ def test_long_or_odd_text_stays_within_discord_limits():
         "[\\[a\\]\\(https://evil\\)](https://aide.example/faction/1)"
     )
     assert embed.color.value != 0  # an unusable colour falls back to green
+
+
+# Forum channels (the schematics feed)
+
+FORUM = 100000000000000050
+
+
+class FakeForum:
+    type = discord.ChannelType.forum
+    id = FORUM
+
+    def __init__(self):
+        self.posts = []
+        self.next_id = 700
+
+    async def create_thread(self, **kw):
+        self.posts.append(kw)
+        self.next_id += 1
+        return SimpleNamespace(thread=SimpleNamespace(id=self.next_id))
+
+
+def _forum_courier(make_session, forum, threads):
+    async def find(channel_id):
+        if channel_id == FORUM:
+            return forum
+        if channel_id in threads:
+            return threads[channel_id]
+        raise _http_error(discord.NotFound, 404)
+
+    return Courier(make_session, SITE, find)
+
+
+def _schematic_news(make_session, title, key="schematic:12"):
+    return _queue(
+        make_session,
+        feed="schematics",
+        channel_id=str(FORUM),
+        payload={
+            "type": "schematic",
+            "title": title,
+            "path": "/schematique/12",
+            "thread": {"key": key, "name": "Gare de passage"},
+        },
+    )
+
+
+def test_a_schematic_opens_a_forum_post_then_writes_in_it(make_session):
+    forum, threads = FakeForum(), {}
+    courier = _forum_courier(make_session, forum, threads)
+    _schematic_news(make_session, "Nouveau")
+    assert asyncio.run(courier.run_once()) == 1
+    ((post),) = forum.posts
+    assert post["name"] == "Gare de passage"
+    assert post["embed"].title == "Nouveau"
+    assert not post["allowed_mentions"].everyone
+    assert store.thread_of(make_session, "schematic:12", FORUM) == 701
+
+    # The next news goes in that post
+    threads[701] = FakeChannel()
+    _schematic_news(make_session, "Version 2")
+    assert asyncio.run(courier.run_once()) == 1
+    assert len(forum.posts) == 1
+    assert threads[701].sent[0]["embed"].title == "Version 2"
+
+
+def test_a_deleted_forum_post_is_opened_again(make_session):
+    forum = FakeForum()
+    store.save_thread(make_session, "schematic:12", FORUM, 650)  # gone
+    _schematic_news(make_session, "Badge")
+    assert asyncio.run(_forum_courier(make_session, forum, {}).run_once()) == 1
+    assert len(forum.posts) == 1
+    assert store.thread_of(make_session, "schematic:12", FORUM) == 701
+
+
+def test_a_post_of_another_forum_is_not_reused(make_session):
+    store.save_thread(make_session, "schematic:12", 999, 650)
+    assert store.thread_of(make_session, "schematic:12", FORUM) is None
+
+
+def test_a_test_message_opens_a_post_of_its_own(make_session):
+    forum = FakeForum()
+    _queue(
+        make_session,
+        feed="schematics",
+        channel_id=str(FORUM),
+        payload={
+            "type": "test",
+            "title": "Message de test",
+            "path": "/",
+            "thread": {"key": None, "name": "Message de test"},
+        },
+    )
+    assert asyncio.run(_forum_courier(make_session, forum, {}).run_once()) == 1
+    assert forum.posts[0]["name"] == "Message de test"
+    with make_session() as db:
+        assert db.query(DiscordThread).count() == 0

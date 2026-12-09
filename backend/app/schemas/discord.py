@@ -14,6 +14,8 @@ class DiscordChannelOut(BaseModel):
     name: str
     category: Optional[str]
     can_post: bool
+    # "text" or "forum"
+    kind: str = "text"
 
     model_config = ConfigDict(from_attributes=True)
 
