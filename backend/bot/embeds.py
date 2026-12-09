@@ -103,6 +103,10 @@ def build_embed(
             name=str(author["username"]),
             url=f"{site_url}/user/{int(author['user_id'])}",
         )
+        if str(author.get("discord_id", "")).isdigit():
+            embed.add_field(
+                name="Par", value=f"<@{int(author['discord_id'])}>", inline=True
+            )
 
     faction = payload.get("faction")
     if faction and faction.get("name"):
@@ -136,5 +140,8 @@ def build_embed(
         if when:
             embed.add_field(name=label, value=when, inline=True)
 
-    embed.set_footer(text=FOOTER)
+    footer = FOOTER
+    if payload.get("via") == "discord":
+        footer += " · publié depuis Discord"
+    embed.set_footer(text=footer)
     return embed

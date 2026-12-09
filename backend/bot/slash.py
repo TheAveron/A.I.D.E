@@ -1,0 +1,264 @@
+"""The slash commands, as Discord sees them (what they do: commands.py).
+
+They are registered on the configured server only (no global command), at
+start-up. The bot needs the "applications.commands" scope for that, given
+when it is invited (see the README).
+"""
+
+import asyncio
+import logging
+from typing import Any, Callable, Optional
+
+import discord
+from discord import app_commands
+
+from . import commands, store
+from .embeds import FOOTER, GREEN, _hex_color
+
+log = logging.getLogger("aide.bot")
+
+DIMENSION_CHOICES = [
+    app_commands.Choice(name="Overworld", value="overworld"),
+    app_commands.Choice(name="Nether", value="nether"),
+    app_commands.Choice(name="End", value="end"),
+]
+STATUS_CHOICES = [
+    app_commands.Choice(name="Perturbé", value="DISRUPTED"),
+    app_commands.Choice(name="Travaux", value="WORKS"),
+    app_commands.Choice(name="Fermé", value="CLOSED"),
+]
+SCOPE_CHOICES = [
+    app_commands.Choice(name="Faction (la vôtre)", value="faction"),
+    app_commands.Choice(name="Serveur (admins)", value="serveur"),
+]
+
+# Discord's limit on a text field of a form
+FORM_TEXT_MAX = 4000
+
+NOT_HERE = "Ces commandes ne fonctionnent que sur le serveur Discord de Cube Crusader."
+
+
+def _with_session(
+    make_session: store.SessionFactory, run: Callable[..., Any], *args: Any
+) -> Any:
+    session = make_session()
+    try:
+        return run(session, *args)
+    finally:
+        session.close()
+
+
+def to_message(reply: commands.Reply) -> dict[str, Any]:
+    """The arguments of send_message / followup.send for a reply."""
+    message: dict[str, Any] = {
+        "ephemeral": not reply.public,
+        "allowed_mentions": discord.AllowedMentions.none(),
+    }
+    if reply.title is None:
+        message["content"] = reply.text
+        return message
+    embed = discord.Embed(
+        title=reply.title[:256],
+        description=reply.text[:4096] or None,
+        url=reply.url,
+        color=_hex_color(reply.color) or GREEN,
+    )
+    for name, value in reply.fields:
+        embed.add_field(name=name[:256], value=value[:1024], inline=False)
+    embed.set_footer(text=FOOTER)
+    message["embed"] = embed
+    return message
+
+
+class AnnouncementForm(discord.ui.Modal):
+    """Title and text of an announcement (a form: the text may hold lines)."""
+
+    def __init__(self, bot: "SlashCommands", scope: str) -> None:
+        super().__init__(
+            title=("Annonce du serveur" if scope == "serveur" else "Annonce de faction")
+        )
+        self.bot = bot
+        self.scope = scope
+        self.headline = discord.ui.TextInput(
+            label="Titre", max_length=120, placeholder="Titre de l'annonce"
+        )
+        self.body = discord.ui.TextInput(
+            label="Texte (Markdown)",
+            style=discord.TextStyle.paragraph,
+            max_length=FORM_TEXT_MAX,
+        )
+        self.add_item(self.headline)
+        self.add_item(self.body)
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        reply = await self.bot.run(
+            commands.post_announcement,
+            self.bot.site_url,
+            interaction.user.id,
+            self.scope,
+            self.headline.value,
+            self.body.value,
+        )
+        await interaction.followup.send(**to_message(reply))
+
+
+class SlashCommands:
+    """Builds the commands on `tree`, for the server `guild_id`."""
+
+    def __init__(
+        self,
+        tree: app_commands.CommandTree,
+        make_session: store.SessionFactory,
+        site_url: str,
+        guild_id: int,
+    ) -> None:
+        self.tree = tree
+        self.make_session = make_session
+        self.site_url = site_url
+        self.guild = discord.Object(id=guild_id)
+        self._register()
+
+    async def run(self, function: Callable[..., Any], *args: Any) -> Any:
+        return await asyncio.to_thread(
+            _with_session, self.make_session, function, *args
+        )
+
+    def _here(self, interaction: discord.Interaction) -> bool:
+        return interaction.guild_id == self.guild.id
+
+    async def _answer(
+        self, interaction: discord.Interaction, reply: commands.Reply
+    ) -> None:
+        await interaction.response.send_message(**to_message(reply))
+
+    async def sync(self) -> None:
+        """Send the list of commands to Discord (for this server only)."""
+        synced = await self.tree.sync(guild=self.guild)
+        log.info("%s slash command(s) registered", len(synced))
+
+    def _register(self) -> None:
+        tree, guild = self.tree, self.guild
+
+        @tree.command(
+            name="carte", description="Lien vers une position de la carte", guild=guild
+        )
+        @app_commands.describe(
+            x="Coordonnée X",
+            z="Coordonnée Z",
+            dimension="Overworld par défaut",
+            nom="Nom affiché sur la carte (facultatif)",
+        )
+        @app_commands.choices(dimension=DIMENSION_CHOICES)
+        async def carte(
+            interaction: discord.Interaction,
+            x: app_commands.Range[int, -30_000_000, 30_000_000],
+            z: app_commands.Range[int, -30_000_000, 30_000_000],
+            dimension: Optional[app_commands.Choice[str]] = None,
+            nom: Optional[app_commands.Range[str, 1, 60]] = None,
+        ) -> None:
+            reply = commands.map_link(
+                self.site_url,
+                x,
+                z,
+                dimension.value if dimension else "overworld",
+                nom,
+            )
+            await self._answer(interaction, reply)
+
+        async def line_autocomplete(
+            interaction: discord.Interaction, current: str
+        ) -> list[app_commands.Choice[str]]:
+            choices = await self.run(commands.line_choices, current)
+            return [app_commands.Choice(name=n, value=c) for n, c in choices]
+
+        @tree.command(
+            name="ligne", description="État d'une ligne du réseau ferré", guild=guild
+        )
+        @app_commands.describe(ligne="Code de la ligne")
+        @app_commands.autocomplete(ligne=line_autocomplete)
+        async def ligne(
+            interaction: discord.Interaction, ligne: app_commands.Range[str, 1, 20]
+        ) -> None:
+            reply = await self.run(commands.line_state, self.site_url, ligne)
+            await self._answer(interaction, reply)
+
+        @tree.command(
+            name="offres",
+            description="Les dernières offres publiques du marché",
+            guild=guild,
+        )
+        async def offres(interaction: discord.Interaction) -> None:
+            reply = await self.run(commands.recent_offers, self.site_url)
+            await self._answer(interaction, reply)
+
+        @tree.command(
+            name="lier",
+            description="Lier son compte Discord au site (ou voir à quel compte)",
+            guild=guild,
+        )
+        async def lier(interaction: discord.Interaction) -> None:
+            reply = await self.run(
+                commands.link_info, self.site_url, interaction.user.id
+            )
+            await self._answer(interaction, reply)
+
+        @tree.command(
+            name="annonce",
+            description="Publier une annonce sur le site (compte lié requis)",
+            guild=guild,
+        )
+        @app_commands.describe(portee="Pour votre faction, ou pour tout le serveur")
+        @app_commands.choices(portee=SCOPE_CHOICES)
+        async def annonce(
+            interaction: discord.Interaction, portee: app_commands.Choice[str]
+        ) -> None:
+            if not self._here(interaction):
+                await interaction.response.send_message(NOT_HERE, ephemeral=True)
+                return
+            # Refused before the form, not after the text is typed
+            refusal = await self.run(
+                commands.check_announcement,
+                self.site_url,
+                interaction.user.id,
+                portee.value,
+            )
+            if refusal:
+                await self._answer(interaction, refusal)
+                return
+            await interaction.response.send_modal(AnnouncementForm(self, portee.value))
+
+        @tree.command(
+            name="perturbation",
+            description="Publier un avis sur une ligne (compte lié requis)",
+            guild=guild,
+        )
+        @app_commands.describe(
+            ligne="Code de la ligne",
+            etat="État de la ligne",
+            message="Ce que les voyageurs doivent savoir",
+            heures="Durée en heures (sans limite si vide)",
+        )
+        @app_commands.choices(etat=STATUS_CHOICES)
+        @app_commands.autocomplete(ligne=line_autocomplete)
+        async def perturbation(
+            interaction: discord.Interaction,
+            ligne: app_commands.Range[str, 1, 20],
+            etat: app_commands.Choice[str],
+            message: app_commands.Range[str, 1, 1000],
+            heures: Optional[app_commands.Range[int, 1, 720]] = None,
+        ) -> None:
+            if not self._here(interaction):
+                await interaction.response.send_message(NOT_HERE, ephemeral=True)
+                return
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            reply = await self.run(
+                commands.post_disruption,
+                self.site_url,
+                interaction.user.id,
+                ligne,
+                etat.value,
+                message,
+                heures,
+            )
+            await interaction.followup.send(**to_message(reply))

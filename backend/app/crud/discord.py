@@ -9,6 +9,7 @@ could not show to everybody in the channel: title, text, author, faction,
 link (a path of the site, the bot adds its address) and a few fields.
 """
 
+from contextvars import ContextVar
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
@@ -16,10 +17,10 @@ from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..database import (FACTION_ANNOUNCEMENTS, Announcement, DiscordBotStatus,
-                        DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
-                        DiscordGuildChannel, DiscordOutbox, Faction, Line,
-                        LineNotice, Offer, OutboxStatus, User)
+from ..database import (FACTION_ANNOUNCEMENTS, Announcement, DiscordAccount,
+                        DiscordBotStatus, DiscordFactionChannel, DiscordFeed,
+                        DiscordFeedChannel, DiscordGuildChannel, DiscordOutbox,
+                        Faction, Line, LineNotice, Offer, OutboxStatus, User)
 from ..database.clock import utcnow
 
 # Discord allows 4096 characters in the text of an embed: long announcements
@@ -53,12 +54,17 @@ def _iso(moment: Optional[datetime]) -> Optional[str]:
     return moment.isoformat() if moment else None
 
 
-def _author(user: Optional[User]) -> Optional[dict[str, Any]]:
-    """Who wrote it: messages are signed (the bot adds their Discord account
-    once accounts can be linked)."""
+def _author(db: Session, user: Optional[User]) -> Optional[dict[str, Any]]:
+    """Who wrote it: messages are signed with the site account, and with the
+    Discord account linked to it, if any (shown as a mention, which pings
+    nobody: the bot posts with mentions off)."""
     if user is None:
         return None
-    return {"user_id": user.user_id, "username": user.username}
+    author: dict[str, Any] = {"user_id": user.user_id, "username": user.username}
+    link = db.get(DiscordAccount, user.user_id)
+    if link is not None:
+        author["discord_id"] = link.discord_id
+    return author
 
 
 def _faction(faction: Optional[Faction]) -> Optional[dict[str, Any]]:
@@ -90,9 +96,19 @@ def faction_channel(db: Session, faction_id: int) -> Optional[str]:
     return row.channel_id
 
 
+# Set by the bot while it runs a slash command: what is published then says
+# it came from Discord
+published_via: ContextVar[Optional[str]] = ContextVar(
+    "discord_published_via", default=None
+)
+
+
 def _queue(
     db: Session, feed: str, channel_id: str, payload: dict[str, Any]
 ) -> DiscordOutbox:
+    via = published_via.get()
+    if via:
+        payload = {**payload, "via": via}
     message = DiscordOutbox(
         feed=feed,
         channel_id=channel_id,
@@ -140,7 +156,7 @@ def announcement_published(
                 "title": _cut(announcement.title, TITLE_MAX),
                 "text": _cut(announcement.content, TEXT_MAX),
                 "path": f"/faction/{announcement.faction_id}",
-                "author": _author(author),
+                "author": _author(db, author),
                 "faction": _faction(faction),
                 "ends_at": _iso(announcement.ends_at),
             },
@@ -153,7 +169,7 @@ def announcement_published(
             "title": _cut(announcement.title, TITLE_MAX),
             "text": _cut(announcement.content, TEXT_MAX),
             "path": "/",
-            "author": _author(author),
+            "author": _author(db, author),
             "ends_at": _iso(announcement.ends_at),
         },
     )
@@ -174,7 +190,7 @@ def line_notice_published(
             "title": _cut(_line_title(line), TITLE_MAX),
             "text": _cut(notice.message, TEXT_MAX),
             "path": f"/line/{line.code}",
-            "author": _author(author),
+            "author": _author(db, author),
             "status": notice.status,
             "fields": [
                 {"name": "État", "value": _STATUS_LABELS.get(notice.status, "")},
@@ -197,7 +213,7 @@ def line_notice_closed(
             "title": _cut(_line_title(line), TITLE_MAX),
             "text": "Fin de l'avis : « " + _cut(notice.message, TEXT_MAX - 40) + " »",
             "path": f"/line/{line.code}",
-            "author": _author(author),
+            "author": _author(db, author),
             "status": "NORMAL",
             "line_color": line.color,
         },
@@ -222,7 +238,7 @@ def offer_published(
             ),
             "text": "",
             "path": "/offers",
-            "author": _author(author or offer.user),
+            "author": _author(db, author or offer.user),
             "faction": _faction(offer.faction),
             "offer_type": offer.offer_type.value,
             "fields": [
@@ -274,7 +290,7 @@ def post_test_message(db: Session, feed: DiscordFeed, author: User) -> DiscordOu
             "title": "Message de test",
             "text": f"Ce salon reçoit : {FEED_LABELS[feed]}.",
             "path": "/",
-            "author": _author(author),
+            "author": _author(db, author),
         },
     )
 
@@ -298,7 +314,7 @@ def post_faction_test_message(
             "title": "Message de test",
             "text": f"Ce salon reçoit les annonces de {faction.name}.",
             "path": f"/faction/{faction.faction_id}",
-            "author": _author(author),
+            "author": _author(db, author),
             "faction": _faction(faction),
         },
     )
