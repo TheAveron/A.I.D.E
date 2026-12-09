@@ -24,6 +24,7 @@ from app.api import announcements as announcements_api
 from app.api import join_requests as join_requests_api
 from app.api import line_notices as line_notices_api
 from app.api import network as network_api
+from app.api import offer as offer_api
 from app.api import offer_watches as offer_watches_api
 from app.crud import discord as crud_discord
 from app.crud import line_notice as crud_notice
@@ -34,8 +35,10 @@ from app.crud.train import can_manage_line
 from app.database import (Currency, DiscordAccount, Faction, Line, Offer,
                           OfferWatch, Role, Station, User)
 from app.database.clock import utcnow
-from app.misc import LEADER_ROLE_NAME, LineStatus, OfferStatus, OfferType
+from app.misc import (LEADER_ROLE_NAME, FactionPermission, LineStatus,
+                      OfferStatus, OfferType)
 from app.schemas import AnnouncementCreate, LineNoticeCreate
+from app.schemas.offer import OfferCreate
 from app.schemas.offer_watch import OfferWatchCreate
 
 from .embeds import _plain
@@ -868,4 +871,121 @@ def answer_join_request(
         )
     return Decision(
         Reply(f"Demande de {name} refusée."), f"❌ Refusée par <@{discord_id}>"
+    )
+
+
+# Publishing an offer: a summary first, then the "Publier" button
+
+
+@dataclass
+class OfferDraft:
+    offer_type: str  # "SELL" | "BUY"
+    item: str
+    quantity: int
+    price: float
+    currency: str
+    for_faction: bool = False
+    days: Optional[int] = None
+
+
+@dataclass
+class OfferCheck:
+    reply: Reply
+    # The offer as the site would create it; None: refused
+    offer: Optional[OfferCreate] = None
+
+
+def _offer_body(user: User, draft: OfferDraft) -> OfferCreate:
+    return OfferCreate(
+        offer_type=draft.offer_type,
+        item_description=" ".join(draft.item.split()),
+        currency_name=draft.currency,
+        price_per_unit=draft.price,
+        quantity=draft.quantity,
+        user_id=None if draft.for_faction else user.user_id,
+        faction_id=user.faction_id if draft.for_faction else None,
+        expires_at=(utcnow() + timedelta(days=draft.days)) if draft.days else None,
+    )
+
+
+def check_offer(db: Session, site_url: str, discord_id: int, draft: OfferDraft):
+    """What would be published, with the same checks as the site, but
+    nothing written: the person confirms with the button."""
+    user = linked_user(db, discord_id)
+    if user is None:
+        return OfferCheck(Reply(NOT_LINKED.format(site=site_url)))
+    if draft.for_faction:
+        faction = db.get(Faction, user.faction_id) if user.faction_id else None
+        if faction is None or faction.name == "Sans Faction":
+            return OfferCheck(Reply("❌ Vous n'êtes dans aucune faction."))
+        if not (
+            user.role
+            and user.role.faction_id == faction.faction_id
+            and (
+                user.role.name == LEADER_ROLE_NAME
+                or user.role.has_permission(FactionPermission.CREATE_OFFERS.value)
+            )
+        ):
+            return OfferCheck(
+                Reply(
+                    "❌ Votre rôle ne permet pas de publier des offres au nom "
+                    "de la faction."
+                )
+            )
+    if db.query(Currency).filter(Currency.name == draft.currency).first() is None:
+        return OfferCheck(Reply("❌ Monnaie inconnue : choisissez-la dans la liste."))
+    try:
+        body = _offer_body(user, draft)
+    except ValidationError:
+        return OfferCheck(
+            Reply("❌ Valeurs refusées : vérifiez l'objet, la quantité et le prix.")
+        )
+    kind = "Vente" if draft.offer_type == "SELL" else "Achat"
+    owner = (
+        f"la faction {_plain(db.get(Faction, user.faction_id).name)}"
+        if draft.for_faction
+        else f"vous ({_plain(user.username)})"
+    )
+    total = draft.price * draft.quantity
+    fields = [
+        ("Au nom de", owner),
+        (
+            "Prix",
+            f"{draft.quantity} × {draft.price:g} {_plain(draft.currency)} "
+            f"= {total:g} {_plain(draft.currency)}",
+        ),
+    ]
+    if body.expires_at:
+        fields.append(("Expire", f"<t:{_epoch(body.expires_at)}:f>"))
+    return OfferCheck(
+        Reply(
+            f"**{kind}** · {_plain(body.item_description)}\n\n"
+            "Vérifiez avant de publier : l'offre sera publique sur le marché.",
+            title="Publier cette offre ?",
+            url=f"{site_url}/offers",
+            fields=fields,
+        ),
+        body,
+    )
+
+
+def publish_offer(
+    db: Session, site_url: str, discord_id: int, draft: OfferDraft
+) -> Reply:
+    """Publish, through the site's own function (rights, history, alerts,
+    faction journal, Discord feed)."""
+    check = check_offer(db, site_url, discord_id, draft)
+    if check.offer is None:
+        return check.reply
+    user = linked_user(db, discord_id)
+    token = crud_discord.published_via.set("discord")
+    try:
+        offer = offer_api.create_offer(offer_in=check.offer, db=db, current_user=user)
+    except HTTPException as exc:
+        db.rollback()
+        return Reply(_refusal(exc))
+    finally:
+        crud_discord.published_via.reset(token)
+    return Reply(
+        f"✅ Offre n° {offer.offer_id} publiée sur le marché : {site_url}/offers"
     )

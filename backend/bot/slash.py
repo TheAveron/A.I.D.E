@@ -39,6 +39,10 @@ OFFER_TYPE_CHOICES = [
     app_commands.Choice(name="Vente", value="SELL"),
     app_commands.Choice(name="Achat", value="BUY"),
 ]
+OWNER_CHOICES = [
+    app_commands.Choice(name="Moi", value="me"),
+    app_commands.Choice(name="Ma faction", value="faction"),
+]
 SCOPE_CHOICES = [
     app_commands.Choice(name="Faction (la vôtre)", value="faction"),
     app_commands.Choice(name="Serveur (admins)", value="serveur"),
@@ -115,6 +119,40 @@ class AnnouncementForm(discord.ui.Modal):
             self.body.value,
         )
         await interaction.followup.send(**to_message(reply))
+
+
+class OfferConfirm(discord.ui.View):
+    """Publier / Annuler under the summary of an offer, for the person who
+    ran /offre only (the summary is visible of them alone). Kept in memory:
+    after 5 minutes, or a restart of the bot, run /offre again."""
+
+    def __init__(self, bot: "SlashCommands", draft: commands.OfferDraft) -> None:
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.draft = draft
+
+    @discord.ui.button(label="Publier", style=discord.ButtonStyle.success)
+    async def publish(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        self.stop()
+        await interaction.response.edit_message(view=None)
+        reply = await self.bot.run(
+            commands.publish_offer,
+            self.bot.site_url,
+            interaction.user.id,
+            self.draft,
+        )
+        await interaction.followup.send(**to_message(reply))
+
+    @discord.ui.button(label="Annuler", style=discord.ButtonStyle.secondary)
+    async def cancel(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        self.stop()
+        await interaction.response.edit_message(
+            content="Offre abandonnée.", embed=None, view=None
+        )
 
 
 class SlashCommands:
@@ -508,3 +546,49 @@ class SlashCommands:
             await self._answer(interaction, reply)
 
         tree.add_command(alert_group, guild=guild)
+
+        @tree.command(
+            name="offre",
+            description="Publier une offre sur le marché (avec confirmation)",
+            guild=guild,
+        )
+        @app_commands.describe(
+            type="Vente ou achat",
+            objet="Ce qui est vendu ou acheté",
+            quantite="Combien",
+            prix="Prix à l'unité",
+            monnaie="La monnaie du prix",
+            au_nom_de="Vous (par défaut) ou votre faction",
+            jours="Expire dans ce nombre de jours (facultatif)",
+        )
+        @app_commands.choices(type=OFFER_TYPE_CHOICES, au_nom_de=OWNER_CHOICES)
+        @app_commands.autocomplete(monnaie=currency_autocomplete)
+        async def offre(
+            interaction: discord.Interaction,
+            type: app_commands.Choice[str],
+            objet: app_commands.Range[str, 1, 255],
+            quantite: app_commands.Range[int, 1, 2_147_483_647],
+            prix: app_commands.Range[float, 0.0001, 1_000_000_000_000.0],
+            monnaie: app_commands.Range[str, 1, 100],
+            au_nom_de: Optional[app_commands.Choice[str]] = None,
+            jours: Optional[app_commands.Range[int, 1, 365]] = None,
+        ) -> None:
+            if not self._here(interaction):
+                await interaction.response.send_message(NOT_HERE, ephemeral=True)
+                return
+            draft = commands.OfferDraft(
+                offer_type=type.value,
+                item=objet,
+                quantity=quantite,
+                price=prix,
+                currency=monnaie,
+                for_faction=bool(au_nom_de and au_nom_de.value == "faction"),
+                days=jours,
+            )
+            check = await self.run(
+                commands.check_offer, self.site_url, interaction.user.id, draft
+            )
+            message = to_message(check.reply)
+            if check.offer is not None:
+                message["view"] = OfferConfirm(self, draft)
+            await interaction.response.send_message(**message)
