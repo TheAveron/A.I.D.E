@@ -65,6 +65,8 @@ def to_message(reply: commands.Reply) -> dict[str, Any]:
     )
     for name, value in reply.fields:
         embed.add_field(name=name[:256], value=value[:1024], inline=False)
+    if reply.thumbnail:
+        embed.set_thumbnail(url=reply.thumbnail)
     embed.set_footer(text=FOOTER)
     message["embed"] = embed
     return message
@@ -204,6 +206,60 @@ class SlashCommands:
             arrivee: app_commands.Range[str, 1, 60],
         ) -> None:
             reply = await self.run(commands.route_plan, self.site_url, depart, arrivee)
+            await self._answer(interaction, reply)
+
+        async def faction_autocomplete(
+            interaction: discord.Interaction, current: str
+        ) -> list[app_commands.Choice[str]]:
+            choices = await self.run(commands.faction_choices, current)
+            return [app_commands.Choice(name=n, value=v) for n, v in choices]
+
+        @tree.command(name="faction", description="Fiche d'une faction", guild=guild)
+        @app_commands.describe(faction="Nom de la faction")
+        @app_commands.autocomplete(faction=faction_autocomplete)
+        async def faction(
+            interaction: discord.Interaction,
+            faction: app_commands.Range[str, 1, 100],
+        ) -> None:
+            reply = await self.run(commands.faction_card, self.site_url, faction)
+            await self._answer(interaction, reply)
+
+        async def user_autocomplete(
+            interaction: discord.Interaction, current: str
+        ) -> list[app_commands.Choice[str]]:
+            choices = await self.run(commands.user_choices, current)
+            return [app_commands.Choice(name=n, value=v) for n, v in choices]
+
+        @tree.command(
+            name="profil",
+            description="Profil d'un joueur sur le site (le vôtre par défaut)",
+            guild=guild,
+        )
+        @app_commands.describe(
+            joueur="Nom sur le site", membre="Ou un membre Discord qui a lié son compte"
+        )
+        @app_commands.autocomplete(joueur=user_autocomplete)
+        async def profil(
+            interaction: discord.Interaction,
+            joueur: Optional[app_commands.Range[str, 1, 50]] = None,
+            membre: Optional[discord.User] = None,
+        ) -> None:
+            reply = await self.run(
+                commands.profile_card,
+                self.site_url,
+                interaction.user.id,
+                joueur,
+                membre.id if membre else None,
+            )
+            await self._answer(interaction, reply)
+
+        @tree.context_menu(name="Ouvrir sur la carte", guild=guild)
+        async def open_on_map(
+            interaction: discord.Interaction, message: discord.Message
+        ) -> None:
+            # Only the message clicked on is read (content of interactions is
+            # sent without the privileged intent)
+            reply = commands.map_link_in_message(self.site_url, message.content)
             await self._answer(interaction, reply)
 
         @tree.command(
