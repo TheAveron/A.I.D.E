@@ -19,9 +19,6 @@ import discord
 from discord import app_commands
 from discord.ext import tasks
 
-from app.crud.discord import DIRECT_MESSAGE
-
-from . import store
 from .api import Api, ApiRefused, ApiUnavailable
 from .board import BOARD_EVERY, Board
 from .config import BotConfig
@@ -33,6 +30,9 @@ log = logging.getLogger("aide.bot")
 
 # How often the outbox is read, the status reported, and the site's
 # health looked at
+# The feed of private messages (app/crud/discord.py, DIRECT_MESSAGE)
+DIRECT_MESSAGE = "direct_message"
+
 OUTBOX_EVERY = 5  # seconds
 STATUS_EVERY = 60  # seconds
 WATCH_EVERY = 30  # seconds
@@ -248,9 +248,7 @@ def seen_channels(guild: discord.Guild) -> list[dict[str, Any]]:
 
 
 class AideBot(discord.Client):
-    def __init__(
-        self, config: BotConfig, api: Api, make_session: store.SessionFactory
-    ) -> None:
+    def __init__(self, config: BotConfig, api: Api) -> None:
         intents = discord.Intents.none()
         intents.guilds = True  # the server, its channels and roles
         super().__init__(
@@ -258,7 +256,6 @@ class AideBot(discord.Client):
         )
         self.config = config
         self.api = api
-        self.make_session = make_session
         # Who this bot is, for the site: a second one is refused
         self.instance_id = secrets.token_hex(16)
         # Where to say the site stopped answering: the site tells (feed
@@ -271,9 +268,7 @@ class AideBot(discord.Client):
         self.events = EventSync(api, lambda: self.guild)
         self._reports = 0
         self.tree = app_commands.CommandTree(self)
-        self.slash = SlashCommands(
-            self.tree, make_session, config.site_url, config.guild_id
-        )
+        self.slash = SlashCommands(self.tree, api, config.site_url, config.guild_id)
 
     @property
     def guild(self) -> Optional[discord.Guild]:

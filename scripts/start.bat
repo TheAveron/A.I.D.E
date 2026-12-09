@@ -89,14 +89,17 @@ start "A.I.D.E - Caddy (HTTPS)" "%CADDY_EXE%" run --config "%~dp0Caddyfile"
 REM --- 3. Le bot Discord, dans une fenetre a part, s'il est configure ---
 REM Un second bot lance par erreur s'arrete tout seul (le site n'accepte
 REM qu'un bot a la fois). Le bot passe par le site avec sa cle AIDE_BOT_API_KEY.
-findstr /r /c:"^DISCORD_BOT_TOKEN=." backend\app\config\.env >nul
+REM Ses reglages : backend\bot\.env (ou, en attendant, ceux du site).
+set "BOT_ENV=backend\bot\.env"
+if not exist "%BOT_ENV%" set "BOT_ENV=backend\app\config\.env"
+findstr /r /c:"^DISCORD_BOT_TOKEN=." "%BOT_ENV%" >nul
 if errorlevel 1 (
-  echo Bot Discord non configure ^(pas de DISCORD_BOT_TOKEN dans .env^) : il n'est pas lance.
+  echo Bot Discord non configure ^(pas de DISCORD_BOT_TOKEN dans %BOT_ENV%^) : il n'est pas lance.
   goto :backend_only
 )
-findstr /r /c:"^AIDE_BOT_API_KEY=." backend\app\config\.env >nul
+findstr /r /c:"^AIDE_BOT_API_KEY=." "%BOT_ENV%" >nul
 if errorlevel 1 (
-  echo Bot Discord non lance : AIDE_BOT_API_KEY manque dans .env ^(cle a creer dans Administration, onglet Discord^).
+  echo Bot Discord non lance : AIDE_BOT_API_KEY manque dans %BOT_ENV% ^(cle a creer dans Administration, onglet Discord^).
 ) else (
   echo Demarrage du bot Discord dans une nouvelle fenetre...
   start "A.I.D.E - Bot Discord" /d "%~dp0..\backend" cmd /c ".venv\Scripts\python.exe -m bot & echo. & echo Bot Discord arrete. & pause"

@@ -441,7 +441,7 @@ Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fasta
 
 Le bot relie le site au serveur Discord de Cube Crusader. Il publie dans les salons choisis sur le site les annonces du serveur, les perturbations de lignes (ouverture et fin), les nouvelles offres publiques, les annonces de chaque faction dans son propre salon, et les schematics dans un salon de type forum (un fil par schematic : sa publication, ses nouvelles versions, le badge « conforme aux normes ferroviaires »). Chaque message est signé par son auteur et renvoie vers la page du site. Le bot ne touche pas au serveur Minecraft.
 
-C'est un programme à part (`backend/bot/`). Le site écrit chaque message dans une file d'attente (`discord_outbox`), en même temps que l'événement : si le bot est arrêté, les messages l'attendent et partent à son redémarrage. Le bot les récupère par l'**API interne du site** (`/internal/bot/...`), avec sa propre clé, comme la liste des salons, le tableau du réseau et les événements ; ses commandes lisent encore la base directement, pour l'instant. Il ouvre lui-même sa connexion vers Discord : aucun port à ouvrir.
+C'est un programme à part (`backend/bot/`). Le site écrit chaque message dans une file d'attente (`discord_outbox`), en même temps que l'événement : si le bot est arrêté, les messages l'attendent et partent à son redémarrage. Le bot n'a **aucun accès à la base de données** ni au code du site : tout passe par l'**API interne du site** (`/internal/bot/...`), avec sa propre clé. Cela couvre la file d'attente, la liste des salons, le tableau du réseau, les événements et les commandes. Pour une commande, le bot envoie l'identifiant Discord de la personne, et le site agit avec les droits du compte lié (voir [Commandes](#commandes)). Il ouvre lui-même sa connexion vers Discord : aucun port à ouvrir.
 
 L'API interne n'est jamais accessible d'Internet : le backend ne la sert qu'aux requêtes venues de la machine elle-même (`127.0.0.1`) ou d'un réseau listé dans `AIDE_INTERNAL_NETWORKS` (le réseau Docker du backend et du bot, réglé dans `compose.prod.yaml`), et Caddy la refuse de son côté. La clé est exigée en plus. Sans elle, ou d'ailleurs, la réponse est la même : refusé.
 
@@ -454,7 +454,7 @@ L'API interne n'est jamais accessible d'Internet : le backend ne la sert qu'aux 
 
 ### Configurer et lancer
 
-Dans `backend/app/config/.env` (ou `.env.prod` avec Docker) :
+Le bot a son propre fichier de réglages, `backend/bot/.env` (modèle : `backend/bot/.env.example`), séparé de celui du site. Il n'y trouve donc ni la `SECRET_KEY`, ni le mot de passe de la base, ni le secret OAuth. Avec Docker, ses réglages vont dans `.env.prod` : le service `bot` ne reçoit que les siens.
 
 ```ini
 DISCORD_BOT_TOKEN=le-jeton-du-bot
@@ -468,11 +468,13 @@ AIDE_SITE_URL=https://cubecrusader.serveminecraft.net
 # AIDE_API_URL=http://127.0.0.1:8000
 ```
 
+Tant que `backend/bot/.env` n'existe pas, le bot lit ses réglages (et seulement ceux-là) dans `backend/app/config/.env`, et le signale dans son journal. Pour séparer : déplacez `DISCORD_BOT_TOKEN`, `AIDE_BOT_API_KEY` et `DISCORD_ALERT_CHANNEL_ID` dans `backend/bot/.env`, copiez-y `DISCORD_GUILD_ID` et `AIDE_SITE_URL` (le site s'en sert aussi), puis relancez le bot.
+
 **La clé du bot** : un admin qui a aussi le rôle Admin Discord la crée dans l'administration, onglet **Discord**, bloc « Clé du bot ». Elle n'est affichée qu'une fois : copiez-la dans `AIDE_BOT_API_KEY` et relancez le bot. Le site n'en garde que l'empreinte. **Changer la clé** invalide aussitôt l'ancienne (le changement est inscrit au journal) : le bot s'arrête jusqu'à ce que la nouvelle soit dans ses réglages. À faire en cas de fuite.
 
 - **Windows** : `scripts\start.bat` lance le bot dans une fenêtre à part quand `DISCORD_BOT_TOKEN` et `AIDE_BOT_API_KEY` sont remplis. À la main : `cd backend` puis `.venv\Scripts\python -m bot`.
 - **Linux** : `cd backend && .venv/bin/python -m bot`.
-- **Docker** : le service `bot` de `compose.prod.yaml` (même image que le backend). Sans jeton, il s'arrête aussitôt et ne redémarre pas.
+- **Docker** : le service `bot` de `compose.prod.yaml` (même image que le backend). Il n'est relié qu'au backend, par un réseau à part (`botlink`), et à Internet pour joindre Discord. Il ne voit pas la base. Sans jeton, il s'arrête aussitôt et ne redémarre pas.
 
 Ensuite, sur le site, un admin donne le rôle **Admin Discord** à qui gérera le bot (onglet **Comptes** de l'administration). Être admin ne suffit pas. L'onglet **Discord** de l'administration montre l'état du bot. Il sert à choisir le salon de chaque publication, à attribuer à chaque faction son salon d'annonces et à envoyer un message de test. La faction active ensuite la publication depuis sa page, sous ses annonces. Qui peut lire chaque salon se règle sur Discord.
 
@@ -482,7 +484,7 @@ Le **tableau d'état du réseau** est un seul message que le bot modifie (toutes
 
 Les **événements** de la page `/evenements` (ceux du serveur, créés par les admins, et ceux des factions, créés par leur chef ou un rôle qui écrit les annonces) sont annoncés dans le salon « Événements » : à la création, à l'annulation, et un rappel une heure avant le début. Tant que ce salon est choisi, le bot crée aussi un **événement Discord** pour chacun, que les membres peuvent marquer « intéressé » : il est modifié quand l'événement change sur le site et supprimé s'il est annulé. Sans la permission **Manage Events**, les messages partent quand même et le journal du bot le signale une fois.
 
-**Le site ne répond plus** : le bot dépend du site. S'il ne lui répond plus pendant une minute et demie, le bot le dit dans le salon « Alertes : le site ne répond plus / de nouveau » de l'onglet Discord (ou, s'il n'est pas choisi, dans le salon `DISCORD_ALERT_CHANNEL_ID` de `.env`), puis il prévient quand le site répond de nouveau, avec la durée de la panne. Pendant la panne, les publications attendent dans la file. Au plus une alerte toutes les 10 minutes, même si le site tombe et revient sans cesse. Choisissez un salon lu par l'équipe.
+**Le site ne répond plus** : le bot dépend du site. S'il ne lui répond plus pendant une minute et demie, le bot le dit dans le salon « Alertes : le site ne répond plus / de nouveau » de l'onglet Discord (ou, s'il n'est pas choisi, dans le salon `DISCORD_ALERT_CHANNEL_ID` de ses réglages), puis il prévient quand le site répond de nouveau, avec la durée de la panne. Pendant la panne, les publications attendent dans la file. Au plus une alerte toutes les 10 minutes, même si le site tombe et revient sans cesse. Choisissez un salon lu par l'équipe.
 
 ### Commandes
 
@@ -510,7 +512,7 @@ Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au 
 
 Chaque joueur choisit, type par type, ce qu'il reçoit sur le site et en message privé du bot (Paramètres > Notifications, ou `/notification`). Les messages privés sont coupés par défaut et demandent un compte lié. Les avis de sécurité (mot de passe réinitialisé, liaison Discord) arrivent toujours sur le site et jamais sur Discord. Si le joueur a fermé ses messages privés, le message est abandonné ; ces échecs n'apparaissent pas dans l'onglet Discord de l'administration.
 
-Les commandes qui modifient le site passent par les mêmes fonctions que le site : mêmes droits (chef ou rôle « annonces » pour une faction, admin pour le serveur, admin trains ou faction responsable pour une ligne), mêmes notifications, même journal d'audit. Ce qui en sort est signé du compte du site et du compte Discord, avec la mention « publié depuis Discord ».
+Les commandes sont exécutées par le site (`backend/app/discord_commands.py`), à la demande du bot. Le bot transmet l'identifiant Discord de la personne. Le site retrouve le compte lié et n'accepte que les commandes de sa liste : jamais de mot de passe, de page d'administration ou de suppression de compte. Les commandes qui modifient le site passent par les mêmes fonctions que le site : mêmes droits (chef ou rôle « annonces » pour une faction, admin pour le serveur, admin trains ou faction responsable pour une ligne), mêmes notifications, même journal d'audit. Ce qui en sort est signé du compte du site et du compte Discord, avec la mention « publié depuis Discord ».
 
 ### Connexion avec Discord
 
@@ -546,7 +548,7 @@ La création par Discord compte dans la même limite que l'inscription classique
 
 ### Bon à savoir
 
-- **Le jeton et le secret client sont des secrets** : qui les a parle au nom du bot ou de l'application. Ils ne sont jamais en base, ni affichés, ni écrits dans les journaux. En cas de fuite : **Reset Token** (ou **Reset Secret**) sur le portail, puis remplacez-le dans `.env` et relancez le bot et le backend.
+- **Le jeton et le secret client sont des secrets** : qui les a parle au nom du bot ou de l'application. Ils ne sont jamais en base, ni affichés, ni écrits dans les journaux. En cas de fuite : **Reset Token** (ou **Reset Secret**) sur le portail, puis remplacez-le dans `backend/bot/.env` (le jeton) ou `backend/app/config/.env` (le secret client), et relancez le bot ou le backend.
 - Le bot ne travaille que sur le serveur `DISCORD_GUILD_ID` : invité ailleurs, il en part.
 - Les mentions sont désactivées : un `@everyone` dans une annonce ou une offre ne notifie personne.
 - Un message refusé est réessayé avec un délai croissant (30 s, 1 min, 2 min... jusqu'à 1 h), puis abandonné après 8 essais, ou tout de suite si le salon n'existe plus ou si le bot n'a pas le droit d'y écrire. L'onglet Discord liste ces messages et permet de les renvoyer. Les messages publiés sont effacés de la file après 30 jours.

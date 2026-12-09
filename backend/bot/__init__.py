@@ -2,7 +2,9 @@
 
     cd backend && python -m bot
 
-It shares the database (and the code of app/) with the site, nothing else:
-it posts what the site queued in discord_outbox, and tells the site which
-channels it sees and that it is running. See the README, "Bot Discord".
+It shares nothing with the site but the site's internal API (api.py): no
+database, no code of app/, none of the site's secrets. It posts what the
+site queued in discord_outbox, tells the site which channels it sees and
+that it is running, and passes the slash commands on, with the Discord id of
+whoever ran them. See the README, "Bot Discord".
 """

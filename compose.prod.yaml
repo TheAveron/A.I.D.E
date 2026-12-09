@@ -69,7 +69,7 @@ services:
     mem_limit: 1g
     cpus: 2
     pids_limit: 200
-    networks: [internal, edge]
+    networks: [internal, edge, botlink]
     environment:
       ENV: production
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env.prod}
@@ -92,8 +92,8 @@ services:
       # Trust X-Forwarded-For from any address: the backend publishes no port,
       # so only Caddy, on the compose network, can reach it.
       FORWARDED_ALLOW_IPS: "*"
-      # The bot's internal routes (/internal/*) answer this network only (and
-      # Caddy refuses them anyway); the bot's key is required too.
+      # The bot's internal routes (/internal/*) answer the bot's network only
+      # (and Caddy refuses them anyway); the bot's key is required too.
       AIDE_INTERNAL_NETWORKS: ${AIDE_INTERNAL_SUBNET:-172.30.250.0/24}
     volumes:
       # Server data, kept across updates of the image.
@@ -119,9 +119,8 @@ services:
         condition: service_healthy
 
   # The Discord bot (see the README, "Bot Discord"): same image, another
-  # command. It reaches Discord (outbound only, no published port), the
-  # backend's API and, until its commands go through the API too, the
-  # database. Without DISCORD_BOT_TOKEN in .env.prod it stops at once, and
+  # command. It reaches Discord (outbound only, no published port) and the
+  # backend's API, nothing else: not the database. Without DISCORD_BOT_TOKEN in .env.prod it stops at once, and
   # stays stopped.
   bot:
     image: aide:latest
@@ -135,18 +134,15 @@ services:
     mem_limit: 256m
     cpus: 1
     pids_limit: 100
-    networks: [internal, outbound]
-    command: ["python", "-m", "bot"]
+    # The backend's API (botlink) and Discord (outbound): not the database's
+    # network
+    networks: [botlink, outbound]
+    # Not the backend's entrypoint: it writes the database's settings, which
+    # the bot has none of
+    entrypoint: ["python", "-m", "bot"]
+    # Only the bot's own settings: no SECRET_KEY, no database password, no
+    # OAuth secret
     environment:
-      POSTGRES_HOST: db
-      POSTGRES_PORT: "5432"
-      POSTGRES_DB: ${POSTGRES_DB:-aide}
-      POSTGRES_USER: ${POSTGRES_USER:-aide}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      AIDE_DATABASE_INI: /tmp/aide/database.ini
-      # The app's settings are loaded too (models, logger): it needs a key,
-      # but signs nothing
-      SECRET_KEY: ${SECRET_KEY}
       DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
       DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
       # Publishing, channels, board, events: through the site's API, with
@@ -160,7 +156,7 @@ services:
     volumes:
       - logs:/srv/backend/logs
     depends_on:
-      # The backend applies the migrations the bot's tables come from
+      # The bot only talks to the backend
       backend:
         condition: service_healthy
 
@@ -198,9 +194,11 @@ networks:
   # The database and the backend: no access to or from the outside.
   internal:
     internal: true
-    # Fixed, so that the backend knows the bot's addresses
-    # (AIDE_INTERNAL_NETWORKS). Change AIDE_INTERNAL_SUBNET if it clashes
-    # with a network of the machine.
+  # The bot and the backend's API only. Its subnet is fixed, so that the
+  # backend knows the bot's addresses (AIDE_INTERNAL_NETWORKS). Change
+  # AIDE_INTERNAL_SUBNET if it clashes with a network of the machine.
+  botlink:
+    internal: true
     ipam:
       config:
         - subnet: ${AIDE_INTERNAL_SUBNET:-172.30.250.0/24}
