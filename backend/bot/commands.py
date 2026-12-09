@@ -38,7 +38,7 @@ from app.database.clock import utcnow
 from app.misc import (LEADER_ROLE_NAME, FactionPermission, LineStatus,
                       OfferStatus, OfferType)
 from app.schemas import AnnouncementCreate, LineNoticeCreate
-from app.schemas.offer import OfferCreate
+from app.schemas.offer import OfferAccept, OfferCreate
 from app.schemas.offer_watch import OfferWatchCreate
 
 from .embeds import _plain
@@ -988,4 +988,133 @@ def publish_offer(
         crud_discord.published_via.reset(token)
     return Reply(
         f"✅ Offre n° {offer.offer_id} publiée sur le marché : {site_url}/offers"
+    )
+
+
+# Accepting a public offer: who buys, how many, then the site's own function
+
+
+@dataclass
+class AcceptOptions:
+    reply: Reply
+    for_me: bool = False
+    for_faction: bool = False
+    remaining: int = 0
+
+
+def parse_offer_button(custom_id: str) -> Optional[int]:
+    """aide:offer:<offer id>"""
+    parts = custom_id.split(":")
+    if len(parts) != 3 or parts[:2] != ["aide", "offer"] or not parts[2].isdigit():
+        return None
+    return int(parts[2])
+
+
+def _open_public_offer(db: Session, offer_id: int) -> Optional[Offer]:
+    offer = db.get(Offer, offer_id)
+    if (
+        offer is None
+        or offer.is_private
+        or offer.status != OfferStatus.OPEN
+        or offer.quantity <= 0
+        or (offer.expires_at is not None and offer.expires_at <= utcnow())
+    ):
+        return None
+    return offer
+
+
+def _can_accept_for_faction(user: User, offer: Offer) -> bool:
+    role = user.role
+    faction = user.faction
+    return bool(
+        faction
+        and faction.name != "Sans Faction"
+        and role
+        and role.faction_id == user.faction_id
+        and offer.faction_id != user.faction_id
+        and (
+            role.name == LEADER_ROLE_NAME
+            or role.has_permission(FactionPermission.ACCEPT_OFFERS.value)
+        )
+    )
+
+
+def offer_to_accept(
+    db: Session, site_url: str, discord_id: int, offer_id: int
+) -> AcceptOptions:
+    """The offer, and for whom the caller may accept it."""
+    user = linked_user(db, discord_id)
+    if user is None:
+        return AcceptOptions(Reply(NOT_LINKED.format(site=site_url)))
+    offer = _open_public_offer(db, offer_id)
+    if offer is None:
+        return AcceptOptions(Reply("Cette offre n'est plus disponible."))
+    for_me = offer.user_id != user.user_id
+    for_faction = _can_accept_for_faction(user, offer)
+    if not (for_me or for_faction):
+        return AcceptOptions(
+            Reply("❌ Vous ne pouvez pas accepter votre propre offre.")
+        )
+    kind = "Vente" if offer.offer_type.value == "SELL" else "Achat"
+    you = "achetez" if offer.offer_type.value == "SELL" else "vendez"
+    return AcceptOptions(
+        Reply(
+            f"**{kind}** · {_plain(offer.item_description)}\n"
+            f"{offer.quantity} disponible(s) à {offer.price_per_unit:g} "
+            f"{_plain(offer.currency_name)} l'unité.\n\n"
+            f"Choisissez pour qui vous {you}, puis la quantité. Rien n'est fait "
+            "avant d'avoir validé la quantité.",
+            title=f"Accepter l'offre n° {offer.offer_id} ?",
+            url=f"{site_url}/offers",
+        ),
+        for_me=for_me,
+        for_faction=for_faction,
+        remaining=offer.quantity,
+    )
+
+
+def accept_offer(
+    db: Session,
+    site_url: str,
+    discord_id: int,
+    offer_id: int,
+    for_faction: bool,
+    quantity: str,
+) -> Reply:
+    user = linked_user(db, discord_id)
+    if user is None:
+        return Reply(NOT_LINKED.format(site=site_url))
+    text = quantity.strip()
+    if not text.isdigit() or int(text) <= 0:
+        return Reply("❌ La quantité doit être un nombre entier positif.")
+    if _open_public_offer(db, offer_id) is None:
+        return Reply("Cette offre n'est plus disponible.")
+    try:
+        body = OfferAccept(
+            buyer_user_id=None if for_faction else user.user_id,
+            buyer_faction_id=user.faction_id if for_faction else None,
+            quantity=int(text),
+        )
+        result = offer_api.accept_offer(
+            offer_id=offer_id, acceptance=body, db=db, current_user=user
+        )
+    except ValidationError:
+        return Reply("❌ Quantité refusée.")
+    except HTTPException as exc:
+        db.rollback()
+        detail = str(exc.detail)
+        if "Not enough quantity" in detail:
+            return Reply("❌ Il n'en reste pas autant : relancez avec moins.")
+        if "not available" in detail or exc.status_code == 404:
+            return Reply("Cette offre n'est plus disponible.")
+        if "own" in detail:
+            return Reply("❌ Vous ne pouvez pas accepter votre propre offre.")
+        return Reply(_refusal(exc))
+    offer = db.get(Offer, offer_id)
+    total = int(text) * offer.price_per_unit
+    who = "votre faction" if for_faction else "vous"
+    return Reply(
+        f"✅ Offre acceptée pour {who} : {int(text)} × {offer.price_per_unit:g} "
+        f"= {total:g} {_plain(offer.currency_name)} "
+        f"(transaction n° {result['transaction_id']}). {site_url}/transactions"
     )

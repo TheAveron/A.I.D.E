@@ -254,6 +254,15 @@ def offer_published(
                 },
             ],
             "expires_at": _iso(offer.expires_at),
+            # Accepting from Discord: the bot asks who buys and how many,
+            # then acts with the rights of the clicker's linked account
+            "buttons": [
+                {
+                    "custom_id": f"aide:offer:{offer.offer_id}",
+                    "label": "Accepter",
+                    "style": "success",
+                }
+            ],
         },
     )
 
