@@ -1,0 +1,321 @@
+"""The Discord bot, without Discord: its settings, the outbox it empties,
+the channels it reports, and what its messages look like."""
+
+import asyncio
+from datetime import timedelta
+from types import SimpleNamespace
+
+import discord
+import pytest
+from sqlalchemy.orm import sessionmaker
+
+from app.database import (DiscordBotStatus, DiscordGuildChannel, DiscordOutbox,
+                          Faction)
+from app.database.clock import utcnow
+from bot import store
+from bot.client import Courier
+from bot.config import ConfigError, load_config
+from bot.embeds import BLUE, ORANGE, build_embed
+
+SITE = "https://aide.example"
+TOKEN = "fake-token-never-printed"
+GUILD = "100000000000000000"
+
+
+@pytest.fixture
+def make_session(db_engine):
+    return sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
+
+
+def _queue(make_session, **kw):
+    values = {
+        "feed": "line_notices",
+        "channel_id": "100000000000000002",
+        "payload": {"type": "test", "title": "Essai", "text": "", "path": "/"},
+        "status": "pending",
+        "attempts": 0,
+        "next_attempt_at": utcnow() - timedelta(seconds=1),
+    }
+    values.update(kw)
+    with make_session() as db:
+        row = DiscordOutbox(**values)
+        db.add(row)
+        db.commit()
+        return row.outbox_id
+
+
+def _row(make_session, outbox_id):
+    with make_session() as db:
+        row = db.get(DiscordOutbox, outbox_id)
+        db.expunge(row)
+        return row
+
+
+# Settings
+
+
+def test_the_settings_come_from_the_environment():
+    config = load_config(
+        {
+            "DISCORD_BOT_TOKEN": TOKEN,
+            "DISCORD_GUILD_ID": GUILD,
+            "AIDE_SITE_URL": SITE + "/",
+        }
+    )
+    assert config.guild_id == int(GUILD) and config.site_url == SITE
+    # The token never shows
+    assert TOKEN not in repr(config) and TOKEN not in str(config)
+
+
+def test_bad_settings_stop_the_bot():
+    with pytest.raises(ConfigError, match="TOKEN"):
+        load_config({"DISCORD_GUILD_ID": GUILD})
+    with pytest.raises(ConfigError, match="GUILD"):
+        load_config({"DISCORD_BOT_TOKEN": TOKEN, "DISCORD_GUILD_ID": "cube"})
+    with pytest.raises(ConfigError, match="SITE_URL"):
+        load_config(
+            {
+                "DISCORD_BOT_TOKEN": TOKEN,
+                "DISCORD_GUILD_ID": GUILD,
+                "AIDE_SITE_URL": "javascript:alert(1)",
+            }
+        )
+    config = load_config({"DISCORD_BOT_TOKEN": TOKEN, "DISCORD_GUILD_ID": GUILD})
+    assert config.site_url == "https://cubecrusader.serveminecraft.net"
+
+
+# The outbox
+
+
+def test_only_pending_messages_whose_time_has_come(make_session):
+    first = _queue(make_session)
+    _queue(make_session, next_attempt_at=utcnow() + timedelta(minutes=5))
+    _queue(make_session, status="sent")
+    _queue(make_session, status="failed")
+    second = _queue(make_session)
+    due = store.due_messages(make_session)
+    assert [m.outbox_id for m in due] == [first, second]
+    assert due[0].channel_id == 100000000000000002
+
+
+def test_a_failure_is_tried_again_later_then_given_up(make_session):
+    outbox_id = _queue(make_session)
+    assert store.mark_failed(make_session, outbox_id, "503", False) == "pending"
+    row = _row(make_session, outbox_id)
+    assert row.attempts == 1 and row.last_error == "503"
+    assert row.next_attempt_at > utcnow() + timedelta(seconds=20)
+    for _ in range(store.MAX_ATTEMPTS - 2):
+        store.mark_failed(make_session, outbox_id, "503", False)
+    assert _row(make_session, outbox_id).status == "pending"
+    assert store.mark_failed(make_session, outbox_id, "503", False) == "failed"
+    assert _row(make_session, outbox_id).attempts == store.MAX_ATTEMPTS
+
+
+def test_the_wait_doubles_up_to_an_hour():
+    assert store.retry_delay(1) == timedelta(seconds=30)
+    assert store.retry_delay(2) == timedelta(minutes=1)
+    assert store.retry_delay(4) == timedelta(minutes=4)
+    assert store.retry_delay(20) == timedelta(hours=1)
+
+
+def test_a_permanent_failure_is_given_up_at_once(make_session):
+    outbox_id = _queue(make_session)
+    assert store.mark_failed(make_session, outbox_id, "x" * 400, True) == "failed"
+    assert len(_row(make_session, outbox_id).last_error) == 300
+
+
+def test_sent_messages_are_purged_after_30_days(make_session):
+    old = _queue(make_session, status="sent", sent_at=utcnow() - timedelta(days=31))
+    recent = _queue(make_session, status="sent", sent_at=utcnow())
+    failed = _queue(make_session, status="failed")
+    assert store.purge_sent(make_session) == 1
+    with make_session() as db:
+        left = {r.outbox_id for r in db.query(DiscordOutbox)}
+    assert left == {recent, failed} and old not in left
+
+
+def test_the_status_and_the_channels_reach_the_site(make_session):
+    store.report_status(make_session, int(GUILD), "Cube Crusader")
+    store.sync_channels(
+        make_session,
+        [
+            store.SeenChannel(1000000000000000001, "annonces", None, 0, True),
+            store.SeenChannel(1000000000000000002, "staff", "Équipe", 1, False),
+        ],
+    )
+    # A channel deleted on Discord leaves the list, a renamed one follows
+    store.sync_channels(
+        make_session,
+        [store.SeenChannel(1000000000000000001, "annonces-rp", None, 0, True)],
+    )
+    with make_session() as db:
+        status = db.get(DiscordBotStatus, 1)
+        assert status.guild_name == "Cube Crusader" and status.guild_id == GUILD
+        assert [(c.channel_id, c.name) for c in db.query(DiscordGuildChannel)] == [
+            ("1000000000000000001", "annonces-rp")
+        ]
+
+
+def test_only_one_bot_at_a_time(make_session):
+    first, second = make_session(), make_session()
+    try:
+        assert store.take_lock(first) is True
+        assert store.take_lock(second) is False
+    finally:
+        first.close()
+        second.close()
+    third = make_session()
+    try:
+        assert store.take_lock(third) is True  # the first one stopped
+    finally:
+        third.close()
+
+
+# Posting
+
+
+class FakeChannel:
+    def __init__(self, error=None):
+        self.sent = []
+        self.error = error
+
+    async def send(self, **kw):
+        if self.error:
+            raise self.error
+        self.sent.append(kw)
+
+
+def _http_error(cls, status):
+    response = SimpleNamespace(status=status, reason="x")
+    return cls(response, "Discord said no")
+
+
+def _courier(make_session, channel):
+    async def find(channel_id):
+        return channel
+
+    return Courier(make_session, SITE, find)
+
+
+def test_the_courier_posts_without_mentions(make_session):
+    outbox_id = _queue(
+        make_session,
+        payload={"type": "announcement", "title": "@everyone ouvert", "path": "/"},
+    )
+    channel = FakeChannel()
+    assert asyncio.run(_courier(make_session, channel).run_once()) == 1
+    ((sent),) = channel.sent
+    assert sent["embed"].title == "@everyone ouvert"
+    mentions = sent["allowed_mentions"]
+    assert not (mentions.everyone or mentions.users or mentions.roles)
+    row = _row(make_session, outbox_id)
+    assert row.status == "sent" and row.sent_at is not None
+    assert asyncio.run(_courier(make_session, channel).run_once()) == 0
+
+
+@pytest.mark.parametrize(
+    "error, status",
+    [
+        (_http_error(discord.Forbidden, 403), "failed"),
+        (_http_error(discord.NotFound, 404), "failed"),
+        (_http_error(discord.HTTPException, 400), "failed"),
+        (_http_error(discord.DiscordServerError, 503), "pending"),
+        (asyncio.TimeoutError(), "pending"),
+    ],
+)
+def test_what_the_courier_does_of_an_error(make_session, error, status):
+    outbox_id = _queue(make_session)
+    channel = FakeChannel(error)
+    assert asyncio.run(_courier(make_session, channel).run_once()) == 0
+    row = _row(make_session, outbox_id)
+    assert row.status == status and row.attempts == 1 and row.last_error
+
+
+def test_a_channel_that_is_gone_gives_the_message_up(make_session):
+    outbox_id = _queue(make_session)
+    assert asyncio.run(_courier(make_session, None).run_once()) == 0
+    row = _row(make_session, outbox_id)
+    assert row.status == "failed" and "not found" in row.last_error
+
+
+def test_a_faction_message_shows_its_current_emblem(make_session):
+    with make_session() as db:
+        db.add(Faction(faction_id=5, name="Nord", is_approved=True, emblem_token="abc"))
+        db.commit()
+    _queue(
+        make_session,
+        payload={
+            "type": "faction_announcement",
+            "title": "Réunion",
+            "path": "/faction/5",
+            "faction": {"faction_id": 5, "name": "Nord", "color": "#3b82f6"},
+        },
+    )
+    channel = FakeChannel()
+    asyncio.run(_courier(make_session, channel).run_once())
+    embed = channel.sent[0]["embed"]
+    assert embed.thumbnail.url == f"{SITE}/factions/emblem/5?v=abc"
+    assert embed.color.value == 0x3B82F6
+
+
+# What a message looks like
+
+
+def test_an_announcement_is_signed_and_links_to_the_site():
+    embed = build_embed(
+        {
+            "type": "announcement",
+            "title": "Mise à jour",
+            "text": "Redémarrage à 21 h",
+            "path": "/",
+            "author": {"user_id": 4, "username": "Averon"},
+            "ends_at": "2026-12-10T20:00:00",
+        },
+        SITE,
+    )
+    assert embed.url == SITE + "/"
+    assert embed.author.name == "Averon" and embed.author.url == SITE + "/user/4"
+    assert embed.description == "Redémarrage à 21 h"
+    ((field),) = embed.fields
+    assert field.name == "Fin" and field.value == "<t:1796932800:f>"
+    assert embed.footer.text == "A.I.D.E · Cube Crusader"
+
+
+def test_line_notices_and_offers_have_their_colours():
+    notice = build_embed(
+        {"type": "line_notice", "title": "Ligne A", "status": "DISRUPTED"}, SITE
+    )
+    assert notice.color.value == ORANGE
+    closed = build_embed(
+        {"type": "line_notice_closed", "title": "Ligne A", "status": "NORMAL"}, SITE
+    )
+    assert closed.title == "✅ Ligne A : retour à la normale"
+    offer = build_embed(
+        {
+            "type": "offer",
+            "title": "Vente : épée",
+            "offer_type": "SELL",
+            "fields": [{"name": "Quantité", "value": "10"}],
+        },
+        SITE,
+    )
+    assert offer.color.value == BLUE
+    assert [(f.name, f.value) for f in offer.fields] == [("Quantité", "10")]
+
+
+def test_long_or_odd_text_stays_within_discord_limits():
+    embed = build_embed(
+        {
+            "type": "faction_announcement",
+            "title": "x" * 400,
+            "text": "y" * 5000,
+            "faction": {"faction_id": 1, "name": "[a](https://evil)", "color": "red"},
+        },
+        SITE,
+    )
+    assert len(embed.title) == 256 and len(embed.description) == 4096
+    # The faction's name is shown, not read as a link of its own
+    assert embed.fields[0].value.startswith(
+        "[\\[a\\]\\(https://evil\\)](https://aide.example/faction/1)"
+    )
+    assert embed.color.value != 0  # an unusable colour falls back to green

@@ -86,7 +86,17 @@ echo Demarrage de Caddy dans une nouvelle fenetre...
 start "A.I.D.E - Caddy (HTTPS)" "%CADDY_EXE%" run --config "%~dp0Caddyfile"
 
 :backend
-REM --- 3. Le backend, dans cette fenetre (Ctrl+C pour l'arreter) ---
+REM --- 3. Le bot Discord, dans une fenetre a part, s'il est configure ---
+REM Un second bot lance par erreur s'arrete tout seul (verrou dans la base).
+findstr /r /c:"^DISCORD_BOT_TOKEN=." backend\app\config\.env >nul
+if errorlevel 1 (
+  echo Bot Discord non configure ^(pas de DISCORD_BOT_TOKEN dans .env^) : il n'est pas lance.
+) else (
+  echo Demarrage du bot Discord dans une nouvelle fenetre...
+  start "A.I.D.E - Bot Discord" /d "%~dp0..\backend" cmd /c ".venv\Scripts\python.exe -m bot & echo. & echo Bot Discord arrete. & pause"
+)
+
+REM --- 4. Le backend, dans cette fenetre (Ctrl+C pour l'arreter) ---
 netstat -ano | findstr /r /c:"TCP *[^ ]*:8000 " >nul
 if not errorlevel 1 (
   echo Le port 8000 est deja occupe : le backend tourne sans doute deja dans une autre fenetre.
@@ -98,7 +108,7 @@ echo Demarrage du backend sur 127.0.0.1:8000 : https://cubecrusader.serveminecra
 REM Tout sur une ligne : cmd lit la ligne entiere avant de l'executer. Si
 REM start.bat est modifie pendant que le backend tourne (git checkout de
 REM deploy.bat), cmd ne relit pas la suite au milieu du nouveau fichier.
-python -m fastapi run main.py --host 127.0.0.1 --port 8000 & echo. & echo Backend arrete. Caddy tourne toujours : ferme sa fenetre ^(ou "sc.exe stop caddy"^) pour arreter le site. & pause & exit /b
+python -m fastapi run main.py --host 127.0.0.1 --port 8000 & echo. & echo Backend arrete. Caddy ^(et le bot Discord^) tournent toujours : ferme leurs fenetres ^(ou "sc.exe stop caddy"^) pour arreter le site. & pause & exit /b
 
 :fail
 echo.
