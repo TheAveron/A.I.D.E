@@ -93,3 +93,35 @@
     align-items: center;
     gap: 0.5rem 1rem;
 }
+
+/* Journal of the faction on Discord: folded under the announcement settings */
+.faction-journal-discord {
+    margin-top: 0.75rem;
+}
+
+.faction-journal-discord summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.faction-journal-discord fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0.5rem 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.faction-journal-discord label {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.faction-journal-private {
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+}

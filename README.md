@@ -467,6 +467,8 @@ AIDE_SITE_URL=https://cubecrusader.serveminecraft.net
 
 Ensuite, sur le site, un admin donne le rôle **Admin Discord** à qui gérera le bot (onglet **Comptes** de l'administration). Être admin ne suffit pas. L'onglet **Discord** de l'administration montre l'état du bot. Il sert à choisir le salon de chaque publication, à attribuer à chaque faction son salon d'annonces et à envoyer un message de test. La faction active ensuite la publication depuis sa page, sous ses annonces. Qui peut lire chaque salon se règle sur Discord.
 
+Une faction peut aussi publier son **journal d'activité** dans son salon, groupe par groupe (membres, rôles, faction, offres, documents), depuis le bloc « Sur Discord » de ses annonces. Le journal est réservé aux membres : seul un membre de la faction qui écrit ses annonces peut l'activer, en confirmant que le salon n'est lisible que par la faction ; un changement de salon le désactive. Les demandes d'adhésion n'y sont jamais publiées, et ses échecs d'envoi n'apparaissent pas dans l'onglet Discord de l'administration.
+
 Le **tableau d'état du réseau** est un seul message que le bot modifie (toutes les 30 secondes au plus) quand l'état d'une ligne change : ouverture ou fin d'un avis, y compris à sa date de fin. Choisissez un salon où personne n'écrit ; un admin Discord peut épingler le message à la main. S'il est supprimé, le bot le publie de nouveau ; si le tableau change de salon ou est désactivé, l'ancien message est supprimé.
 
 ### Commandes

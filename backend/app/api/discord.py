@@ -20,8 +20,9 @@ from ..database import (DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
                         Faction, GlobalRoleName, User, get_db)
 from ..schemas import (DiscordBotOut, DiscordChannelOut,
                        DiscordFactionChannelOut, DiscordFactionChannelUpdate,
-                       DiscordFactionEnabled, DiscordFailureOut,
-                       DiscordFeedOut, DiscordFeedUpdate, DiscordSettingsOut)
+                       DiscordFactionEnabled, DiscordFactionJournal,
+                       DiscordFailureOut, DiscordFeedOut, DiscordFeedUpdate,
+                       DiscordJournalGroup, DiscordSettingsOut)
 
 router = APIRouter(prefix="/discord", tags=["Discord"])
 
@@ -57,6 +58,11 @@ def _faction_out(
         channel_id=row.channel_id if row else None,
         channel_name=names.get(row.channel_id) if row and row.channel_id else None,
         enabled=bool(row and row.enabled),
+        journal_groups=list(row.journal_groups or []) if row else [],
+        journal_choices=[
+            DiscordJournalGroup(group=g, label=label)
+            for g, (label, _) in crud.JOURNAL_GROUPS.items()
+        ],
         updated_at=row.updated_at if row else None,
         updated_by=updated_by.username if updated_by else None,
     )
@@ -209,6 +215,32 @@ def switch_faction_channel(
             None,
             faction.name,
             "Publication activée" if body.enabled else "Publication désactivée",
+        )
+    db.commit()
+    return _faction_out(db, faction, _channel_names(db))
+
+
+@router.put("/factions/{faction_id}/journal", response_model=DiscordFactionChannelOut)
+def set_faction_journal(
+    faction_id: int,
+    body: DiscordFactionJournal,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Post groups of the faction's activity feed on its channel, or stop."""
+    faction = _faction_or_404(db, faction_id)
+    _check_faction_rights(current_user, faction_id)
+    row = crud.set_faction_journal(db, faction, body.groups, body.private, current_user)
+    if not announcement_crud.is_faction_announcer(current_user, faction_id):
+        # Staff acting for the faction (switching off only)
+        audit.record(
+            db,
+            current_user,
+            audit.AuditAction.DISCORD_FACTION_CHANNEL_CHANGED,
+            "discord",
+            None,
+            faction.name,
+            "Journal : " + (", ".join(row.journal_groups) or "désactivé"),
         )
     db.commit()
     return _faction_out(db, faction, _channel_names(db))

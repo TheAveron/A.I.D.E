@@ -232,3 +232,13 @@ def require_faction_permission(permission: FactionPermission):
         return current_user
 
     return dependency
+
+
+def is_faction_announcer(user: User, faction_id: int) -> bool:
+    """Whether the user's role in this faction lets them write its announcements."""
+    role = user.role
+    if not role or user.faction_id != faction_id or role.faction_id != faction_id:
+        return False
+    return role.name == LEADER_ROLE_NAME or role.has_permission(
+        FactionPermission.MANAGE_ANNOUNCEMENTS.value
+    )

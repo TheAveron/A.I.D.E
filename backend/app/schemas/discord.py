@@ -36,12 +36,20 @@ class DiscordFeedUpdate(BaseModel):
     enabled: bool
 
 
+class DiscordJournalGroup(BaseModel):
+    group: str
+    label: str
+
+
 class DiscordFactionChannelOut(BaseModel):
     faction_id: int
     faction_name: str
     channel_id: Optional[str]
     channel_name: Optional[str]
     enabled: bool
+    # The groups of the activity feed posted there, and all of them
+    journal_groups: list[str] = []
+    journal_choices: list[DiscordJournalGroup] = []
     updated_at: Optional[UTCDatetime]
     updated_by: Optional[str]
 
@@ -49,6 +57,13 @@ class DiscordFactionChannelOut(BaseModel):
 class DiscordFactionChannelUpdate(BaseModel):
     # None takes the channel back
     channel_id: Optional[str] = Field(None, pattern=SNOWFLAKE)
+
+
+class DiscordFactionJournal(BaseModel):
+    groups: list[str] = Field(default_factory=list, max_length=10)
+    # "Only the faction's members can read this channel", said by whoever
+    # switches a group on
+    private: bool = False
 
 
 class DiscordFactionEnabled(BaseModel):

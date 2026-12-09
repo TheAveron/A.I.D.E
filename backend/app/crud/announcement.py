@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..database import Announcement, Faction, User
 from ..database.clock import utcnow
-from ..misc import LEADER_ROLE_NAME, FactionPermission
+from ..misc import is_faction_announcer
 from ..schemas import AnnouncementCreate, AnnouncementUpdate
 from . import discord
 from .notification import notify_many
@@ -26,16 +26,6 @@ MAX_LISTED = 50
 
 def _forbid(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
-
-
-def is_faction_announcer(user: User, faction_id: int) -> bool:
-    """Whether the user's role in this faction lets them write its announcements."""
-    role = user.role
-    if not role or user.faction_id != faction_id or role.faction_id != faction_id:
-        return False
-    return role.name == LEADER_ROLE_NAME or role.has_permission(
-        FactionPermission.MANAGE_ANNOUNCEMENTS.value
-    )
 
 
 def can_manage(user: User, faction_id: Optional[int]) -> bool:
