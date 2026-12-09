@@ -1,7 +1,5 @@
 """Link previews of the map: what Discord shows for a shared position."""
 
-from fastapi.testclient import TestClient
-
 from app.core.share_preview import (clean_name, map_preview, preview_tags,
                                     with_tags)
 
