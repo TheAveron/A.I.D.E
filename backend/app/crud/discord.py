@@ -700,6 +700,22 @@ JOURNAL_GROUPS: dict[str, tuple[str, frozenset[str]]] = {
 }
 
 
+# Not a group of the activity feed: each pending join request, with the
+# buttons to answer it. Switched on by a member who handles members.
+JOIN_REQUESTS_GROUP = "join_requests"
+JOIN_REQUESTS_LABEL = (
+    "Demandes d'adhésion, avec les boutons Accepter / Refuser "
+    "(le message du joueur est visible de tout le salon)"
+)
+CHANNEL_GROUPS = (*JOURNAL_GROUPS, JOIN_REQUESTS_GROUP)
+
+
+def journal_choices() -> list[tuple[str, str]]:
+    return [(g, label) for g, (label, _) in JOURNAL_GROUPS.items()] + [
+        (JOIN_REQUESTS_GROUP, JOIN_REQUESTS_LABEL)
+    ]
+
+
 def journal_group_of(kind: str) -> Optional[str]:
     for group, (_, kinds) in JOURNAL_GROUPS.items():
         if kind in kinds:
@@ -814,7 +830,7 @@ def set_faction_journal(
             status_code=status.HTTP_409_CONFLICT,
             detail="This faction has no Discord channel",
         )
-    unknown = set(groups) - set(JOURNAL_GROUPS)
+    unknown = set(groups) - set(CHANNEL_GROUPS)
     if unknown:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -827,12 +843,62 @@ def set_faction_journal(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only a member of the faction may post its activity feed",
             )
+        if JOIN_REQUESTS_GROUP in adding:
+            from ..misc import FactionPermission, check_faction_permission
+
+            check_faction_permission(
+                user,
+                FactionPermission.HANDLE_MEMBERS,
+                target_faction_id=faction.faction_id,
+            )
         if not private:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="Confirm that only the faction's members can read the channel",
             )
-    row.journal_groups = [g for g in JOURNAL_GROUPS if g in groups]
+    row.journal_groups = [g for g in CHANNEL_GROUPS if g in groups]
     row.updated_at = utcnow()
     row.updated_by_user_id = user.user_id
     return row
+
+
+def join_request_created(
+    db: Session, request_id: int, faction: Faction, applicant: User, message: str
+) -> Optional[DiscordOutbox]:
+    """A new join request on the faction's channel, with the buttons to
+    answer it (the bot checks the rights of whoever clicks)."""
+    row = db.get(DiscordFactionChannel, faction.faction_id)
+    if (
+        row is None
+        or not row.channel_id
+        or JOIN_REQUESTS_GROUP not in (row.journal_groups or [])
+    ):
+        return None
+    return _queue(
+        db,
+        FACTION_JOURNAL,
+        row.channel_id,
+        {
+            "type": "join_request",
+            "title": "Demande d'adhésion",
+            "text": _cut(
+                f"{applicant.username} demande à rejoindre la faction."
+                + (f"\n\n> {message}" if message else ""),
+                TEXT_MAX,
+            ),
+            "path": f"/faction/{faction.faction_id}",
+            "faction": _faction(faction),
+            "buttons": [
+                {
+                    "custom_id": f"aide:join:{request_id}:accept",
+                    "label": "Accepter",
+                    "style": "success",
+                },
+                {
+                    "custom_id": f"aide:join:{request_id}:refuse",
+                    "label": "Refuser",
+                    "style": "danger",
+                },
+            ],
+        },
+    )

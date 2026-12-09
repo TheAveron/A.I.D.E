@@ -61,7 +61,7 @@ def _faction_out(
         journal_groups=list(row.journal_groups or []) if row else [],
         journal_choices=[
             DiscordJournalGroup(group=g, label=label)
-            for g, (label, _) in crud.JOURNAL_GROUPS.items()
+            for g, label in crud.journal_choices()
         ],
         updated_at=row.updated_at if row else None,
         updated_by=updated_by.username if updated_by else None,
