@@ -1,23 +1,28 @@
 """Talking to Discord for "log in with Discord" (OAuth2, authorization code).
 
-Scope "identify" only: the id and the name of the account, no e-mail, no
-list of servers. The client secret stays on the server; Discord's access
-token is used once, to read who the user is, and never stored.
+Scope "identify": the id and the name of the account, no e-mail, no list of
+servers. Logging in also asks "guilds.members.read" when accounts can be
+created with Discord: with it the player's own token tells whether they are a
+member of the Cube Crusader server, so the site needs no bot token. The client
+secret stays on the server; Discord's access token is used during the request
+only, and never stored.
 """
 
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import settings
 
 AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 TOKEN_URL = "https://discord.com/api/v10/oauth2/token"
 ME_URL = "https://discord.com/api/v10/users/@me"
-MEMBER_URL = "https://discord.com/api/v10/guilds/{guild}/members/{user}"
+# The player's own membership of one server (scope guilds.members.read)
+MEMBER_URL = "https://discord.com/api/v10/users/@me/guilds/{guild}/member"
 SCOPE = "identify"
+MEMBER_SCOPE = "guilds.members.read"
 TIMEOUT = 10  # seconds
 
 # Discord refuses requests without a User-Agent of this form
@@ -32,6 +37,9 @@ class DiscordError(Exception):
 class DiscordUser:
     discord_id: str
     username: str
+    # Discord's token, for the membership check of the same request; never
+    # stored, never printed
+    access_token: str = field(default="", repr=False, compare=False)
 
 
 def redirect_uri() -> str:
@@ -39,13 +47,15 @@ def redirect_uri() -> str:
     return f"{settings.SITE_URL}/auth/discord/callback"
 
 
-def authorize_url(state: str) -> str:
+def authorize_url(state: str, member_check: bool = False) -> str:
+    """Discord's page; `member_check` adds the scope that lets the site ask
+    whether the player is on the server."""
     query = urllib.parse.urlencode(
         {
             "client_id": settings.DISCORD_CLIENT_ID,
             "response_type": "code",
             "redirect_uri": redirect_uri(),
-            "scope": SCOPE,
+            "scope": f"{SCOPE} {MEMBER_SCOPE}" if member_check else SCOPE,
             "state": state,
             # Ask every time: no silent link of the account open in the
             # browser, the user sees which Discord account they give
@@ -87,7 +97,7 @@ def exchange_code(code: str) -> str:
     request.add_header("Content-Type", "application/x-www-form-urlencoded")
     answer = _request(request)
     token = answer.get("access_token")
-    if not isinstance(token, str) or SCOPE not in str(answer.get("scope", "")):
+    if not isinstance(token, str) or SCOPE not in str(answer.get("scope", "")).split():
         raise DiscordError("No access token")
     return token
 
@@ -101,25 +111,27 @@ def fetch_user(access_token: str) -> DiscordUser:
         raise DiscordError("No account id")
     # The display name when there is one, else the unique name
     name = answer.get("global_name") or answer.get("username") or discord_id
-    return DiscordUser(discord_id=discord_id, username=str(name)[:100])
+    return DiscordUser(
+        discord_id=discord_id, username=str(name)[:100], access_token=access_token
+    )
 
 
-def is_guild_member(discord_id: str) -> bool:
+def is_guild_member(account: DiscordUser) -> bool:
     """Whether this Discord account is a member of the Cube Crusader server.
 
-    Asked with the bot's token (the bot is on the server), so the player
-    grants nothing more than "identify". Reading one member needs no
-    privileged intent.
+    Asked with the player's own token (scope guilds.members.read, granted on
+    Discord's page): the site holds no bot token. Without that scope, Discord
+    refuses, and so does this.
     """
-    if not discord_id.isdigit():
-        return False
-    url = MEMBER_URL.format(guild=settings.DISCORD_GUILD_ID, user=discord_id)
-    request = urllib.request.Request(url, method="GET")
-    request.add_header("Authorization", f"Bot {settings.DISCORD_BOT_TOKEN}")
+    guild = settings.DISCORD_GUILD_ID
+    if not guild.isdigit() or not account.access_token:
+        raise DiscordError("No membership check possible")
+    request = urllib.request.Request(MEMBER_URL.format(guild=guild), method="GET")
+    request.add_header("Authorization", f"Bearer {account.access_token}")
     try:
         _request(request, raw_errors=True)
     except urllib.error.HTTPError as exc:
-        if exc.code == 404:  # "Unknown Member"
+        if exc.code == 404:  # "Unknown Guild": not a member
             return False
         raise DiscordError(f"HTTP {exc.code}") from None
     return True

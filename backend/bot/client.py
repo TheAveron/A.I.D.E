@@ -1,4 +1,5 @@
-"""The bot itself: connects to Discord, posts the outbox, reports.
+"""The bot itself: connects to Discord, posts the outbox, reports. All it
+knows of the site comes from the site's internal API (api.py).
 
 It asks Discord for no privileged intent (no message content, no member
 list, no presence) and needs these permissions only: view channels, send
@@ -9,6 +10,8 @@ else, it leaves.
 
 import asyncio
 import logging
+import secrets
+from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Optional
 
 import aiohttp
@@ -19,6 +22,7 @@ from discord.ext import tasks
 from app.crud.discord import DIRECT_MESSAGE
 
 from . import store
+from .api import Api, ApiRefused, ApiUnavailable
 from .board import BOARD_EVERY, Board
 from .config import BotConfig
 from .embeds import build_embed
@@ -27,14 +31,14 @@ from .slash import SlashCommands
 
 log = logging.getLogger("aide.bot")
 
-# How often the outbox is read, and the status written
+# How often the outbox is read, the status reported, and the site's
+# health looked at
 OUTBOX_EVERY = 5  # seconds
 STATUS_EVERY = 60  # seconds
+WATCH_EVERY = 30  # seconds
 # The channels are read again every 10 minutes: a role given to the bot
 # (it gets no event for that, without the privileged member intent)
 SYNC_EVERY = 10
-# Sent messages are purged once an hour (every 60 status reports)
-PURGE_EVERY = 60
 
 # A text channel, a forum or a forum post
 ChannelLookup = Callable[[int], Awaitable[Optional[Any]]]
@@ -42,6 +46,29 @@ ChannelLookup = Callable[[int], Awaitable[Optional[Any]]]
 
 class PermanentError(Exception):
     """Trying again cannot help: the message is given up at once."""
+
+
+@dataclass(frozen=True)
+class Message:
+    """A message to post, as the site gives it."""
+
+    outbox_id: int
+    channel_id: int
+    payload: dict[str, Any]
+    attempts: int
+    feed: str = ""
+    emblem_token: Optional[str] = None
+
+    @classmethod
+    def from_api(cls, row: dict[str, Any]) -> "Message":
+        return cls(
+            outbox_id=int(row["outbox_id"]),
+            channel_id=int(row["channel_id"]),
+            payload=dict(row["payload"]),
+            attempts=int(row["attempts"]),
+            feed=str(row.get("feed") or ""),
+            emblem_token=row.get("emblem_token"),
+        )
 
 
 BUTTON_STYLES = {
@@ -82,36 +109,26 @@ class Courier:
 
     def __init__(
         self,
-        make_session: store.SessionFactory,
+        api: Api,
         site_url: str,
         find_channel: ChannelLookup,
         find_user: Optional[ChannelLookup] = None,
     ) -> None:
-        self.make_session = make_session
+        self.api = api
         self.site_url = site_url
         self.find_channel = find_channel
         self.find_user = find_user
 
     async def run_once(self) -> int:
         """Post what is due; returns how many messages were posted."""
-        messages = await asyncio.to_thread(store.due_messages, self.make_session)
-        if not messages:
-            return 0
-        faction_ids = [
-            int(m.payload["faction"]["faction_id"])
-            for m in messages
-            if m.payload.get("faction")
-        ]
-        emblems = await asyncio.to_thread(
-            store.emblem_tokens, self.make_session, faction_ids
-        )
+        rows = await self.api.call("GET", "/internal/bot/outbox")
         posted = 0
-        for message in messages:
-            if await self.post(message, emblems):
+        for row in rows:
+            if await self.post(Message.from_api(row)):
                 posted += 1
         return posted
 
-    async def post(self, message: store.Message, emblems: dict[int, str]) -> bool:
+    async def post(self, message: Message) -> bool:
         try:
             if message.feed == DIRECT_MESSAGE:
                 # A private message: channel_id is the person's Discord id
@@ -122,12 +139,7 @@ class Courier:
                 channel = await self.find_channel(message.channel_id)
             if channel is None:
                 raise PermanentError("Channel not found on the server")
-            faction = message.payload.get("faction") or {}
-            embed = build_embed(
-                message.payload,
-                self.site_url,
-                emblems.get(int(faction["faction_id"])) if faction else None,
-            )
+            embed = build_embed(message.payload, self.site_url, message.emblem_token)
             await self.deliver(channel, message, embed)
         except (PermanentError, discord.Forbidden, discord.NotFound) as exc:
             await self._failed(message, exc, permanent=True)
@@ -139,11 +151,11 @@ class Courier:
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as exc:
             await self._failed(message, exc, permanent=False)
             return False
-        await asyncio.to_thread(store.mark_sent, self.make_session, message.outbox_id)
+        await self.api.call("POST", f"/internal/bot/outbox/{message.outbox_id}/sent")
         return True
 
     async def deliver(
-        self, channel: Any, message: store.Message, embed: discord.Embed
+        self, channel: Any, message: Message, embed: discord.Embed
     ) -> None:
         """Post in a text channel; in a forum, in the post of the thing the
         message is about (opened by its first message)."""
@@ -158,9 +170,12 @@ class Courier:
         thread = message.payload.get("thread") or {}
         key = thread.get("key")
         if key:
-            thread_id = await asyncio.to_thread(
-                store.thread_of, self.make_session, key, channel.id
+            found = await self.api.call(
+                "GET",
+                f"/internal/bot/threads/{key}",
+                params={"channel_id": str(channel.id)},
             )
+            thread_id = int(found["thread_id"]) if found["thread_id"] else None
             if thread_id is not None:
                 try:
                     post = await self.find_channel(thread_id)
@@ -174,76 +189,86 @@ class Courier:
             name=name[:100], embed=embed, allowed_mentions=quiet
         )
         if key:
-            await asyncio.to_thread(
-                store.save_thread,
-                self.make_session,
-                key,
-                channel.id,
-                created.thread.id,
+            await self.api.call(
+                "PUT",
+                f"/internal/bot/threads/{key}",
+                json={
+                    "channel_id": str(channel.id),
+                    "thread_id": str(created.thread.id),
+                },
             )
 
-    async def _failed(
-        self, message: store.Message, exc: Exception, permanent: bool
-    ) -> None:
+    async def _failed(self, message: Message, exc: Exception, permanent: bool) -> None:
         error = f"{type(exc).__name__}: {exc}"
-        status = await asyncio.to_thread(
-            store.mark_failed, self.make_session, message.outbox_id, error, permanent
+        answer = await self.api.call(
+            "POST",
+            f"/internal/bot/outbox/{message.outbox_id}/failed",
+            json={"error": error[:2000], "permanent": permanent},
         )
+        status = answer["status"]
         log.warning(
             "Message %s not posted (%s), now %s", message.outbox_id, error, status
         )
 
 
-def seen_channels(guild: discord.Guild) -> list[store.SeenChannel]:
+def seen_channels(guild: discord.Guild) -> list[dict[str, Any]]:
     """The text channels of the server, and whether the bot may post there."""
     me = guild.me
     channels = []
     for channel in guild.text_channels:
         perms = channel.permissions_for(me)
         channels.append(
-            store.SeenChannel(
-                channel_id=channel.id,
-                name=channel.name,
-                category=channel.category.name if channel.category else None,
-                position=channel.position,
-                can_post=perms.view_channel
+            {
+                "channel_id": str(channel.id),
+                "name": channel.name,
+                "category": channel.category.name if channel.category else None,
+                "position": channel.position,
+                "can_post": perms.view_channel
                 and perms.send_messages
                 and perms.embed_links,
-            )
+            }
         )
     for forum in guild.forums:
         perms = forum.permissions_for(me)
         channels.append(
-            store.SeenChannel(
-                channel_id=forum.id,
-                name=forum.name,
-                category=forum.category.name if forum.category else None,
-                position=forum.position,
+            {
+                "channel_id": str(forum.id),
+                "name": forum.name,
+                "category": forum.category.name if forum.category else None,
+                "position": forum.position,
                 # Opening a post, and writing in the posts already open
-                can_post=perms.view_channel
+                "can_post": perms.view_channel
                 and perms.send_messages
                 and perms.send_messages_in_threads
                 and perms.embed_links,
-                kind="forum",
-            )
+                "kind": "forum",
+            }
         )
     return channels
 
 
 class AideBot(discord.Client):
-    def __init__(self, config: BotConfig, make_session: store.SessionFactory) -> None:
+    def __init__(
+        self, config: BotConfig, api: Api, make_session: store.SessionFactory
+    ) -> None:
         intents = discord.Intents.none()
         intents.guilds = True  # the server, its channels and roles
         super().__init__(
             intents=intents, allowed_mentions=discord.AllowedMentions.none()
         )
         self.config = config
+        self.api = api
         self.make_session = make_session
+        # Who this bot is, for the site: a second one is refused
+        self.instance_id = secrets.token_hex(16)
+        # Where to say the site stopped answering: the site tells (feed
+        # "site_status"), remembered for when it does not answer any more
+        self.site_status_channel: Optional[int] = config.alert_channel_id
         self.courier = Courier(
-            make_session, config.site_url, self._find_channel, self._find_user
+            api, config.site_url, self._find_channel, self._find_user
         )
-        self.board = Board(make_session, config.site_url, self._find_channel)
-        self.events = EventSync(make_session, config.site_url, lambda: self.guild)
+        self.board = Board(api, config.site_url, self._find_channel)
+        self.events = EventSync(api, lambda: self.guild)
         self._reports = 0
         self.tree = app_commands.CommandTree(self)
         self.slash = SlashCommands(
@@ -259,6 +284,7 @@ class AideBot(discord.Client):
         self.update_board.start()
         self.sync_events.start()
         self.report.start()
+        self.watch_site.start()
         try:
             await self.slash.sync()
         except discord.HTTPException as exc:
@@ -283,13 +309,22 @@ class AideBot(discord.Client):
         they closed their private messages: given up, never tried again)."""
         return self.get_user(user_id) or await self.fetch_user(user_id)
 
+    async def close(self) -> None:
+        try:
+            await self.api.call(
+                "POST", "/internal/bot/stopped", json={"instance_id": self.instance_id}
+            )
+        except (ApiUnavailable, ApiRefused) as exc:
+            # The site frees the lease by itself after a while
+            log.info("Could not tell the site the bot stopped: %s", exc)
+        await self.api.close()
+        await super().close()
+
     async def _sync(self) -> None:
         guild = self.guild
         if guild is None:
             return
-        await asyncio.to_thread(
-            store.sync_channels, self.make_session, seen_channels(guild)
-        )
+        await self.api.call("PUT", "/internal/bot/channels", json=seen_channels(guild))
 
     async def on_ready(self) -> None:
         for guild in self.guilds:
@@ -305,8 +340,11 @@ class AideBot(discord.Client):
             )
             return
         log.info("Connected to %s as %s", self.guild.name, self.user)
-        await self._sync()
-        await self._report()
+        try:
+            await self._report()
+            await self._sync()
+        except ApiUnavailable as exc:
+            log.error("The site does not answer (%s): trying again every minute", exc)
 
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         """Clicks on the buttons of the bot's messages (the slash commands
@@ -340,12 +378,33 @@ class AideBot(discord.Client):
 
     async def _report(self) -> None:
         guild = self.guild
-        await asyncio.to_thread(
-            store.report_status,
-            self.make_session,
-            guild.id if guild else None,
-            guild.name if guild else None,
-        )
+        try:
+            answer = await self.api.call(
+                "POST",
+                "/internal/bot/status",
+                json={
+                    "instance_id": self.instance_id,
+                    "guild_id": str(guild.id) if guild else None,
+                    "guild_name": guild.name if guild else None,
+                },
+            )
+        except ApiRefused as exc:
+            if exc.status == 409:
+                log.error("Another bot is already running on this site: stopping")
+            elif exc.status == 403:
+                log.error(
+                    "The site refuses the bot's key (AIDE_BOT_API_KEY): generate "
+                    "one in the Discord tab of the administration. Stopping"
+                )
+            else:
+                log.error("The site refuses the bot's status (%s): stopping", exc)
+            await self.close()
+            return
+        channel = answer.get("site_status_channel_id")
+        if channel:
+            self.site_status_channel = int(channel)
+        elif self.config.alert_channel_id is None:
+            self.site_status_channel = None
 
     @tasks.loop(seconds=OUTBOX_EVERY)
     async def post_outbox(self) -> None:
@@ -353,7 +412,9 @@ class AideBot(discord.Client):
             return
         try:
             posted = await self.courier.run_once()
-        except Exception:  # the database is down...: try again next round
+        except ApiUnavailable:
+            return  # the site does not answer: watch_site says so
+        except Exception:
             log.exception("Reading the outbox failed")
             return
         if posted:
@@ -369,7 +430,9 @@ class AideBot(discord.Client):
             return
         try:
             done = await self.board.refresh()
-        except Exception:  # the database is down...: try again next round
+        except ApiUnavailable:
+            return
+        except Exception:
             log.exception("Updating the network board failed")
             return
         if done in ("edited", "posted", "removed"):
@@ -381,7 +444,9 @@ class AideBot(discord.Client):
             return
         try:
             done = await self.events.refresh()
-        except Exception:  # the database is down...: try again next round
+        except ApiUnavailable:
+            return
+        except Exception:
             log.exception("Updating the events failed")
             return
         changed = {k: v for k, v in done.items() if v}
@@ -403,10 +468,33 @@ class AideBot(discord.Client):
             self._reports += 1
             if self._reports % SYNC_EVERY == 0:
                 await self._sync()
-            if self._reports % PURGE_EVERY == 0:
-                await asyncio.to_thread(store.purge_sent, self.make_session)
+        except ApiUnavailable:
+            pass  # watch_site says so
         except Exception:
             log.exception("Reporting the status failed")
+
+    @tasks.loop(seconds=WATCH_EVERY)
+    async def watch_site(self) -> None:
+        """Say on Discord that the site stopped answering, and when it
+        answers again (api.SiteWatch decides when)."""
+        text = self.api.watch.due()
+        if text is None:
+            return
+        log.warning("Site status: %s", text)
+        if self.site_status_channel is None:
+            return
+        try:
+            channel = await self._find_channel(self.site_status_channel)
+            if channel is not None:
+                await channel.send(
+                    text, allowed_mentions=discord.AllowedMentions.none()
+                )
+        except (PermanentError, discord.HTTPException, aiohttp.ClientError, OSError):
+            log.exception("The site status could not be posted")
+
+    @watch_site.before_loop
+    async def _before_watch(self) -> None:
+        await self.wait_until_ready()
 
     @report.before_loop
     async def _before_report(self) -> None:

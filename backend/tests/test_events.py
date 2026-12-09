@@ -6,17 +6,18 @@ from types import SimpleNamespace
 
 import discord
 import pytest
-from sqlalchemy.orm import sessionmaker
 from test_announcements import aenv  # noqa: F401  (pytest fixture)
 from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app.api import events
+from app.core import settings
 from app.crud import discord as crud_discord
+from app.crud.discord_bot import event_changes, event_fields
 from app.database import (AuditLog, DiscordFeedChannel, DiscordOutbox,
                           Notification, ServerEvent)
 from app.database.clock import utcnow
 from bot.embeds import GREY, ORANGE, build_embed
-from bot.events import EventSync, event_fields, pending_changes
+from bot.events import EventSync
 
 SITE = "https://aide.example"
 EVENTS_CHANNEL = "100000000000000050"
@@ -372,9 +373,10 @@ class FakeGuild:
         return FakeScheduled(self, event_id)
 
 
-def _sync(db_engine, guild):
-    make_session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
-    return EventSync(make_session, SITE, lambda: guild), make_session
+def _sync(bot_api, guild, monkeypatch):
+    # The site writes its own address in the Discord events
+    monkeypatch.setattr(settings, "SITE_URL", SITE)
+    return EventSync(bot_api, lambda: guild), bot_api.make_session
 
 
 def _stored(make_session, eid):
@@ -383,9 +385,9 @@ def _stored(make_session, eid):
         return event.discord_event_id, event.discord_hash
 
 
-def test_discord_events_follow_the_site(venv, db_engine):
+def test_discord_events_follow_the_site(venv, bot_api, monkeypatch):
     guild = FakeGuild()
-    sync, make_session = _sync(db_engine, guild)
+    sync, make_session = _sync(bot_api, guild, monkeypatch)
     eid = _post(venv, place="Gare", x=1, z=2).json()["event_id"]
     # Without the events channel, the bot leaves Discord's events alone
     done = asyncio.run(sync.refresh())
@@ -433,11 +435,13 @@ def test_discord_events_follow_the_site(venv, db_engine):
     assert done["deleted"] == 0
 
 
-def test_without_manage_events_the_bot_stops_and_warns_once(venv, db_engine, caplog):
+def test_without_manage_events_the_bot_stops_and_warns_once(
+    venv, bot_api, monkeypatch, caplog
+):
     _feed(venv)
     _post(venv)
     _post(venv, title="Autre")
-    sync, make_session = _sync(db_engine, FakeGuild(forbidden=True))
+    sync, make_session = _sync(bot_api, FakeGuild(forbidden=True), monkeypatch)
     with caplog.at_level("WARNING", logger="aide.bot"):
         done = asyncio.run(sync.refresh())
         assert done["failed"] == 1
@@ -445,7 +449,8 @@ def test_without_manage_events_the_bot_stops_and_warns_once(venv, db_engine, cap
         assert done["failed"] == 1
     assert sum("Manage Events" in r.message for r in caplog.records) == 1
     # Both still waiting for the permission
-    assert len(pending_changes(make_session, SITE)) == 2
+    with make_session() as db:
+        assert len(event_changes(db, SITE)) == 2
 
 
 def test_event_fields_cut_long_texts(venv):

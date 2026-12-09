@@ -441,7 +441,9 @@ Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fasta
 
 Le bot relie le site au serveur Discord de Cube Crusader. Il publie dans les salons choisis sur le site les annonces du serveur, les perturbations de lignes (ouverture et fin), les nouvelles offres publiques, les annonces de chaque faction dans son propre salon, et les schematics dans un salon de type forum (un fil par schematic : sa publication, ses nouvelles versions, le badge « conforme aux normes ferroviaires »). Chaque message est signé par son auteur et renvoie vers la page du site. Le bot ne touche pas au serveur Minecraft.
 
-C'est un programme à part (`backend/bot/`), qui partage la base de données avec le site. Le site écrit chaque message dans une file d'attente (`discord_outbox`), en même temps que l'événement : si le bot est arrêté, les messages l'attendent et partent à son redémarrage. Il ouvre lui-même sa connexion vers Discord : aucun port à ouvrir.
+C'est un programme à part (`backend/bot/`). Le site écrit chaque message dans une file d'attente (`discord_outbox`), en même temps que l'événement : si le bot est arrêté, les messages l'attendent et partent à son redémarrage. Le bot les récupère par l'**API interne du site** (`/internal/bot/...`), avec sa propre clé, comme la liste des salons, le tableau du réseau et les événements ; ses commandes lisent encore la base directement, pour l'instant. Il ouvre lui-même sa connexion vers Discord : aucun port à ouvrir.
+
+L'API interne n'est jamais accessible d'Internet : le backend ne la sert qu'aux requêtes venues de la machine elle-même (`127.0.0.1`) ou d'un réseau listé dans `AIDE_INTERNAL_NETWORKS` (le réseau Docker du backend et du bot, réglé dans `compose.prod.yaml`), et Caddy la refuse de son côté. La clé est exigée en plus. Sans elle, ou d'ailleurs, la réponse est la même : refusé.
 
 ### Créer l'application Discord (une seule fois)
 
@@ -457,11 +459,18 @@ Dans `backend/app/config/.env` (ou `.env.prod` avec Docker) :
 ```ini
 DISCORD_BOT_TOKEN=le-jeton-du-bot
 DISCORD_GUILD_ID=identifiant-du-serveur
+# La clé du bot pour l'API du site (voir ci-dessous)
+AIDE_BOT_API_KEY=la-cle-du-bot
 # Facultatif, pour les liens des messages
 AIDE_SITE_URL=https://cubecrusader.serveminecraft.net
+# Facultatif : adresse du backend vue par le bot (par défaut
+# http://127.0.0.1:8000 ; Docker : http://backend:8000, déjà réglé)
+# AIDE_API_URL=http://127.0.0.1:8000
 ```
 
-- **Windows** : `scripts\start.bat` lance le bot dans une fenêtre à part quand `DISCORD_BOT_TOKEN` est rempli. À la main : `cd backend` puis `.venv\Scripts\python -m bot`.
+**La clé du bot** : un admin qui a aussi le rôle Admin Discord la crée dans l'administration, onglet **Discord**, bloc « Clé du bot ». Elle n'est affichée qu'une fois : copiez-la dans `AIDE_BOT_API_KEY` et relancez le bot. Le site n'en garde que l'empreinte. **Changer la clé** invalide aussitôt l'ancienne (le changement est inscrit au journal) : le bot s'arrête jusqu'à ce que la nouvelle soit dans ses réglages. À faire en cas de fuite.
+
+- **Windows** : `scripts\start.bat` lance le bot dans une fenêtre à part quand `DISCORD_BOT_TOKEN` et `AIDE_BOT_API_KEY` sont remplis. À la main : `cd backend` puis `.venv\Scripts\python -m bot`.
 - **Linux** : `cd backend && .venv/bin/python -m bot`.
 - **Docker** : le service `bot` de `compose.prod.yaml` (même image que le backend). Sans jeton, il s'arrête aussitôt et ne redémarre pas.
 
@@ -472,6 +481,8 @@ Une faction peut aussi publier son **journal d'activité** dans son salon, group
 Le **tableau d'état du réseau** est un seul message que le bot modifie (toutes les 30 secondes au plus) quand l'état d'une ligne change : ouverture ou fin d'un avis, y compris à sa date de fin. Choisissez un salon où personne n'écrit ; un admin Discord peut épingler le message à la main. S'il est supprimé, le bot le publie de nouveau ; si le tableau change de salon ou est désactivé, l'ancien message est supprimé.
 
 Les **événements** de la page `/evenements` (ceux du serveur, créés par les admins, et ceux des factions, créés par leur chef ou un rôle qui écrit les annonces) sont annoncés dans le salon « Événements » : à la création, à l'annulation, et un rappel une heure avant le début. Tant que ce salon est choisi, le bot crée aussi un **événement Discord** pour chacun, que les membres peuvent marquer « intéressé » : il est modifié quand l'événement change sur le site et supprimé s'il est annulé. Sans la permission **Manage Events**, les messages partent quand même et le journal du bot le signale une fois.
+
+**Le site ne répond plus** : le bot dépend du site. S'il ne lui répond plus pendant une minute et demie, le bot le dit dans le salon « Alertes : le site ne répond plus / de nouveau » de l'onglet Discord (ou, s'il n'est pas choisi, dans le salon `DISCORD_ALERT_CHANNEL_ID` de `.env`), puis il prévient quand le site répond de nouveau, avec la durée de la panne. Pendant la panne, les publications attendent dans la file. Au plus une alerte toutes les 10 minutes, même si le site tombe et revient sans cesse. Choisissez un salon lu par l'équipe.
 
 ### Commandes
 
@@ -503,7 +514,7 @@ Les commandes qui modifient le site passent par les mêmes fonctions que le site
 
 ### Connexion avec Discord
 
-Un joueur peut lier son compte du site à son compte Discord (Paramètres > Compte Discord, avec son mot de passe), puis se connecter avec le bouton « Se connecter avec Discord ». Le site ne reçoit de Discord que l'identifiant et le pseudo (portée `identify`), et ne garde aucun jeton Discord. Les comptes de l'équipe (admin, admin trains, admin monnaies, admin Discord) peuvent lier Discord mais se connectent toujours avec leur mot de passe. Si un joueur perd son compte Discord, un admin le délie depuis l'onglet Comptes et lui donne un nouveau mot de passe.
+Un joueur peut lier son compte du site à son compte Discord (Paramètres > Compte Discord, avec son mot de passe), puis se connecter avec le bouton « Se connecter avec Discord ». Le site ne reçoit de Discord que l'identifiant et le pseudo (portée `identify`, plus `guilds.members.read` si la création de compte par Discord est active, voir plus bas), et ne garde aucun jeton Discord. Les comptes de l'équipe (admin, admin trains, admin monnaies, admin Discord) peuvent lier Discord mais se connectent toujours avec leur mot de passe. Si un joueur perd son compte Discord, un admin le délie depuis l'onglet Comptes et lui donne un nouveau mot de passe.
 
 Pour l'activer :
 
@@ -520,7 +531,7 @@ Pour l'activer :
 
 ### Créer un compte avec Discord
 
-Un membre du serveur Discord de Cube Crusader peut créer son compte du site avec Discord, sans mot de passe : bouton « Créer un compte avec Discord » (page d'inscription) ou « Se connecter avec Discord » avec un compte Discord encore inconnu du site. Il choisit seulement son nom d'utilisateur. Le site vérifie l'appartenance au serveur avec le jeton du bot (`DISCORD_BOT_TOKEN` et `DISCORD_GUILD_ID`, les mêmes que pour le bot) : sans eux, la création par Discord n'est pas proposée. Le bot doit être sur le serveur ; aucun intent privilégié n'est nécessaire.
+Un membre du serveur Discord de Cube Crusader peut créer son compte du site avec Discord, sans mot de passe : bouton « Créer un compte avec Discord » (page d'inscription) ou « Se connecter avec Discord » avec un compte Discord encore inconnu du site. Il choisit seulement son nom d'utilisateur. Le site vérifie l'appartenance au serveur `DISCORD_GUILD_ID` (dans `backend/app/config/.env` ou `.env.prod`) avec le jeton Discord du joueur lui-même : quand la création par Discord est active, la connexion demande en plus la portée `guilds.members.read`, que Discord affiche sur sa page d'autorisation. Le site ne lit que l'appartenance à ce serveur, et ne garde pas le jeton. Le backend n'a donc pas besoin du jeton du bot : `DISCORD_BOT_TOKEN` peut être retiré de sa configuration. Sans `DISCORD_GUILD_ID`, la création par Discord n'est pas proposée.
 
 Un compte créé ainsi :
 
@@ -539,7 +550,8 @@ La création par Discord compte dans la même limite que l'inscription classique
 - Le bot ne travaille que sur le serveur `DISCORD_GUILD_ID` : invité ailleurs, il en part.
 - Les mentions sont désactivées : un `@everyone` dans une annonce ou une offre ne notifie personne.
 - Un message refusé est réessayé avec un délai croissant (30 s, 1 min, 2 min... jusqu'à 1 h), puis abandonné après 8 essais, ou tout de suite si le salon n'existe plus ou si le bot n'a pas le droit d'y écrire. L'onglet Discord liste ces messages et permet de les renvoyer. Les messages publiés sont effacés de la file après 30 jours.
-- Un seul bot à la fois : un second, lancé par erreur, s'arrête aussitôt (verrou dans la base).
+- Un seul bot à la fois : un second, lancé par erreur, s'arrête aussitôt (le site refuse un autre bot tant que le premier a donné signe de vie depuis moins de 3 minutes).
+- **La clé du bot est un secret** au même titre que son jeton, mais elle ne sert que depuis la machine du site.
 - Journal : `backend/logs/bot.log`.
 
 ## Sécurité

@@ -29,6 +29,10 @@
 
 	encode zstd gzip
 
+	# The Discord bot's routes: from the machine itself only. The backend
+	# refuses them from outside too; this keeps them out of reach entirely.
+	respond /internal/* 404
+
 	# Caddy sets X-Forwarded-For / X-Forwarded-Proto; the backend trusts them
 	# (FORWARDED_ALLOW_IPS in compose.prod.yaml), so the login limiter sees the
 	# real client address instead of Caddy's.
