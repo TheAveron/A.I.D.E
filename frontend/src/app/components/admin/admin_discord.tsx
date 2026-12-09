@@ -19,6 +19,8 @@ const FEED_HINTS: Record<DiscordFeed, string> = {
         "L'ouverture et la fin des perturbations, travaux et fermetures de lignes.",
     public_offers:
         "Chaque nouvelle offre publique du marché. Les offres privées ne sont jamais publiées.",
+    schematics:
+        "Un salon de type forum : un fil par schematic publié, où arrivent ses nouvelles versions et le badge « conforme aux normes ferroviaires ».",
 };
 
 /** The Discord settings: is the bot running, where each feed is posted. */
@@ -256,7 +258,13 @@ function FeedRow({
                     >
                         <option value="">Aucun salon</option>
                         <ChannelOptions
-                            channels={channels}
+                            channels={channels.filter(
+                                (c) =>
+                                    c.kind ===
+                                    (feed.feed === "schematics"
+                                        ? "forum"
+                                        : "text"),
+                            )}
                             taken={factionChannels}
                         />
                     </select>
@@ -454,7 +462,9 @@ function FactionChannels({
                                                 Aucun salon
                                             </option>
                                             <ChannelOptions
-                                                channels={settings.channels}
+                                                channels={settings.channels.filter(
+                                                    (c) => c.kind === "text",
+                                                )}
                                                 taken={usedBy(f)}
                                             />
                                         </select>

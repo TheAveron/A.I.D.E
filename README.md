@@ -439,7 +439,7 @@ Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fasta
 
 ## Bot Discord
 
-Le bot relie le site au serveur Discord de Cube Crusader. Il publie dans les salons choisis sur le site les annonces du serveur, les perturbations de lignes (ouverture et fin), les nouvelles offres publiques et les annonces de chaque faction dans son propre salon. Chaque message est signé par son auteur et renvoie vers la page du site. Le bot ne touche pas au serveur Minecraft.
+Le bot relie le site au serveur Discord de Cube Crusader. Il publie dans les salons choisis sur le site les annonces du serveur, les perturbations de lignes (ouverture et fin), les nouvelles offres publiques, les annonces de chaque faction dans son propre salon, et les schematics dans un salon de type forum (un fil par schematic : sa publication, ses nouvelles versions, le badge « conforme aux normes ferroviaires »). Chaque message est signé par son auteur et renvoie vers la page du site. Le bot ne touche pas au serveur Minecraft.
 
 C'est un programme à part (`backend/bot/`), qui partage la base de données avec le site. Le site écrit chaque message dans une file d'attente (`discord_outbox`), en même temps que l'événement : si le bot est arrêté, les messages l'attendent et partent à son redémarrage. Il ouvre lui-même sa connexion vers Discord : aucun port à ouvrir.
 
@@ -447,7 +447,7 @@ C'est un programme à part (`backend/bot/`), qui partage la base de données ave
 
 1. Sur le [portail développeur Discord](https://discord.com/developers/applications), **New Application**.
 2. Onglet **Bot** : **Reset Token** et copiez le jeton. Désactivez **Public Bot** (vous seul pouvez l'inviter). Laissez les trois *Privileged Gateway Intents* désactivés : le bot n'en a pas besoin.
-3. Onglet **OAuth2 > URL Generator** : portées `bot` et `applications.commands`, permissions **View Channels**, **Send Messages** et **Embed Links**, rien d'autre (surtout pas *Administrator*). Ouvrez l'adresse générée pour inviter le bot sur le serveur.
+3. Onglet **OAuth2 > URL Generator** : portées `bot` et `applications.commands`, permissions **View Channels**, **Send Messages**, **Send Messages in Threads** (fils des salons forum) et **Embed Links**, rien d'autre (surtout pas *Administrator*). Ouvrez l'adresse générée pour inviter le bot sur le serveur.
 4. Sur Discord, mode développeur activé (Paramètres > Avancés) : clic droit sur le serveur > **Copier l'identifiant du serveur**.
 
 ### Configurer et lancer

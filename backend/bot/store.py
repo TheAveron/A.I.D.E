@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import (DiscordBotStatus, DiscordGuildChannel, DiscordOutbox,
-                          Faction, OutboxStatus)
+                          DiscordThread, Faction, OutboxStatus)
 from app.database.clock import utcnow
 
 # A message is tried this many times, then left to the discord admins
@@ -51,6 +51,7 @@ class SeenChannel:
     category: Optional[str]
     position: int
     can_post: bool
+    kind: str = "text"  # or "forum"
 
 
 SessionFactory = Callable[[], Session]
@@ -190,4 +191,28 @@ def sync_channels(
             row.category = channel.category[:100] if channel.category else None
             row.position = channel.position
             row.can_post = channel.can_post
+            row.kind = channel.kind
+        db.commit()
+
+
+def thread_of(make_session: SessionFactory, key: str, channel_id: int) -> Optional[int]:
+    """The forum post already opened for `key` in this forum, if any."""
+    with make_session() as db:
+        row = db.get(DiscordThread, key)
+        if row is None or row.channel_id != str(channel_id):
+            return None
+        return int(row.thread_id)
+
+
+def save_thread(
+    make_session: SessionFactory, key: str, channel_id: int, thread_id: int
+) -> None:
+    with make_session() as db:
+        row = db.get(DiscordThread, key)
+        if row is None:
+            row = DiscordThread(thread_key=key)
+            db.add(row)
+        row.channel_id = str(channel_id)
+        row.thread_id = str(thread_id)
+        row.created_at = utcnow()
         db.commit()
