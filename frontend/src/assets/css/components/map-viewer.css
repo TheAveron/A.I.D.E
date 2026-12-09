@@ -216,6 +216,51 @@
     color: #fff !important;
 }
 
+/* ---- sharing a position, measuring ---- */
+
+.map-share {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+}
+
+.map-share .map-editor-actions {
+    margin: 0;
+}
+
+.map-share .map-hint {
+    margin: 0;
+}
+
+.map-share-name {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.map-share-name input {
+    min-width: 0;
+    padding: 0.3rem 0.45rem;
+    color: var(--text);
+}
+
+.map-measure .map-measure-total {
+    margin: 0.1rem 0 0.3rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.map-icon-button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
 /* ---- forms ---- */
 
 .map-editor-form {

@@ -27,6 +27,8 @@ export const CURRENT_MAP_FOLDER = CURRENT_MAP;
 export interface MapVariant {
     folder: string;
     label: string;
+    /** Its name in a link to the map (?dim=), see utils/maplink.ts */
+    param: string;
 }
 
 /**
@@ -35,9 +37,9 @@ export interface MapVariant {
  * Nether or of the End export here, once it is in backend/documents/maps.
  */
 export const CURRENT_MAP_VARIANTS: MapVariant[] = [
-    { folder: CURRENT_MAP, label: "Overworld" },
-    { folder: "NAOS_zoom", label: "Nether" },
-    { folder: "EAOS_zoom", label: "End" },
+    { folder: CURRENT_MAP, label: "Overworld", param: "overworld" },
+    { folder: "NAOS_zoom", label: "Nether", param: "nether" },
+    { folder: "EAOS_zoom", label: "End", param: "end" },
 ];
 
 export function getLabelFromFolder(folder: string): string {

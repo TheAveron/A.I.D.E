@@ -9,7 +9,7 @@ import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import XYZ from "ol/source/XYZ";
 import MousePosition from "ol/control/MousePosition";
-import { Point, Polygon } from "ol/geom";
+import { LineString, Point, Polygon } from "ol/geom";
 import {
     Circle as CircleStyle,
     Fill,
@@ -29,7 +29,10 @@ import { buildGeometry } from "../../utils/unmined";
 import type { MapGeometry, UnminedData } from "../../utils/unmined";
 import { useMapOverlay, useUnminedData } from "../../hooks/network/map";
 import { useSavedMapDisplay } from "../../hooks/network/mapdisplay";
+import { cleanName, dimensionOfFolder, formatBlocks, pathLength } from "../../utils/maplink";
+import type { SharedPosition } from "../../utils/maplink";
 import MapEditor, { type EntityRef } from "./map_editor";
+import { MeasureCard, ShareActions } from "./map_share";
 
 export interface Selection {
     entity: EntityRef | null;
@@ -39,6 +42,101 @@ export interface Selection {
     title: string;
     kind: string;
     lines: string[];
+    /** Where it is, in blocks: what a link to it points to */
+    position: [number, number] | null;
+    /** A plain position clicked on the map (a temporary pin shows it) */
+    pin: boolean;
+    /** The pin of a link that opened the map */
+    shared: boolean;
+}
+
+type Block = [number, number];
+
+/* A pin, drawn once: a white-ringed red drop pointing at the position */
+const PIN_SVG =
+    "data:image/svg+xml;charset=utf-8," +
+    encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="40" viewBox="0 0 28 40">' +
+            '<path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 25 13 25s13-15.4 13-25C27 6.8 21.2 1 14 1z" fill="#e53935" stroke="#fff" stroke-width="2"/>' +
+            '<circle cx="14" cy="14" r="5" fill="#fff"/></svg>',
+    );
+
+function pinStyle(text: string, faded = false) {
+    return new Style({
+        image: new Icon({
+            src: PIN_SVG,
+            anchor: [0.5, 1],
+            width: 28,
+            height: 40,
+            opacity: faded ? 0.75 : 1,
+        }),
+        text: text
+            ? new Text({
+                  text,
+                  offsetY: -48,
+                  font: "600 13px sans-serif",
+                  fill: new Fill({ color: "#fff" }),
+                  stroke: new Stroke({ color: "rgba(0,0,0,0.85)", width: 3 }),
+              })
+            : undefined,
+    });
+}
+
+const MEASURE_LINE = [
+    new Style({
+        stroke: new Stroke({ color: "rgba(0,0,0,0.75)", width: 5 }),
+    }),
+    new Style({
+        stroke: new Stroke({ color: "#fff", width: 2.5, lineDash: [8, 6] }),
+    }),
+];
+
+function measurePointStyle(text?: string) {
+    return new Style({
+        image: new CircleStyle({
+            radius: 5,
+            fill: new Fill({ color: "#fff" }),
+            stroke: new Stroke({ color: "#000", width: 2 }),
+        }),
+        text: text
+            ? new Text({
+                  text,
+                  offsetY: -16,
+                  font: "700 13px sans-serif",
+                  fill: new Fill({ color: "#fff" }),
+                  stroke: new Stroke({ color: "rgba(0,0,0,0.9)", width: 3.5 }),
+              })
+            : undefined,
+    });
+}
+
+function positionSelection(block: Block): Selection {
+    const [x, z] = [Math.round(block[0]), Math.round(block[1])];
+    return {
+        entity: null,
+        stationId: null,
+        iconKind: null,
+        title: `X ${x}   Z ${z}`,
+        kind: "Position",
+        lines: [],
+        position: [x, z],
+        pin: true,
+        shared: false,
+    };
+}
+
+function sharedSelection(shared: SharedPosition): Selection {
+    return {
+        entity: null,
+        stationId: null,
+        iconKind: null,
+        title: shared.name || "Position partagée",
+        kind: shared.name ? "Position partagée" : "Lien reçu",
+        lines: [`X ${shared.x}   Z ${shared.z}`],
+        position: [shared.x, shared.z],
+        pin: false,
+        shared: true,
+    };
 }
 
 const LEGEND_KEY = "aide.map.legendOpen";
@@ -158,9 +256,13 @@ function dot(color: string, radius: number, text?: string) {
 function MapCanvas({
     folder,
     unmined,
+    shared,
+    onSharedClosed,
 }: {
     folder: string;
     unmined: UnminedData;
+    shared: SharedPosition | null;
+    onSharedClosed?: () => void;
 }) {
     const overlay = useMapOverlay(folder);
     const container = useRef<HTMLDivElement>(null);
@@ -190,7 +292,23 @@ function MapCanvas({
     });
     const [hidden, setHidden] = useState<(number | null)[]>([]);
     const [hiddenKindList, setHiddenKindList] = useState<MarkerKind[]>([]);
-    const [selection, setSelection] = useState<Selection | null>(null);
+    const [selection, setSelection] = useState<Selection | null>(() =>
+        shared ? sharedSelection(shared) : null,
+    );
+    // Read by the map's click handler, set once per map
+    const selectionRef = useRef<Selection | null>(null);
+    // The position of the link that opened the map: kept until its card is
+    // closed, whatever else is selected meanwhile
+    const [sharedPin, setSharedPin] = useState<SharedPosition | null>(
+        shared,
+    );
+    const sharedRead = useRef(false);
+    // The points of a distance being measured; null: not measuring
+    const [measure, setMeasure] = useState<Block[] | null>(null);
+    const measuringRef = useRef(false);
+    const pinLayer = useRef<VectorLayer<VectorSource> | null>(null);
+    const measureLayer = useRef<VectorLayer<VectorSource> | null>(null);
+    const dimension = dimensionOfFolder(folder);
     const [coords, setCoords] = useState({ x: "", z: "" });
     const [goError, setGoError] = useState<string | null>(null);
     const [gotoOpen, setGotoOpen] = useState(false);
@@ -278,6 +396,25 @@ function MapCanvas({
             players: make("players"),
         };
         layers.current = vectors;
+        const pins = new VectorLayer({
+            source: new VectorSource(),
+            zIndex: 70,
+            style: (feature: FeatureLike) =>
+                pinStyle(
+                    feature.get("label") as string,
+                    feature.get("temporary") === true,
+                ),
+        });
+        const measured = new VectorLayer({
+            source: new VectorSource(),
+            zIndex: 80,
+            style: (feature: FeatureLike) =>
+                feature.getGeometry()?.getType() === "LineString"
+                    ? MEASURE_LINE
+                    : measurePointStyle(feature.get("label") as string),
+        });
+        pinLayer.current = pins;
+        measureLayer.current = measured;
 
         vectors.territories.setStyle((feature: FeatureLike) => {
             const factionId = feature.get("factionId") as number | null;
@@ -322,7 +459,7 @@ function MapCanvas({
         const center = geometry.toView([props.centerX, props.centerZ]);
         const map = new OlMap({
             target: container.current,
-            layers: [tiles, ...Object.values(vectors)],
+            layers: [tiles, ...Object.values(vectors), pins, measured],
             controls: [],
             view: new View({
                 projection: geometry.projection,
@@ -358,13 +495,36 @@ function MapCanvas({
                 return;
             }
             if (busyRef.current) return;
-            const feature = map.forEachFeatureAtPixel(event.pixel, (f) => f, {
-                hitTolerance: 6,
-            });
-            if (!feature) {
-                setSelection(null);
+            const block = geometry.toBlocks(event.coordinate);
+            // Measuring: every click is a point of the path
+            if (measuringRef.current) {
+                setMeasure((points) => [...(points ?? []), block]);
                 return;
             }
+            const feature = map.forEachFeatureAtPixel(
+                event.pixel,
+                // The temporary pin is the clicked position, not a thing
+                (f) => (f.get("temporary") ? undefined : f),
+                { hitTolerance: 6, layerFilter: (l) => l !== measured },
+            );
+            if (!feature) {
+                // A first click closes what is open; on the bare map, it
+                // shows the position (to share it, to measure from it)
+                const current = selectionRef.current;
+                setSelection(
+                    current && !current.pin ? null : positionSelection(block),
+                );
+                return;
+            }
+            if (feature.get("sharedPin")) {
+                setSelection(feature.get("selection") as Selection);
+                return;
+            }
+            const geom = feature.getGeometry();
+            const where =
+                geom instanceof Point
+                    ? geometry.toBlocks(geom.getCoordinates())
+                    : block;
             const entity = feature.get("entity") as
                 EntityRef["type"] | undefined;
             setSelection({
@@ -376,6 +536,9 @@ function MapCanvas({
                 title: feature.get("title") as string,
                 kind: feature.get("kindLabel") as string,
                 lines: (feature.get("details") as string[]) ?? [],
+                position: [Math.round(where[0]), Math.round(where[1])],
+                pin: false,
+                shared: false,
             });
         });
 
@@ -387,8 +550,119 @@ function MapCanvas({
             map.dispose();
             mapRef.current = null;
             layers.current = null;
+            pinLayer.current = null;
+            measureLayer.current = null;
         };
     }, [folder, unmined]);
+
+    useEffect(() => {
+        selectionRef.current = selection;
+    }, [selection]);
+
+    useEffect(() => {
+        measuringRef.current = measure !== null;
+    }, [measure]);
+
+    // The link that opened the map: its pin and card are there from the
+    // start, the view goes to it once the map is
+    useEffect(() => {
+        if (!mapState || sharedRead.current) return;
+        sharedRead.current = true;
+        if (!shared) return;
+        const view = mapState.map.getView();
+        if (shared.zoom !== null) {
+            view.setZoom(
+                Math.min(Math.max(shared.zoom, 0), mapState.geometry.zoomLevels),
+            );
+        }
+        const target = mapState.geometry.toView([shared.x, shared.z]);
+        const size = mapState.map.getSize();
+        // On a phone the card covers the top of the map: the pin goes below
+        if (size && window.matchMedia("(max-width: 800px)").matches) {
+            view.centerOn(target, size, [size[0] / 2, size[1] * 0.75]);
+        } else {
+            view.setCenter(target);
+        }
+    }, [mapState, shared]);
+
+    // The pins: the link's, and the position clicked
+    useEffect(() => {
+        const geometry = geometryRef.current;
+        const source = pinLayer.current?.getSource();
+        if (!geometry || !source) return;
+        source.clear();
+        if (sharedPin) {
+            source.addFeature(
+                new Feature({
+                    geometry: new Point(
+                        geometry.toView([sharedPin.x, sharedPin.z]),
+                    ),
+                    label: sharedPin.name,
+                    sharedPin: true,
+                    selection: sharedSelection(sharedPin),
+                }),
+            );
+        }
+        if (selection?.pin && selection.position) {
+            source.addFeature(
+                new Feature({
+                    geometry: new Point(geometry.toView(selection.position)),
+                    label: "",
+                    temporary: true,
+                }),
+            );
+        }
+    }, [sharedPin, selection, mapState]);
+
+    // The path measured, its length written at its end
+    useEffect(() => {
+        const geometry = geometryRef.current;
+        const source = measureLayer.current?.getSource();
+        if (!geometry || !source) return;
+        source.clear();
+        if (!measure || measure.length === 0) return;
+        const coords = measure.map((p) => geometry.toView(p));
+        if (coords.length > 1) {
+            source.addFeature(new Feature({ geometry: new LineString(coords) }));
+        }
+        coords.forEach((c, i) => {
+            const last = i === coords.length - 1 && coords.length > 1;
+            source.addFeature(
+                new Feature({
+                    geometry: new Point(c),
+                    label: last ? formatBlocks(pathLength(measure)) : undefined,
+                }),
+            );
+        });
+    }, [measure, mapState]);
+
+    // Escape stops measuring
+    useEffect(() => {
+        if (measure === null) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setMeasure(null);
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [measure]);
+
+    // The crosshair while measuring
+    useEffect(() => {
+        container.current?.classList.toggle("map-picking", measure !== null);
+    }, [measure]);
+
+    function closeSelection() {
+        if (selection?.shared) {
+            setSharedPin(null);
+            onSharedClosed?.();
+        }
+        setSelection(null);
+    }
+
+    function startMeasure(from: Block | null) {
+        setSelection(from ? null : selection);
+        setMeasure(from ? [from] : []);
+    }
 
     // Territories
     useEffect(() => {
@@ -698,6 +972,45 @@ function MapCanvas({
         </button>
     );
 
+    const measureButton = (
+        <button
+            type="button"
+            className="map-icon-button"
+            title="Mesurer une distance"
+            aria-label="Mesurer une distance"
+            aria-pressed={measure !== null}
+            onClick={() =>
+                measure === null ? startMeasure(null) : setMeasure(null)
+            }
+        >
+            📏
+        </button>
+    );
+
+    const shareActions = selection?.position && (
+        <ShareActions
+            key={`${selection.title}:${selection.position.join(",")}`}
+            position={{
+                folder,
+                x: selection.position[0],
+                z: selection.position[1],
+            }}
+            defaultName={
+                selection.pin
+                    ? ""
+                    : selection.shared
+                      ? (sharedPin?.name ?? "")
+                      : cleanName(selection.title)
+            }
+            nameEditable={selection.pin || selection.shared}
+            currentZoom={() => {
+                const zoom = mapRef.current?.getView().getZoom();
+                return zoom === undefined ? null : Math.round(zoom);
+            }}
+            onMeasureFrom={() => startMeasure(selection.position)}
+        />
+    );
+
     return (
         <div className="map-viewer">
             <div
@@ -716,8 +1029,8 @@ function MapCanvas({
                         geometry={mapState.geometry}
                         territories={overlay.territories}
                         markers={overlay.markers}
-                        selection={selection}
-                        onCloseSelection={() => setSelection(null)}
+                        selection={measure === null ? selection : null}
+                        onCloseSelection={closeSelection}
                         busyRef={busyRef}
                         pickRef={pickRef}
                         onRefresh={overlay.refresh}
@@ -725,7 +1038,23 @@ function MapCanvas({
                             setSelection(null);
                             overlay.refresh();
                         }}
-                        leading={gotoControl}
+                        leading={
+                            <>
+                                {gotoControl}
+                                {measureButton}
+                            </>
+                        }
+                        cardExtra={shareActions}
+                    />
+                )}
+                {measure !== null && (
+                    <MeasureCard
+                        points={measure}
+                        dimension={dimension}
+                        onUndo={() =>
+                            setMeasure((points) => (points ?? []).slice(0, -1))
+                        }
+                        onClose={() => setMeasure(null)}
                     />
                 )}
             </div>
@@ -853,7 +1182,16 @@ function MapCanvas({
     );
 }
 
-export default function MapViewer({ folder }: { folder: string }) {
+export default function MapViewer({
+    folder,
+    shared = null,
+    onSharedClosed,
+}: {
+    folder: string;
+    /** The position of the link that opened the map, if any */
+    shared?: SharedPosition | null;
+    onSharedClosed?: () => void;
+}) {
     const { unmined, error, loading } = useUnminedData(folder);
 
     if (loading) return <p className="map-status">Chargement de la carte...</p>;
@@ -864,5 +1202,12 @@ export default function MapViewer({ folder }: { folder: string }) {
             </p>
         );
     }
-    return <MapCanvas folder={folder} unmined={unmined} />;
+    return (
+        <MapCanvas
+            folder={folder}
+            unmined={unmined}
+            shared={shared}
+            onSharedClosed={onSharedClosed}
+        />
+    );
 }
