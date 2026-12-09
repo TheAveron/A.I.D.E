@@ -7,15 +7,15 @@ REM (c'est ce qui sautait la migration). Le script s'execute donc depuis une
 REM copie dans %TEMP%, que le checkout ne touche pas. Le "& exit /b" doit rester
 REM sur la meme ligne que le call : cette ligne est lue en entier avant le call.
 if /i "%~f0"=="%TEMP%\aide_deploy_run.bat" goto :main
-set "AIDE_ROOT=%~dp0"
+set "AIDE_ROOT=%~dp0.."
 copy /y "%~f0" "%TEMP%\aide_deploy_run.bat" >nul || exit /b 1
 call "%TEMP%\aide_deploy_run.bat" %* & exit /b
 
 :main
 setlocal enabledelayedexpansion
 REM Deploiement d'A.I.D.E a partir d'une release GitHub (Windows, cmd).
-REM Usage : deploy.bat            -> derniere release publiee
-REM         deploy.bat v1.3.0     -> version precise (rollback inclus)
+REM Usage : scripts\deploy.bat            -> derniere release publiee
+REM         scripts\deploy.bat v1.3.0     -> version precise (rollback inclus)
 REM
 REM Tout ce qui peut echouer (version, zip du frontend, venv, sauvegarde de la
 REM base) est fait AVANT de toucher au code, a la base ou au site en place :
@@ -44,7 +44,7 @@ if "%~1"=="" (
   set TAG=%~1
 )
 if not defined TAG (
-  echo Impossible de trouver la derniere release : passe la version en argument, ex. deploy.bat v1.3.2
+  echo Impossible de trouver la derniere release : passe la version en argument, ex. scripts\deploy.bat v1.3.2
   exit /b 1
 )
 git rev-parse --verify --quiet "refs/tags/!TAG!" >nul
@@ -176,4 +176,4 @@ ren frontend\build.new build || exit /b 1
 
 echo.
 echo Deploiement de !TAG! termine. Sauvegarde de la base : !BACKUP!
-echo Relance maintenant le site : start.bat, depuis la racine du depot.
+echo Relance maintenant le site : scripts\start.bat.

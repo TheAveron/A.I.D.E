@@ -12,10 +12,10 @@ Version demandée : `$ARGUMENTS` (si vide, propose la suivante d'après le derni
 
 ## 1. Ce qui a changé
 
-- Dernière release **publiée** : `gh release list --limit 1` (c'est elle que `deploy.sh` compare, pas le dernier tag).
+- Dernière release **publiée** : `gh release list --limit 1` (c'est elle que `scripts/deploy.sh` compare, pas le dernier tag).
 - PR fusionnées depuis : `git log --format='%s' <tag>..origin/main`. Les PR sont squashées, le numéro est à la fin du titre `(#NNN)`. Lis la description de chacune avec `gh pr view NNN` pour comprendre ce qu'elle change pour les joueurs.
 - Migrations ajoutées : `git diff --name-only <tag>..origin/main -- backend/alembic/versions`. Pour chacune, lis `upgrade()` pour dire en une phrase ce qu'elle fait aux données.
-- Autres points de déploiement à repérer dans le diff : `backend/requirements.txt` (nouvelle dépendance), nouvelles variables d'environnement ou clés de `database.ini`, nouveaux dossiers de stockage (non sauvegardés par `deploy.sh`), fichiers déplacés au démarrage.
+- Autres points de déploiement à repérer dans le diff : `backend/requirements.txt` (nouvelle dépendance), nouvelles variables d'environnement ou clés de `database.ini`, nouveaux dossiers de stockage (non sauvegardés par `scripts/deploy.sh`), fichiers déplacés au démarrage.
 
 ## 2. Les numéros de version
 
@@ -35,8 +35,8 @@ Même forme que les releases précédentes (`gh release view v1.6.0`), **en angl
 - **Feature name** (`/page-address`): what players can now do, in one or two sentences.
 
 ## Deployment notes
-- **Migration 00NN** (run by `deploy.sh`): what it does to the data.
-- **New dependency** `name` (installed by `deploy.sh` through `requirements.txt`).
+- **Migration 00NN** (run by `scripts/deploy.sh`): what it does to the data.
+- **New dependency** `name` (installed by `scripts/deploy.sh` through `requirements.txt`).
 
 ## What's Changed
 * PR title by @author in https://github.com/TheAveron/A.I.D.E/pull/NNN
@@ -56,4 +56,4 @@ Même forme que les releases précédentes (`gh release view v1.6.0`), **en angl
 gh release create vX.Y.Z --target main --title "vX.Y.Z - …" --notes-file <fichier>
 ```
 
-La publication déclenche `release-build.yml`, qui ajoute `AIDE_Front_X.Y.Z.zip` à la release ; `deploy.sh` en a besoin. Un tag avec un tiret (`v1.7.0-rc1`) doit être publié avec `--prerelease`.
+La publication déclenche `release-build.yml`, qui ajoute `AIDE_Front_X.Y.Z.zip` à la release ; `scripts/deploy.sh` en a besoin. Un tag avec un tiret (`v1.7.0-rc1`) doit être publié avec `--prerelease`.
