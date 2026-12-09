@@ -16,6 +16,7 @@ from .join_request import JoinRequest
 from .line_notice import LineNotice
 from .map_overlay import MapMarker, MapTerritory
 from .notification import Notification
+from .notification_setting import NotificationSetting
 from .offer import Offer, OfferStatus, OfferType
 from .offer_history import OfferAction, OfferHistory
 from .offer_watch import OfferWatch

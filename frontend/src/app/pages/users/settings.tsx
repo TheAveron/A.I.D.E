@@ -3,6 +3,7 @@ import { LeaveFactionButton } from "../../components/factions/leavefaction";
 import ChangePassword from "../../components/users/change_password";
 import DiscordAccount from "../../components/users/discord_account";
 import LogoutAll from "../../components/users/logout_all";
+import NotificationSettingsPanel from "../../components/users/notification_settings";
 import PreferencesPanel from "../../components/users/preferences_panel";
 import ProfileEditor from "../../components/users/profile_editor";
 import { useMe } from "../../hooks/users/me";
@@ -35,6 +36,7 @@ export default function SettingsPage() {
             />
             <ProfileEditor user={user} onSaved={refresh} />
             <PreferencesPanel />
+            <NotificationSettingsPanel />
             {/* Created with Discord: the first password is set below, with Discord */}
             {user.has_password !== false && <ChangePassword />}
             <DiscordAccount />

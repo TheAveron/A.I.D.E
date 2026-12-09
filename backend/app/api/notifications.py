@@ -7,10 +7,48 @@ from sqlalchemy.orm import Session
 
 from ..core import get_current_user
 from ..crud import notification as crud_notification
-from ..database import Notification, User, get_db
-from ..schemas.notification import NotificationOut, UnreadCount
+from ..crud import notification_settings as crud_settings
+from ..database import DiscordAccount, Notification, User, get_db
+from ..schemas.notification import (NotificationOut, NotificationSettingsOut,
+                                    NotificationSettingUpdate, UnreadCount)
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
+
+
+def settings_out(db: Session, user: User) -> NotificationSettingsOut:
+    return NotificationSettingsOut(
+        discord_linked=db.get(DiscordAccount, user.user_id) is not None,
+        settings=crud_settings.settings_of(db, user.user_id),
+    )
+
+
+@router.get("/settings", response_model=NotificationSettingsOut)
+def read_settings(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+    """Every kind of notification, and where the caller gets it."""
+    return settings_out(db, current_user)
+
+
+@router.put("/settings/{kind}", response_model=NotificationSettingsOut)
+def change_setting(
+    kind: str,
+    body: NotificationSettingUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Switch one kind on or off, on the site and/or on Discord."""
+    known = crud_settings.BY_KIND.get(kind)
+    if known is None:
+        raise HTTPException(status_code=404, detail="Unknown kind of notification")
+    if not known.optional:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Security notices always arrive on the site, never on Discord",
+        )
+    crud_settings.change(db, current_user.user_id, kind, body.site, body.discord)
+    db.commit()
+    return settings_out(db, current_user)
 
 
 @router.get("", response_model=list[NotificationOut])

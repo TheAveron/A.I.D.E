@@ -129,9 +129,11 @@ def test_two_alerts_of_one_person_notify_once(wenv):
 def test_the_preference_switches_alerts_off(wenv):
     watch(wenv, "newbie", "laser")
     r = wenv.client.put(
-        "/preferences", json={"notify_watches": False}, headers=wenv.h("newbie")
+        "/notifications/settings/offer_watch",
+        json={"site": False},
+        headers=wenv.h("newbie"),
     )
-    assert r.status_code == 200 and r.json()["notify_watches"] is False
+    assert r.status_code == 200
     publish(wenv, "Laser Gun")
     assert alerts(wenv, "newbie") == []
     s = wenv.Session()

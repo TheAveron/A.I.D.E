@@ -27,6 +27,14 @@ STATUS_CHOICES = [
     app_commands.Choice(name="Travaux", value="WORKS"),
     app_commands.Choice(name="Fermé", value="CLOSED"),
 ]
+ON_OFF_CHOICES = [
+    app_commands.Choice(name="on", value="on"),
+    app_commands.Choice(name="off", value="off"),
+]
+WHERE_CHOICES = [
+    app_commands.Choice(name="En message privé Discord", value="discord"),
+    app_commands.Choice(name="Sur le site", value="site"),
+]
 SCOPE_CHOICES = [
     app_commands.Choice(name="Faction (la vôtre)", value="faction"),
     app_commands.Choice(name="Serveur (admins)", value="serveur"),
@@ -360,3 +368,44 @@ class SlashCommands:
                 commands.end_disruption, self.site_url, interaction.user.id, ligne
             )
             await interaction.followup.send(**to_message(reply))
+
+        async def kind_autocomplete(
+            interaction: discord.Interaction, current: str
+        ) -> list[app_commands.Choice[str]]:
+            return [
+                app_commands.Choice(name=n, value=v)
+                for n, v in commands.notification_choices(current)
+            ]
+
+        @tree.command(
+            name="notification",
+            description="Vos notifications : les voir, ou en activer / couper une",
+            guild=guild,
+        )
+        @app_commands.describe(
+            type="Le type de notification (vide : voir vos réglages)",
+            etat="on ou off",
+            ou="En message privé (par défaut) ou sur le site",
+        )
+        @app_commands.autocomplete(type=kind_autocomplete)
+        @app_commands.choices(etat=ON_OFF_CHOICES, ou=WHERE_CHOICES)
+        async def notification(
+            interaction: discord.Interaction,
+            type: Optional[app_commands.Range[str, 1, 30]] = None,
+            etat: Optional[app_commands.Choice[str]] = None,
+            ou: Optional[app_commands.Choice[str]] = None,
+        ) -> None:
+            if type is None or etat is None:
+                reply = await self.run(
+                    commands.notification_list, self.site_url, interaction.user.id
+                )
+            else:
+                reply = await self.run(
+                    commands.notification_set,
+                    self.site_url,
+                    interaction.user.id,
+                    type,
+                    etat.value == "on",
+                    ou.value if ou else "discord",
+                )
+            await self._answer(interaction, reply)

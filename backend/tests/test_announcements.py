@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
-from app.api import admin, announcements, preferences
+from app.api import admin, announcements, notifications, preferences
 from app.crud.faction_role import create_default_faction_roles
 from app.database import (Announcement, AuditLog, Faction, Notification, Role,
                           User)
@@ -16,7 +16,7 @@ from app.database.clock import utcnow
 def aenv(env):  # noqa: F811
     """alice is the Chef of Alpha; dora has a role with manage_announcements;
     bob is a plain Alpha member; carl is in Beta (Chef); root is an admin."""
-    for module in (announcements, admin, preferences):
+    for module in (announcements, admin, preferences, notifications):
         env.client.app.include_router(module.router)
     s = env.Session()
     s.add(Faction(faction_id=2, name="Beta", is_approved=True))
@@ -301,7 +301,9 @@ def test_a_faction_announcement_notifies_its_members_but_not_its_author(aenv):
 
 def test_faction_announcement_notifications_can_be_switched_off(aenv):
     r = aenv.client.put(
-        "/preferences", json={"notify_faction": False}, headers=aenv.h("bob")
+        "/notifications/settings/faction_announcement",
+        json={"site": False},
+        headers=aenv.h("bob"),
     )
     assert r.status_code == 200, r.text
     _post(aenv, "alice")
