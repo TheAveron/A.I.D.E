@@ -467,6 +467,21 @@ AIDE_SITE_URL=https://cubecrusader.serveminecraft.net
 
 Ensuite, sur le site, un admin donne le rôle **Admin Discord** à qui gérera le bot (onglet **Comptes** de l'administration). Être admin ne suffit pas. L'onglet **Discord** de l'administration montre l'état du bot. Il sert à choisir le salon de chaque publication, à attribuer à chaque faction son salon d'annonces et à envoyer un message de test. La faction active ensuite la publication depuis sa page, sous ses annonces. Qui peut lire chaque salon se règle sur Discord.
 
+### Commandes
+
+Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au démarrage (portée `applications.commands` à l'invitation ; sans elle, le journal le signale et les publications continuent).
+
+| Commande | Qui | Ce qu'elle fait |
+| --- | --- | --- |
+| `/carte x z [dimension] [nom]` | tout le monde | Lien vers cette position de la carte, avec son aperçu |
+| `/ligne <ligne>` | tout le monde | État de la ligne et perturbations en cours |
+| `/offres` | tout le monde | Les 5 dernières offres publiques ouvertes (réponse visible de vous seul) |
+| `/lier` | tout le monde | À quel compte du site votre Discord est lié, ou comment le lier |
+| `/annonce <faction\|serveur>` | compte lié | Formulaire titre + texte, publié sur le site avec les droits du compte lié |
+| `/perturbation <ligne> <état> <message> [heures]` | compte lié | Avis sur une ligne, avec les droits du compte lié |
+
+Les commandes qui modifient le site passent par les mêmes fonctions que le site : mêmes droits (chef ou rôle « annonces » pour une faction, admin pour le serveur, admin trains ou faction responsable pour une ligne), mêmes notifications, même journal d'audit. Ce qui en sort est signé du compte du site et du compte Discord, avec la mention « publié depuis Discord ».
+
 ### Connexion avec Discord
 
 Un joueur peut lier son compte du site à son compte Discord (Paramètres > Compte Discord, avec son mot de passe), puis se connecter avec le bouton « Se connecter avec Discord ». Le site ne reçoit de Discord que l'identifiant et le pseudo (portée `identify`), et ne garde aucun jeton Discord. Les comptes de l'équipe (admin, admin trains, admin monnaies, admin Discord) peuvent lier Discord mais se connectent toujours avec leur mot de passe. Si un joueur perd son compte Discord, un admin le délie depuis l'onglet Comptes et lui donne un nouveau mot de passe.
