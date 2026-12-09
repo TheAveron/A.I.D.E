@@ -9,12 +9,13 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
                                PlainTextResponse)
 from fastapi.staticfiles import StaticFiles
 
-from app.api import (admin, admin_market, announcements, auth, currencies,
-                     dashboard, discord, discord_auth, documentation, events,
-                     faction, global_roles, join_requests, line_notices, lines,
-                     map_overlay, network, notifications, offer, offer_history,
-                     offer_watches, preferences, role, schematics, search,
-                     stations, stats, trains, transactions, user)
+from app.api import (admin, admin_market, announcements, auth, bot_internal,
+                     currencies, dashboard, discord, discord_auth,
+                     documentation, events, faction, global_roles,
+                     join_requests, line_notices, lines, map_overlay, network,
+                     notifications, offer, offer_history, offer_watches,
+                     preferences, role, schematics, search, stations, stats,
+                     trains, transactions, user)
 from app.core.csp import csp_headers
 from app.core.errors import register_error_handlers
 from app.core.logger import log_safe, setup_logger
@@ -217,6 +218,7 @@ maps_path = Path(__file__).parent / "documents" / "maps"
 app.mount("/maps", StaticFiles(directory=maps_path, html=True), name="maps")
 
 app.include_router(documentation.router)
+app.include_router(bot_internal.router)
 
 # Faction documents moved to documents/AgeOfSteam/factions/: bring the old
 # folders there once. A failure is logged and doesn't stop the server.

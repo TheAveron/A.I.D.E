@@ -74,6 +74,13 @@ class DiscordBotOut(BaseModel):
     running: bool
     guild_name: Optional[str]
     last_seen_at: Optional[UTCDatetime]
+    # When the bot's key was generated (None: never, the bot cannot work)
+    key_created_at: Optional[UTCDatetime] = None
+
+
+class DiscordBotKeyOut(BaseModel):
+    # Shown once: only its SHA-256 is kept
+    key: str
 
 
 class DiscordFailureOut(BaseModel):

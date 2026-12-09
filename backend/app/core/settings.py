@@ -45,9 +45,8 @@ SITE_URL = (
 ).rstrip("/")
 DISCORD_CLIENT_ID = (os.getenv("DISCORD_CLIENT_ID") or "").strip()
 DISCORD_CLIENT_SECRET = (os.getenv("DISCORD_CLIENT_SECRET") or "").strip()
-# Shared with the bot: creating an account with Discord asks Discord, with the
-# bot's token, whether the person is a member of the server
-DISCORD_BOT_TOKEN = (os.getenv("DISCORD_BOT_TOKEN") or "").strip()
+# Creating an account with Discord is for members of this server: the
+# player's own Discord token says whether they are one (no bot token here)
 DISCORD_GUILD_ID = (os.getenv("DISCORD_GUILD_ID") or "").strip()
 
 
@@ -64,8 +63,4 @@ def discord_login_enabled() -> bool:
 
 def discord_signup_enabled() -> bool:
     """Whether a member of the Discord server can create an account with it."""
-    return (
-        discord_login_enabled()
-        and bool(DISCORD_BOT_TOKEN)
-        and DISCORD_GUILD_ID.isdigit()
-    )
+    return discord_login_enabled() and DISCORD_GUILD_ID.isdigit()

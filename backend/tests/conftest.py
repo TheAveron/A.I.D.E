@@ -116,3 +116,87 @@ def session(db_engine):
         yield db
     finally:
         db.close()
+
+
+class LocalApi:
+    """The bot's way to the site (bot/api.py), straight into the app: the
+    internal routes, from 127.0.0.1, with the bot's key. `down` makes the
+    site stop answering."""
+
+    def __init__(self, client, key):
+        from bot.api import SiteWatch
+
+        self.client = client
+        self.key = key
+        self.watch = SiteWatch()
+        self.down = False
+        self.calls = []
+
+    async def call(self, method, path, json=None, params=None):
+        import asyncio
+
+        from bot.api import ApiRefused, ApiUnavailable
+
+        self.calls.append((method, path))
+        if self.down:
+            self.watch.failed()
+            raise ApiUnavailable("ConnectionRefused")
+        r = await asyncio.to_thread(
+            self.client.request,
+            method,
+            path,
+            json=json,
+            params=params,
+            headers={"Authorization": f"Bot {self.key}"},
+        )
+        if r.status_code >= 500:
+            self.watch.failed()
+            raise ApiUnavailable(f"HTTP {r.status_code}", r.status_code)
+        self.watch.succeeded()
+        if r.status_code >= 400:
+            raise ApiRefused(f"HTTP {r.status_code}: {r.text}", r.status_code)
+        return None if r.status_code == 204 else r.json()
+
+    async def close(self):
+        pass
+
+
+def internal_app(db_engine):
+    """The internal API alone, on the test database."""
+    from fastapi import FastAPI
+
+    from app.api import bot_internal
+    from app.core.errors import register_error_handlers
+    from app.database import get_db
+
+    Session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
+    app = FastAPI()
+    register_error_handlers(app)
+    app.include_router(bot_internal.router)
+
+    def override():
+        db = Session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override
+    return app, Session
+
+
+@pytest.fixture
+def bot_api(db_engine):
+    """A LocalApi on the test database, with a key generated for the bot."""
+    from fastapi.testclient import TestClient
+
+    from app.core.bot_auth import new_key
+
+    app, Session = internal_app(db_engine)
+    with Session() as db:
+        key = new_key(db)
+        db.commit()
+    client = TestClient(app, client=("127.0.0.1", 50000), raise_server_exceptions=False)
+    api = LocalApi(client, key)
+    api.make_session = Session
+    return api

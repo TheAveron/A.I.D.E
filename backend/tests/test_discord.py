@@ -99,6 +99,7 @@ def test_only_discord_admins_reach_the_settings(denv):
         "schematics",
         "network_board",
         "events",
+        "site_status",
     ]
     assert all(not f["enabled"] and f["channel_id"] is None for f in settings["feeds"])
     # Channels without a category first, then by position
@@ -112,6 +113,7 @@ def test_only_discord_admins_reach_the_settings(denv):
         "running": False,
         "guild_name": None,
         "last_seen_at": None,
+        "key_created_at": None,
     }
     assert (settings["pending"], settings["failed"]) == (0, 0)
 

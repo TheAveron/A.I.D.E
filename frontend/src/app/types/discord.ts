@@ -3,7 +3,9 @@ export type DiscordFeed =
     | "line_notices"
     | "public_offers"
     | "schematics"
-    | "network_board";
+    | "network_board"
+    | "events"
+    | "site_status";
 
 export interface DiscordChannelType {
     channel_id: string;
@@ -38,6 +40,8 @@ export interface DiscordSettingsType {
         running: boolean;
         guild_name: string | null;
         last_seen_at: string | null;
+        /** When the bot's key was generated: null, the bot cannot work */
+        key_created_at: string | null;
     };
     feeds: DiscordFeedType[];
     factions: DiscordFactionChannelType[];

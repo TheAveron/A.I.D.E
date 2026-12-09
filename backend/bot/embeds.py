@@ -1,5 +1,3 @@
-import urllib.parse
-
 """How a queued message looks on Discord: an embed built from its payload
 (app/crud/discord.py writes the payloads).
 

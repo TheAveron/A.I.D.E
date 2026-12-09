@@ -42,6 +42,7 @@ FEED_LABELS = {
     DiscordFeed.SCHEMATICS: "Schematics (salon forum)",
     DiscordFeed.NETWORK_BOARD: "Tableau d'état du réseau",
     DiscordFeed.EVENTS: "Événements",
+    DiscordFeed.SITE_STATUS: "Alertes : le site ne répond plus / de nouveau",
 }
 
 _STATUS_LABELS = {
