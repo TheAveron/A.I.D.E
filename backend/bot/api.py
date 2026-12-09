@@ -101,9 +101,12 @@ class Api(Protocol):
         path: str,
         json: Any = None,
         params: Optional[dict[str, Any]] = None,
-    ) -> Any: ...
+    ) -> Any:
+        """The site's JSON answer (None for 204); ApiUnavailable when it does
+        not answer, ApiRefused when it says no."""
 
-    async def close(self) -> None: ...
+    async def close(self) -> None:
+        """Let go of the connections."""
 
 
 @dataclass
