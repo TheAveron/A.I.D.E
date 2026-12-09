@@ -12,7 +12,7 @@ from app.api import notifications
 from app.crud import discord as crud_discord
 from app.crud import notification_settings as crud_settings
 from app.crud.notification import notify
-from app.database import DiscordAccount, DiscordOutbox, Notification
+from app.database import DiscordAccount, DiscordOutbox
 from bot import commands
 from bot.client import Courier
 
