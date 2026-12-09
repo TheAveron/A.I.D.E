@@ -209,6 +209,7 @@ export default function MapEditor({
     onRefresh,
     onChanged,
     leading,
+    cardExtra,
 }: {
     folder: string;
     map: OlMap;
@@ -225,6 +226,9 @@ export default function MapEditor({
     onChanged: () => void;
     /** Shown first in the toolbar (the "go to" control of the viewer). */
     leading?: ReactNode;
+    /** Shown in the card of the selection, before the editing buttons
+     *  (sharing a link to it, measuring from it). */
+    cardExtra?: ReactNode;
 }) {
     const selected = selection?.entity ?? null;
     const rights = useMapRights();
@@ -682,6 +686,8 @@ export default function MapEditor({
                     </Link>
                 </p>
             )}
+
+            {cardExtra}
 
             {(editable || explorable) && (
                 <div className="map-editor-actions">

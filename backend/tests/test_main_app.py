@@ -289,3 +289,51 @@ def test_the_api_documentation_is_hidden_in_production(monkeypatch, tmp_path):
         for handler in list(logging.getLogger("aide").handlers):
             logging.getLogger("aide").removeHandler(handler)
             handler.close()
+
+
+PREVIEW_PAGE = "<html><head><title>Site</title></head><body>spa</body></html>"
+DISCORD = {
+    "User-Agent": "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+    "Accept": "*/*",
+}
+
+
+def _preview_client(main_app, monkeypatch, tmp_path):
+    import main
+
+    client_dir = tmp_path / "build" / "client"
+    client_dir.mkdir(parents=True)
+    (client_dir / "index.html").write_text(PREVIEW_PAGE)
+    monkeypatch.setattr(main, "frontend_dist_path", tmp_path / "build")
+    return TestClient(main_app, raise_server_exceptions=False)
+
+
+def test_the_map_page_carries_its_preview(main_app, monkeypatch, tmp_path):
+    client = _preview_client(main_app, monkeypatch, tmp_path)
+    r = client.get(
+        "/actual?dim=end&x=10&z=20&nom=Cit%C3%A9",
+        headers={"Accept": "text/html,application/xhtml+xml"},
+    )
+    assert r.status_code == 200
+    assert '<meta property="og:title" content="Cité · Carte Age of Steam" />' in r.text
+    assert "X 10, Z 20 (End)" in r.text
+    assert r.text.endswith("</head><body>spa</body></html>")
+    assert r.headers["cache-control"] == "no-cache"
+    assert "content-security-policy" in {k.lower() for k in r.headers}
+    # Other pages are the plain index.html
+    assert (
+        client.get(
+            "/factions", headers={"Accept": "text/html,application/xhtml+xml"}
+        ).text
+        == PREVIEW_PAGE
+    )
+
+
+def test_discord_gets_the_map_page_whatever_it_accepts(main_app, monkeypatch, tmp_path):
+    client = _preview_client(main_app, monkeypatch, tmp_path)
+    r = client.get("/actual?x=1&z=2", headers=DISCORD)
+    assert r.status_code == 200
+    assert "og:title" in r.text
+    # ... but only that page: not a way around the 404 of unknown paths
+    r = client.get("/no-such-route", headers=DISCORD)
+    assert r.status_code == 404
