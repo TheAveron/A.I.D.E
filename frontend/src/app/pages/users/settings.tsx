@@ -35,7 +35,8 @@ export default function SettingsPage() {
             />
             <ProfileEditor user={user} onSaved={refresh} />
             <PreferencesPanel />
-            <ChangePassword />
+            {/* Created with Discord: the first password is set below, with Discord */}
+            {user.has_password !== false && <ChangePassword />}
             <DiscordAccount />
             <LogoutAll />
             <LeaveFactionButton />

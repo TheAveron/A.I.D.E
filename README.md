@@ -484,6 +484,19 @@ Pour l'activer :
 
 3. Relancez le backend.
 
+### Créer un compte avec Discord
+
+Un membre du serveur Discord de Cube Crusader peut créer son compte du site avec Discord, sans mot de passe : bouton « Créer un compte avec Discord » (page d'inscription) ou « Se connecter avec Discord » avec un compte Discord encore inconnu du site. Il choisit seulement son nom d'utilisateur. Le site vérifie l'appartenance au serveur avec le jeton du bot (`DISCORD_BOT_TOKEN` et `DISCORD_GUILD_ID`, les mêmes que pour le bot) : sans eux, la création par Discord n'est pas proposée. Le bot doit être sur le serveur ; aucun intent privilégié n'est nécessaire.
+
+Un compte créé ainsi :
+
+- se connecte uniquement avec Discord, et ne peut pas délier Discord ;
+- peut définir un mot de passe dans Paramètres : Discord confirme alors que c'est bien le compte Discord lié (une session volée ne suffit pas) ;
+- ne peut pas recevoir de rôle de l'équipe tant qu'il n'a pas de mot de passe ;
+- si le compte Discord est perdu, un admin délie Discord et lui donne un mot de passe (Réinitialiser).
+
+La création par Discord compte dans la même limite que l'inscription classique (5 comptes par adresse et par heure).
+
 **HTTPS obligatoire** : si `AIDE_SITE_URL` ne commence pas par `https://`, le site n'affiche ni le bouton ni la liaison (le code renvoyé par Discord circulerait en clair). Seule exception, une adresse locale (`http://localhost:...` ou `http://127.0.0.1:...`) pour le développement, avec la redirection correspondante ajoutée sur le portail. Le serveur Vite ne transmet pas ces adresses au backend : testez sur le site servi par le backend (`npm run build`).
 
 ### Bon à savoir

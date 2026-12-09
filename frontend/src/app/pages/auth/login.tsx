@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router";
 
-import { useDiscordLoginEnabled } from "../../hooks/discord/discord";
+import { useDiscordOffer } from "../../hooks/discord/discord";
 import { useLogin } from "../../hooks/users/auth";
 import { discordResult } from "../../utils/discordlogin";
 
@@ -10,7 +10,7 @@ import "../../../assets/css/pages/login.css";
 
 function Login() {
     const { form, loading, message, onSubmit } = useLogin();
-    const discordEnabled = useDiscordLoginEnabled();
+    const discordEnabled = useDiscordOffer().enabled;
     const discord = discordResult(useLocation().search);
 
     const {

@@ -18,6 +18,9 @@ export interface UserType extends UserBase {
     // Declared by the player, never checked against the game
     mc_username?: string | null;
     bio?: string | null;
+    // False for an account created with Discord, until a password is set
+    // (only on /users/me)
+    has_password?: boolean;
 }
 
 export interface UserLoginForm extends UserBase {

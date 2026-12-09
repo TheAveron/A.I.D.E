@@ -30,7 +30,7 @@ def get_users_by_faction(db: Session, faction_id: int):
 def create_user(
     db: Session,
     username: str,
-    hashed_password: str,
+    hashed_password: str | None,
     faction_id: int | None = None,
     role_id: int | None = None,
     admin: bool = False,
@@ -71,7 +71,8 @@ def user_has_faction(db: Session, user_id: int) -> bool:
 
 def authenticate_user(db: Session, username: str, password: str) -> User | None:
     user = db.query(User).filter(User.username == username).first()
-    if not user:
+    if not user or not user.hashed_password:
+        # No password at all (created with Discord): never a match
         return None
     if not verify_password(password, user.hashed_password):
         return None

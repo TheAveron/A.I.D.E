@@ -52,6 +52,12 @@ def grant_global_role(
 ):
     """Give `role` to a user (nothing changes if they already have it)."""
     user = _user_or_404(db, user_id)
+    if user.hashed_password is None:
+        # Team accounts log in with a password only, never with Discord
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This account has no password: it must set one first",
+        )
     if not user.has_global_role(role.value):
         audit.record(
             db,

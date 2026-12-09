@@ -8,6 +8,15 @@ export interface DiscordLinkType {
     linked: boolean;
     discord_username: string | null;
     linked_at: string | null;
+    // False for an account created with Discord, until a password is set
+    has_password: boolean;
+}
+
+export interface DiscordOffer {
+    /** "Log in with Discord" */
+    enabled: boolean;
+    /** Creating an account with Discord (members of the server) */
+    signup: boolean;
 }
 
 /** The Discord account linked to the logged-in user's. */
@@ -19,15 +28,22 @@ export function useDiscordLink() {
     return { link: data, loading, error, refresh };
 }
 
-/** Whether the site offers "log in with Discord" (for the login page). */
-export function useDiscordLoginEnabled(): boolean {
-    const [enabled, setEnabled] = useState(false);
+/** What the site offers with Discord (for the login and register pages). */
+export function useDiscordOffer(): DiscordOffer {
+    const [offer, setOffer] = useState<DiscordOffer>({
+        enabled: false,
+        signup: false,
+    });
     useEffect(() => {
         let alive = true;
         axios
-            .get<{ enabled: boolean }>("/auth/discord/enabled")
+            .get<DiscordOffer>("/auth/discord/enabled")
             .then((res) => {
-                if (alive) setEnabled(res.data.enabled === true);
+                if (alive)
+                    setOffer({
+                        enabled: res.data.enabled === true,
+                        signup: res.data.signup === true,
+                    });
             })
             .catch(() => {
                 // No button rather than an error on the login page
@@ -36,5 +52,5 @@ export function useDiscordLoginEnabled(): boolean {
             alive = false;
         };
     }, []);
-    return enabled;
+    return offer;
 }

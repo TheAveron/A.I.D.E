@@ -157,7 +157,10 @@ export default function AdminUsers() {
     const unlinkDiscord = (user: AdminUserType) => {
         if (
             !window.confirm(
-                `Délier le compte Discord « ${user.discord_username} » de ${user.username} ? À faire si ce compte Discord est perdu ou volé.`,
+                `Délier le compte Discord « ${user.discord_username} » de ${user.username} ? À faire si ce compte Discord est perdu ou volé.` +
+                    (user.has_password === false
+                        ? " Ce compte n'a pas de mot de passe : il ne pourra plus se connecter tant que vous ne lui en aurez pas donné un."
+                        : ""),
             )
         ) {
             return;
@@ -250,6 +253,9 @@ export default function AdminUsers() {
                                                     <small>
                                                         Discord :{" "}
                                                         {u.discord_username}
+                                                        {u.has_password ===
+                                                            false &&
+                                                            " (sans mot de passe)"}
                                                     </small>
                                                 </>
                                             )}

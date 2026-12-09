@@ -32,6 +32,8 @@ class AdminUserOut(BaseModel):
     global_roles: list[str] = []
     # The Discord account linked to it, if any
     discord_username: Optional[str] = None
+    # False for an account created with Discord that has no password yet
+    has_password: bool = True
     created_at: UTCDatetime
 
 

@@ -16,6 +16,7 @@ from . import settings
 AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 TOKEN_URL = "https://discord.com/api/v10/oauth2/token"
 ME_URL = "https://discord.com/api/v10/users/@me"
+MEMBER_URL = "https://discord.com/api/v10/guilds/{guild}/members/{user}"
 SCOPE = "identify"
 TIMEOUT = 10  # seconds
 
@@ -54,12 +55,18 @@ def authorize_url(state: str) -> str:
     return f"{AUTHORIZE_URL}?{query}"
 
 
-def _request(request: urllib.request.Request) -> dict:
+def _request(request: urllib.request.Request, raw_errors: bool = False) -> dict:
+    """Discord's JSON answer. With `raw_errors`, an HTTP error status is
+    raised as is, for the caller to read its code."""
     request.add_header("User-Agent", USER_AGENT)
     request.add_header("Accept", "application/json")
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError:
+        if raw_errors:
+            raise
+        raise DiscordError("HTTPError") from None
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         # The body of an error may echo the code: not in the message
         raise DiscordError(type(exc).__name__) from None
@@ -95,6 +102,27 @@ def fetch_user(access_token: str) -> DiscordUser:
     # The display name when there is one, else the unique name
     name = answer.get("global_name") or answer.get("username") or discord_id
     return DiscordUser(discord_id=discord_id, username=str(name)[:100])
+
+
+def is_guild_member(discord_id: str) -> bool:
+    """Whether this Discord account is a member of the Cube Crusader server.
+
+    Asked with the bot's token (the bot is on the server), so the player
+    grants nothing more than "identify". Reading one member needs no
+    privileged intent.
+    """
+    if not discord_id.isdigit():
+        return False
+    url = MEMBER_URL.format(guild=settings.DISCORD_GUILD_ID, user=discord_id)
+    request = urllib.request.Request(url, method="GET")
+    request.add_header("Authorization", f"Bot {settings.DISCORD_BOT_TOKEN}")
+    try:
+        _request(request, raw_errors=True)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:  # "Unknown Member"
+            return False
+        raise DiscordError(f"HTTP {exc.code}") from None
+    return True
 
 
 def identify(code: str) -> DiscordUser:
