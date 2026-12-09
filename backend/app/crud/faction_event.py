@@ -47,6 +47,7 @@ class FactionEventKind(str, Enum):
     DOCUMENT_CREATED = "document_created"
     DOCUMENT_UPDATED = "document_updated"
     DOCUMENT_DELETED = "document_deleted"
+    DOCUMENT_RESTORED = "document_restored"
 
 
 # Kinds only the members holding handle_members see

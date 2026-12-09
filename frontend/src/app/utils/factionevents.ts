@@ -64,6 +64,10 @@ export function describeFactionEvent(event: FactionEventType): string {
             return `${actor} a modifié le document « ${target} »`;
         case "document_deleted":
             return `${actor} a supprimé le document « ${target} »`;
+        case "document_restored":
+            return detail
+                ? `${actor} a restauré la version ${detail} du document « ${target} »`
+                : `${actor} a restauré le document supprimé « ${target} »`;
         default:
             return event.kind;
     }
