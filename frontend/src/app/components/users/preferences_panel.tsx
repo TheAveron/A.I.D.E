@@ -7,7 +7,7 @@ const THEMES: [ThemePreference, string][] = [
     ["system", "Comme l'appareil"],
 ];
 
-/** Theme and notifications of the logged-in account. */
+/** Theme of the logged-in account (notifications: notification_settings). */
 export default function PreferencesPanel() {
     const { preferences, loading, error, saving, saveError, save } =
         usePreferences();
@@ -39,59 +39,6 @@ export default function PreferencesPanel() {
                                 </option>
                             ))}
                         </select>
-                    </div>
-                    <div className="modal-field">
-                        <label>
-                            <input
-                                type="checkbox"
-                                checked={preferences.notify_market}
-                                disabled={saving}
-                                onChange={(e) =>
-                                    void save({
-                                        notify_market: e.target.checked,
-                                    })
-                                }
-                            />{" "}
-                            Notifications du marché (offre acceptée, offre
-                            expirée)
-                        </label>
-                    </div>
-                    <div className="modal-field">
-                        <label>
-                            <input
-                                type="checkbox"
-                                checked={preferences.notify_watches}
-                                disabled={saving}
-                                onChange={(e) =>
-                                    void save({
-                                        notify_watches: e.target.checked,
-                                    })
-                                }
-                            />{" "}
-                            Alertes du marché (nouvelle offre qui correspond à
-                            une de vos alertes)
-                        </label>
-                    </div>
-                    <div className="modal-field">
-                        <label>
-                            <input
-                                type="checkbox"
-                                checked={preferences.notify_faction}
-                                disabled={saving}
-                                onChange={(e) =>
-                                    void save({
-                                        notify_faction: e.target.checked,
-                                    })
-                                }
-                            />{" "}
-                            Notifications de faction (demandes d&apos;adhésion
-                            et réponses, changement de rôle, direction, annonces de la faction)
-                        </label>
-                        <small>
-                            Les avis de sécurité et de modération (mot de passe
-                            réinitialisé, retrait d&apos;une faction, annulation
-                            par un administrateur) et les annonces du serveur arrivent toujours.
-                        </small>
                     </div>
                 </>
             )}

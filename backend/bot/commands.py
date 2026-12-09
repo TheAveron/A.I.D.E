@@ -25,6 +25,7 @@ from app.api import line_notices as line_notices_api
 from app.api import network as network_api
 from app.crud import discord as crud_discord
 from app.crud import line_notice as crud_notice
+from app.crud import notification_settings as crud_settings
 from app.crud.announcement import check_can_manage
 from app.crud.train import can_manage_line
 from app.database import (DiscordAccount, Faction, Line, Offer, Role, Station,
@@ -591,3 +592,85 @@ def end_disruption(db: Session, site_url: str, discord_id: int, code: str) -> Re
     return Reply(
         f"✅ Ligne {line.code} : {closed}, retour à la normale. {site_url}/line/{line.code}"
     )
+
+
+# Notifications
+
+
+ALL_KINDS = "*"
+
+
+def notification_choices(typed: str) -> list[tuple[str, str]]:
+    """(label, kind) of the kinds one may switch, "Toutes" first."""
+    typed = typed.strip().lower()
+    found = [
+        (f"{k.group} · {k.label}"[:100], k.kind)
+        for k in crud_settings.KINDS
+        if k.optional and (not typed or typed in f"{k.group} {k.label}".lower())
+    ]
+    everything = [("Toutes les notifications", ALL_KINDS)]
+    if typed and typed not in "toutes les notifications":
+        everything = []
+    return (everything + found)[:LINES_SUGGESTED]
+
+
+def notification_list(db: Session, site_url: str, discord_id: int) -> Reply:
+    user = linked_user(db, discord_id)
+    if user is None:
+        return Reply(NOT_LINKED.format(site=site_url))
+    lines = []
+    for item in crud_settings.settings_of(db, user.user_id):
+        if not item["optional"]:
+            continue
+        mp = "✅" if item["discord"] else "▫️"
+        on_site = "✅" if item["site"] else "▫️"
+        lines.append(f"{mp} MP · {on_site} site · {item['label']}")
+    return Reply(
+        "\n".join(lines),
+        title="Vos notifications",
+        url=f"{site_url}/parametres",
+        fields=[
+            (
+                "Changer",
+                "`/notification <type> <on|off>` (en message privé), "
+                "`où: site` pour le site. Les avis de sécurité restent sur le site.",
+            )
+        ],
+    )
+
+
+def notification_set(
+    db: Session,
+    site_url: str,
+    discord_id: int,
+    kind: str,
+    on: bool,
+    where: str = "discord",
+) -> Reply:
+    """Switch one kind (or all) on or off, as a private message or on the site."""
+    user = linked_user(db, discord_id)
+    if user is None:
+        return Reply(NOT_LINKED.format(site=site_url))
+    if kind == ALL_KINDS:
+        kinds = [k for k in crud_settings.KINDS if k.optional]
+    else:
+        known = crud_settings.BY_KIND.get(kind)
+        if known is None:
+            return Reply(
+                "❌ Type de notification inconnu : choisissez-le dans la liste."
+            )
+        if not known.optional:
+            return Reply(
+                "❌ Les avis de sécurité arrivent toujours sur le site, jamais sur Discord."
+            )
+        kinds = [known]
+    for k in kinds:
+        if where == "site":
+            crud_settings.change(db, user.user_id, k.kind, site=on)
+        else:
+            crud_settings.change(db, user.user_id, k.kind, discord=on)
+    db.commit()
+    what = "toutes les notifications" if kind == ALL_KINDS else f"« {kinds[0].label} »"
+    place = "sur le site" if where == "site" else "en message privé"
+    state = "activé" if on else "désactivé"
+    return Reply(f"✅ {what} : {state} {place}.")

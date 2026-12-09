@@ -40,6 +40,7 @@ class Message:
     channel_id: int
     payload: dict[str, Any]
     attempts: int
+    feed: str = ""
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,7 @@ def due_messages(make_session: SessionFactory, limit: int = BATCH) -> list[Messa
                 channel_id=int(row.channel_id),
                 payload=dict(row.payload),
                 attempts=row.attempts,
+                feed=row.feed,
             )
             for row in rows
         ]

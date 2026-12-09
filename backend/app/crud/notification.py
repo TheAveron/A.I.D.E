@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from ..database import Notification, Role, User
 from ..misc import FactionPermission
-from .preferences import wants_notification
+from . import discord
+from .notification_settings import BY_KIND, wants_on_discord, wants_on_site
 
 # The oldest ones go once a user has this many.
 MAX_PER_USER = 100
@@ -23,8 +24,14 @@ def notify(
     message: str,
     link: Optional[str] = None,
 ) -> Optional[Notification]:
-    """Tell a user something, unless they switched this kind off."""
-    if not wants_notification(db, user_id, kind):
+    """Tell a user something, on the site and/or as a private message of the
+    Discord bot, as they chose for this kind (crud/notification_settings.py)."""
+    if wants_on_discord(db, user_id, kind):
+        known = BY_KIND.get(kind)
+        discord.direct_message(
+            db, user_id, known.label if known else "Notification", message, link
+        )
+    if not wants_on_site(db, user_id, kind):
         return None
     notification = Notification(
         user_id=user_id, kind=kind, message=message[:300], link=link

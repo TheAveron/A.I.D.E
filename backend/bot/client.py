@@ -16,6 +16,8 @@ import discord
 from discord import app_commands
 from discord.ext import tasks
 
+from app.crud.discord import DIRECT_MESSAGE
+
 from . import store
 from .config import BotConfig
 from .embeds import build_embed
@@ -49,10 +51,12 @@ class Courier:
         make_session: store.SessionFactory,
         site_url: str,
         find_channel: ChannelLookup,
+        find_user: Optional[ChannelLookup] = None,
     ) -> None:
         self.make_session = make_session
         self.site_url = site_url
         self.find_channel = find_channel
+        self.find_user = find_user
 
     async def run_once(self) -> int:
         """Post what is due; returns how many messages were posted."""
@@ -75,7 +79,13 @@ class Courier:
 
     async def post(self, message: store.Message, emblems: dict[int, str]) -> bool:
         try:
-            channel = await self.find_channel(message.channel_id)
+            if message.feed == DIRECT_MESSAGE:
+                # A private message: channel_id is the person's Discord id
+                if self.find_user is None:
+                    raise PermanentError("Private messages are not set up")
+                channel = await self.find_user(message.channel_id)
+            else:
+                channel = await self.find_channel(message.channel_id)
             if channel is None:
                 raise PermanentError("Channel not found on the server")
             faction = message.payload.get("faction") or {}
@@ -191,7 +201,9 @@ class AideBot(discord.Client):
         )
         self.config = config
         self.make_session = make_session
-        self.courier = Courier(make_session, config.site_url, self._find_channel)
+        self.courier = Courier(
+            make_session, config.site_url, self._find_channel, self._find_user
+        )
         self._reports = 0
         self.tree = app_commands.CommandTree(self)
         self.slash = SlashCommands(
@@ -223,6 +235,11 @@ class AideBot(discord.Client):
         if not isinstance(channel, (discord.abc.Messageable, discord.ForumChannel)):
             raise PermanentError("Not a text channel")
         return channel
+
+    async def _find_user(self, user_id: int) -> Optional[discord.User]:
+        """Someone to write to privately (Discord refuses with Forbidden when
+        they closed their private messages: given up, never tried again)."""
+        return self.get_user(user_id) or await self.fetch_user(user_id)
 
     async def _sync(self) -> None:
         guild = self.guild
