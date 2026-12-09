@@ -5,6 +5,7 @@ import { useMe } from "../../hooks/users/me";
 import { useAdminOverview } from "../../hooks/admin/admin";
 import AdminAudit from "../../components/admin/admin_audit";
 import AdminCurrencies from "../../components/admin/admin_currencies";
+import AdminDiscord from "../../components/admin/admin_discord";
 import AdminFactions from "../../components/admin/admin_factions";
 import AdminOffers from "../../components/admin/admin_offers";
 import AdminTransactions from "../../components/admin/admin_transactions";
@@ -21,12 +22,14 @@ type Tab =
     | "monnaies"
     | "trains"
     | "annonces"
+    | "discord"
     | "journal";
 
 const ROLE_LABELS: Record<string, string> = {
     admin: "Admin",
     train_admin: "Admin trains",
     money_admin: "Admin monnaies",
+    discord_admin: "Admin Discord",
 };
 
 const ADMIN_SECTION = { id: "admin", label: "Administration" };
@@ -44,8 +47,9 @@ export default function AdminPage() {
     const isAdmin = roles.includes("admin");
     const isTrainAdmin = roles.includes("train_admin");
     const isMoneyAdmin = roles.includes("money_admin");
+    const isDiscordAdmin = roles.includes("discord_admin");
 
-    if (!isAdmin && !isTrainAdmin && !isMoneyAdmin) {
+    if (!isAdmin && !isTrainAdmin && !isMoneyAdmin && !isDiscordAdmin) {
         return (
             <div className="information-container">
                 <PageHeader
@@ -74,6 +78,10 @@ export default function AdminPage() {
             ? ([["trains", "Réseau ferré"]] as [Tab, string][])
             : []),
         ...(isAdmin ? ([["annonces", "Annonces"]] as [Tab, string][]) : []),
+        // Not for every admin: the role is handed out like the others
+        ...(isDiscordAdmin
+            ? ([["discord", "Discord"]] as [Tab, string][])
+            : []),
         ["journal", "Journal"],
     ];
     const requested = params.get("onglet");
@@ -169,6 +177,7 @@ export default function AdminPage() {
                 {tab === "annonces" && isAdmin && (
                     <ServerAnnouncements manage />
                 )}
+                {tab === "discord" && isDiscordAdmin && <AdminDiscord />}
                 {tab === "journal" && <AdminAudit />}
             </div>
         </div>

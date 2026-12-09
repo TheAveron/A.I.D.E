@@ -12,7 +12,7 @@ from ..database import (Currency, Faction, Offer, OfferHistory, Role,
 from ..database.clock import utcnow
 from ..misc import FactionPermission, OfferAction, OfferStatus, OfferType
 from ..schemas import OfferAccept, OfferCreate, OfferUpdate
-from . import faction_event
+from . import discord, faction_event
 from .faction_event import FactionEventKind
 from .notification import members_with_permission, notify_many
 from .offer_history import create_offer_history
@@ -257,6 +257,7 @@ def create_offer(
             detail=_deal(offer.quantity, offer),
         )
         notify_watchers(db, offer)
+        discord.offer_published(db, offer, actor)
         db.commit()
     except IntegrityError:
         db.rollback()

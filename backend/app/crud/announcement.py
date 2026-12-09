@@ -17,6 +17,7 @@ from ..database import Announcement, Faction, User
 from ..database.clock import utcnow
 from ..misc import LEADER_ROLE_NAME, FactionPermission
 from ..schemas import AnnouncementCreate, AnnouncementUpdate
+from . import discord
 from .notification import notify_many
 
 # What the home page and a faction page show at most
@@ -149,6 +150,7 @@ def create_announcement(
             f"Annonce de {faction.name} : {body.title}",
             f"/faction/{faction.faction_id}",
         )
+    discord.announcement_published(db, announcement, author)
     return announcement, faction
 
 

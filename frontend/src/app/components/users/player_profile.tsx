@@ -11,6 +11,7 @@ const STAFF_ROLES: [string, string][] = [
     ["admin", "Administrateur"],
     ["train_admin", "Admin trains"],
     ["money_admin", "Admin monnaies"],
+    ["discord_admin", "Admin Discord"],
 ];
 
 /**
