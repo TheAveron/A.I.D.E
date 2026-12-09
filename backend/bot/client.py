@@ -12,11 +12,13 @@ from typing import Awaitable, Callable, Optional
 
 import aiohttp
 import discord
+from discord import app_commands
 from discord.ext import tasks
 
 from . import store
 from .config import BotConfig
 from .embeds import build_embed
+from .slash import SlashCommands
 
 log = logging.getLogger("aide.bot")
 
@@ -139,6 +141,10 @@ class AideBot(discord.Client):
         self.make_session = make_session
         self.courier = Courier(make_session, config.site_url, self._find_channel)
         self._reports = 0
+        self.tree = app_commands.CommandTree(self)
+        self.slash = SlashCommands(
+            self.tree, make_session, config.site_url, config.guild_id
+        )
 
     @property
     def guild(self) -> Optional[discord.Guild]:
@@ -147,6 +153,12 @@ class AideBot(discord.Client):
     async def setup_hook(self) -> None:
         self.post_outbox.start()
         self.report.start()
+        try:
+            await self.slash.sync()
+        except discord.HTTPException as exc:
+            # Mostly: invited without the "applications.commands" scope. The
+            # posts still work; the commands wait for a new invitation.
+            log.error("Slash commands not registered (%s): see the README", exc)
 
     async def _find_channel(self, channel_id: int) -> Optional[discord.abc.Messageable]:
         channel = self.get_channel(channel_id)
