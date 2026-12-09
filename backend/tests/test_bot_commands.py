@@ -33,6 +33,21 @@ def cenv(tenv):  # noqa: F811
         kw = {"owner_faction_id": owner} if owner else {}
         r = tenv.line(code, name=f"Ligne {code}", **kw)
         assert r.status_code == 201, r.text
+    ids = {}
+    for name, x in (("Nord", 0), ("Centre", 100), ("Est", 200), ("Sud", 300)):
+        r = tenv.client.post(
+            "/stations", json={"name": name, "x": x, "z": 0}, headers=tenv.h("rails")
+        )
+        assert r.status_code == 201, r.text
+        ids[name] = r.json()["station_id"]
+    for code, names in (("A", ["Nord", "Centre", "Est"]), ("B", ["Est", "Sud"])):
+        r = tenv.client.put(
+            f"/lines/{code}/stops",
+            json={"station_ids": [ids[n] for n in names]},
+            headers=tenv.h("rails"),
+        )
+        assert r.status_code == 200, r.text
+    tenv.ids = ids
     s = tenv.Session()
     for user_id, discord_id in ((1, ALICE), (40, ROOT), (43, MINA), (44, RORY)):
         s.add(
@@ -137,6 +152,49 @@ def test_the_state_of_a_line(cenv):
 def test_an_unknown_line(cenv):
     reply = cenv.run(commands.line_state, SITE, "ZZ")
     assert not reply.public and "ZZ" in reply.text
+
+
+# /itineraire
+
+
+def test_station_suggestions(cenv):
+    names = [label for label, _ in cenv.run(commands.station_choices, "")]
+    assert names[0] == "Centre (Overworld)" and len(names) == 4
+    # The start of the name first, then the inside
+    assert cenv.run(commands.station_choices, "e") == [
+        ("Est (Overworld)", str(cenv.ids["Est"])),
+        ("Centre (Overworld)", str(cenv.ids["Centre"])),
+    ]
+
+
+def test_a_route_between_two_stations(cenv):
+    reply = cenv.run(
+        commands.route_plan, SITE, str(cenv.ids["Nord"]), "sud"  # picked, typed
+    )
+    assert reply.public and reply.title == "Nord → Sud"
+    assert reply.text.splitlines() == [
+        "**1.** Ligne **A** (omnibus) : Nord → Est, 2 arrêts",
+        "**2.** Ligne **B** (omnibus) : Est → Sud, 1 arrêt",
+    ]
+    assert reply.fields == [("Trajet", "1 correspondance, 3 arrêts, 300 blocs")]
+    assert reply.url == f"{SITE}/network?de={cenv.ids['Nord']}&a={cenv.ids['Sud']}"
+
+
+def test_a_route_warns_of_disruptions(cenv):
+    r = cenv.notice(code="B", who="rails", status="CLOSED", message="Pont fermé")
+    assert r.status_code == 201, r.text
+    reply = cenv.run(commands.route_plan, SITE, "Nord", "Sud")
+    assert "🔴 Fermé : Pont fermé" in reply.text
+
+
+def test_route_errors(cenv):
+    assert "Atlantide" in cenv.run(commands.route_plan, SITE, "Atlantide", "Sud").text
+    assert "différentes" in cenv.run(commands.route_plan, SITE, "Sud", "sud").text
+    r = cenv.client.post(
+        "/stations", json={"name": "Isolée", "x": 5, "z": 5}, headers=cenv.h("rails")
+    )
+    reply = cenv.run(commands.route_plan, SITE, "Isolée", "Sud")
+    assert reply.text.startswith("Aucune ligne")
 
 
 # /offres
@@ -300,6 +358,26 @@ def test_a_disruption_from_discord(cenv):
     assert reply.text.startswith("✅"), reply.text
 
 
+def test_back_to_normal(cenv):
+    for message in ("Un", "Deux"):
+        r = cenv.notice(message=message)
+        assert r.status_code == 201, r.text
+    reply = cenv.run(commands.end_disruption, SITE, RORY, "A")
+    assert reply.text.startswith("❌")
+    reply = cenv.run(commands.end_disruption, SITE, STRANGER, "A")
+    assert f"{SITE}/parametres" in reply.text
+    reply = cenv.run(commands.end_disruption, SITE, MINA, "a")
+    assert reply.text.startswith("✅ Ligne A : 2 avis clos"), reply.text
+    s = cenv.Session()
+    assert all(n.closed_at is not None for n in s.query(LineNotice))
+    s.close()
+    # The "back to normal" posts say where they came from
+    closed = [p for p in _outbox(cenv) if p["type"] == "line_notice_closed"]
+    assert len(closed) == 2 and all(p["via"] == "discord" for p in closed)
+    reply = cenv.run(commands.end_disruption, SITE, MINA, "A")
+    assert "aucun avis en cours" in reply.text
+
+
 def test_a_bad_status_is_refused(cenv):
     reply = cenv.run(commands.post_disruption, SITE, MINA, "A", "PARTY", "x")
     assert reply.text.startswith("❌")
@@ -313,7 +391,16 @@ def test_the_commands_are_registered_on_the_server_only():
     tree = app_commands.CommandTree(client)
     slash.SlashCommands(tree, lambda: None, SITE, 123)
     names = {c.name for c in tree.get_commands(guild=discord.Object(id=123))}
-    assert names == {"carte", "ligne", "offres", "lier", "annonce", "perturbation"}
+    assert names == {
+        "carte",
+        "ligne",
+        "itineraire",
+        "offres",
+        "lier",
+        "annonce",
+        "perturbation",
+        "retour-normal",
+    }
     assert tree.get_commands() == []  # nothing global
 
 

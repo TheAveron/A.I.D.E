@@ -21,11 +21,12 @@ from sqlalchemy.orm import Session
 
 from app.api import announcements as announcements_api
 from app.api import line_notices as line_notices_api
+from app.api import network as network_api
 from app.crud import discord as crud_discord
 from app.crud import line_notice as crud_notice
 from app.crud.announcement import check_can_manage
 from app.crud.train import can_manage_line
-from app.database import DiscordAccount, Line, Offer, User
+from app.database import DiscordAccount, Line, Offer, Station, User
 from app.database.clock import utcnow
 from app.misc import LineStatus, OfferStatus
 from app.schemas import AnnouncementCreate, LineNoticeCreate
@@ -45,6 +46,7 @@ STATUS_LABELS = {
     "WORKS": "Travaux",
     "CLOSED": "Fermé",
 }
+DIMENSION_LABELS = {"overworld": "Overworld", "nether": "Nether", "end": "End"}
 STATUS_ICONS = {"NORMAL": "🟢", "DISRUPTED": "🟠", "WORKS": "🟡", "CLOSED": "🔴"}
 # From best to worst: a line shows its worst notice
 _SEVERITY = {s.value: i for i, s in enumerate(LineStatus)}
@@ -221,6 +223,77 @@ def link_info(db: Session, site_url: str, discord_id: int) -> Reply:
     )
 
 
+def station_choices(db: Session, typed: str) -> list[tuple[str, str]]:
+    """(label, station id) of the stations whose name holds `typed`."""
+    typed = typed.strip().lower()
+    stations = db.query(Station).order_by(Station.name).all()
+    starts = [s for s in stations if s.name.lower().startswith(typed)]
+    inside = [s for s in stations if typed in s.name.lower() and s not in starts]
+    return [
+        (
+            f"{s.name} ({DIMENSION_LABELS.get(s.dimension, s.dimension)})"[:100],
+            str(s.station_id),
+        )
+        for s in (starts + inside)[:LINES_SUGGESTED]
+    ]
+
+
+def _station_id(db: Session, value: str) -> Optional[int]:
+    """A station picked in the list (its id) or typed by name."""
+    value = value.strip()
+    if value.isdigit() and db.get(Station, int(value)) is not None:
+        return int(value)
+    found = db.query(Station).filter(Station.name.ilike(value)).all()
+    return found[0].station_id if len(found) == 1 else None
+
+
+def route_plan(db: Session, site_url: str, origin: str, destination: str) -> Reply:
+    """The route planner of the site (/network), for the whole channel."""
+    start, end = _station_id(db, origin), _station_id(db, destination)
+    if start is None or end is None:
+        missing = origin if start is None else destination
+        return Reply(
+            f"❌ Gare « {missing[:60]} » introuvable : choisissez-la dans la liste."
+        )
+    if start == end:
+        return Reply("❌ Choisissez deux gares différentes.")
+    route = network_api.plan_route(origin=start, destination=end, db=db)
+    url = f"{site_url}/network?{urllib.parse.urlencode({'de': start, 'a': end})}"
+    title = f"{route.from_station.name} → {route.to_station.name}"
+    if not route.found:
+        return Reply(
+            "Aucune ligne ne relie ces deux gares pour l'instant.",
+            public=True,
+            title=title,
+            url=url,
+        )
+    lines = []
+    for i, step in enumerate(route.steps, start=1):
+        service = "express" if step.service.value == "E" else "omnibus"
+        stops = f"{step.stops} arrêt" + ("s" if step.stops > 1 else "")
+        text = (
+            f"**{i}.** Ligne **{step.line_code}** ({service}) : "
+            f"{step.from_station.name} → {step.to_station.name}, {stops}"
+        )
+        if step.line_status is not None and step.line_status.value != "NORMAL":
+            label = STATUS_LABELS[step.line_status.value]
+            text += f"\n{STATUS_ICONS[step.line_status.value]} {label}"
+            if step.line_message:
+                text += f" : {_short(step.line_message, 150)}"
+        lines.append(text)
+    changes = route.transfers
+    summary = (
+        "Sans correspondance"
+        if changes == 0
+        else f"{changes} correspondance" + ("s" if changes > 1 else "")
+    )
+    reply = Reply("\n".join(lines), public=True, title=title, url=url)
+    reply.fields.append(
+        ("Trajet", f"{summary}, {route.stops} arrêts, {route.distance:.0f} blocs")
+    )
+    return reply
+
+
 # Writing
 
 
@@ -314,4 +387,38 @@ def post_disruption(
     return Reply(
         f"✅ Avis publié sur la ligne {line.code} ({label}{end}) : "
         f"{site_url}/line/{line.code}"
+    )
+
+
+def end_disruption(db: Session, site_url: str, discord_id: int, code: str) -> Reply:
+    """Close the notices of a line that apply now: back to normal."""
+    user = linked_user(db, discord_id)
+    if user is None:
+        return Reply(NOT_LINKED.format(site=site_url))
+    line = db.query(Line).filter(Line.code == code.strip().upper()).first()
+    if line is None:
+        return Reply(f"❌ Aucune ligne « {code[:20]} » sur le site.")
+    if not can_manage_line(user, line):
+        return Reply(
+            "❌ Seuls un admin trains et la faction responsable de la ligne "
+            "peuvent clore un avis."
+        )
+    active = [n for n in crud_notice.list_notices(db, line) if n.active]
+    if not active:
+        return Reply(f"La ligne {line.code} n'a aucun avis en cours.")
+    token = crud_discord.published_via.set("discord")
+    try:
+        for notice in active:
+            line_notices_api.close_notice(
+                code=line.code, notice_id=notice.notice_id, db=db, current_user=user
+            )
+    except HTTPException as exc:
+        db.rollback()
+        return Reply(_refusal(exc))
+    finally:
+        crud_discord.published_via.reset(token)
+    count = len(active)
+    closed = "1 avis clos" if count == 1 else f"{count} avis clos"
+    return Reply(
+        f"✅ Ligne {line.code} : {closed}, retour à la normale. {site_url}/line/{line.code}"
     )
