@@ -12,8 +12,9 @@ from .currency import (CurrencyBase, CurrencyCreate, CurrencyFactionOut,
 from .currency_history import CurrencyHistoryBase, CurrencyHistoryOut
 from .discord import (DiscordBotOut, DiscordChannelOut,
                       DiscordFactionChannelOut, DiscordFactionChannelUpdate,
-                      DiscordFactionEnabled, DiscordFailureOut, DiscordFeedOut,
-                      DiscordFeedUpdate, DiscordSettingsOut)
+                      DiscordFactionEnabled, DiscordFactionJournal,
+                      DiscordFailureOut, DiscordFeedOut, DiscordFeedUpdate,
+                      DiscordJournalGroup, DiscordSettingsOut)
 from .faction_event import FactionEventOut
 from .faction_member import (FactionMemberBase, FactionMemberCreate,
                              FactionMemberOut)

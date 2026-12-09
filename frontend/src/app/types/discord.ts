@@ -53,6 +53,9 @@ export interface DiscordFactionChannelType {
     channel_id: string | null;
     channel_name: string | null;
     enabled: boolean;
+    /** Groups of the activity feed posted on the channel too. */
+    journal_groups: string[];
+    journal_choices: { group: string; label: string }[];
     updated_at: string | null;
     updated_by: string | null;
 }

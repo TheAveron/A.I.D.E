@@ -86,6 +86,10 @@ def record(
         restricted=kind in RESTRICTED_KINDS,
     )
     db.add(event)
+    # Also on the faction's Discord channel, if it posts this group there
+    from .discord import faction_event_recorded
+
+    faction_event_recorded(db, event)
     return event
 
 

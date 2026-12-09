@@ -98,6 +98,12 @@ class DiscordFactionChannel(Base):
     )
     channel_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # The groups of the faction's activity feed posted there too
+    # (crud/discord.py JOURNAL_GROUPS); empty: none. Only a member of the
+    # faction may switch them on, saying the channel is private to it.
+    journal_groups: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, onupdate=utcnow, nullable=False
