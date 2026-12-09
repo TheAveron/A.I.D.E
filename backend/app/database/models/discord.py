@@ -39,6 +39,9 @@ class DiscordFeed(str, Enum):
     SCHEMATICS = "schematics"
     # One message, edited by the bot whenever the state of a line changes
     NETWORK_BOARD = "network_board"
+    # Events of the server and the factions: announced, reminded an hour
+    # before, and created as Discord events
+    EVENTS = "events"
 
 
 # Feeds posted to a forum channel (the others go to text channels)

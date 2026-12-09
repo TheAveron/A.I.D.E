@@ -53,6 +53,9 @@ KINDS: tuple[NotificationKind, ...] = (
     NotificationKind("faction_announcement", "Annonce de votre faction", "Faction"),
     NotificationKind("server_announcement", "Annonce du serveur", "Serveur"),
     NotificationKind(
+        "event", "Nouvel événement (du serveur, ou de votre faction)", "Serveur"
+    ),
+    NotificationKind(
         "profile_cleared", "Un administrateur efface votre profil", "Compte"
     ),
     NotificationKind(

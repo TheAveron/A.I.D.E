@@ -1,3 +1,5 @@
+import urllib.parse
+
 """How a queued message looks on Discord: an embed built from its payload
 (app/crud/discord.py writes the payloads).
 
@@ -5,6 +7,7 @@ Nothing a player wrote can ping anybody: the client posts with mentions
 switched off (client.py), and the text is only ever shown, never run.
 """
 
+import urllib.parse
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -78,8 +81,10 @@ def _color(payload: dict[str, Any]) -> int:
         return STATUS_COLORS.get(payload.get("status", ""), GREY)
     if kind == "offer":
         return BLUE if payload.get("offer_type") == "SELL" else PURPLE
-    if kind == "test":
+    if kind in ("test", "event_cancelled"):
         return GREY
+    if kind == "event_reminder":
+        return ORANGE
     return _hex_color(faction.get("color")) or GREEN
 
 
@@ -139,6 +144,21 @@ def build_embed(
         when = _timestamp(payload.get(key))
         if when:
             embed.add_field(name=label, value=when, inline=True)
+
+    place = payload.get("map")
+    if place and all(str(place.get(k, "")).lstrip("-").isdigit() for k in "xz"):
+        query = urllib.parse.urlencode(
+            {
+                "dim": place.get("dim") or "overworld",
+                "x": int(place["x"]),
+                "z": int(place["z"]),
+                "zoom": 4,
+                "nom": str(payload.get("title") or "")[:60],
+            }
+        )
+        embed.add_field(
+            name="Carte", value=f"[Voir sur la carte]({site_url}/actual?{query})"
+        )
 
     footer = FOOTER
     if payload.get("via") == "discord":

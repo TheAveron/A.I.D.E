@@ -9,6 +9,7 @@ could not show to everybody in the channel: title, text, author, faction,
 link (a path of the site, the bot adds its address) and a few fields.
 """
 
+import urllib.parse
 from contextvars import ContextVar
 from datetime import datetime, timedelta
 from typing import Any, Optional
@@ -22,7 +23,7 @@ from ..database import (FACTION_ANNOUNCEMENTS, FORUM_FEEDS, Announcement,
                         DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
                         DiscordGuildChannel, DiscordOutbox, Faction,
                         FactionEvent, Line, LineNotice, Offer, OutboxStatus,
-                        Schematic, SchematicVersion, User)
+                        Schematic, SchematicVersion, ServerEvent, User)
 from ..database.clock import utcnow
 from ..misc import is_faction_announcer
 
@@ -40,6 +41,7 @@ FEED_LABELS = {
     DiscordFeed.PUBLIC_OFFERS: "Offres publiques du marché",
     DiscordFeed.SCHEMATICS: "Schematics (salon forum)",
     DiscordFeed.NETWORK_BOARD: "Tableau d'état du réseau",
+    DiscordFeed.EVENTS: "Événements",
 }
 
 _STATUS_LABELS = {
@@ -911,3 +913,91 @@ def join_request_created(
             ],
         },
     )
+
+
+# Events
+
+EVENT_REMINDER = timedelta(hours=1)
+DIMENSION_NAMES = {"overworld": "Overworld", "nether": "Nether", "end": "End"}
+
+
+def event_place(event: ServerEvent, site_url: str = "") -> Optional[str]:
+    """Where, in words, with a link to the map when it has coordinates."""
+    name = _cut(event.place, 100) if event.place else None
+    if event.x is None or event.z is None:
+        return name
+    dimension = event.dimension or "overworld"
+    query = urllib.parse.urlencode(
+        {
+            "dim": dimension,
+            "x": event.x,
+            "z": event.z,
+            "zoom": 4,
+            "nom": (event.place or event.title)[:60],
+        }
+    )
+    where = f"{DIMENSION_NAMES.get(dimension, dimension)} {event.x} / {event.z}"
+    label = f"{name} ({where})" if name else where
+    return f"[{label}]({site_url}/actual?{query})" if site_url else label
+
+
+def _event_payload(db: Session, event: ServerEvent, kind: str) -> dict[str, Any]:
+    fields = []
+    place = event_place(event)
+    if place:
+        fields.append({"name": "Lieu", "value": place})
+    return {
+        "type": kind,
+        "title": _cut(event.title, TITLE_MAX),
+        "text": _cut(event.description or "", TEXT_MAX),
+        "path": f"/evenements#evenement-{event.event_id}",
+        "author": _author(db, event.author),
+        "faction": _faction(event.faction),
+        "fields": fields,
+        "starts_at": _iso(event.starts_at),
+        "ends_at": _iso(event.ends_at),
+        # Coordinates for the map link of the embed (the bot adds the site)
+        "map": (
+            {"dim": event.dimension or "overworld", "x": event.x, "z": event.z}
+            if event.x is not None and event.z is not None
+            else None
+        ),
+    }
+
+
+def event_published(
+    db: Session, event: ServerEvent, author: Optional[User]
+) -> Optional[DiscordOutbox]:
+    return enqueue(db, DiscordFeed.EVENTS, _event_payload(db, event, "event"))
+
+
+def event_cancelled(db: Session, event: ServerEvent) -> Optional[DiscordOutbox]:
+    payload = _event_payload(db, event, "event_cancelled")
+    payload["title"] = _cut(f"Annulé : {event.title}", TITLE_MAX)
+    payload["text"] = ""
+    return enqueue(db, DiscordFeed.EVENTS, payload)
+
+
+def queue_event_reminders(db: Session) -> int:
+    """Remind the events channel of the events starting within the hour
+    (the bot calls this; it commits). Returns how many were queued."""
+    if feed_channel(db, DiscordFeed.EVENTS) is None:
+        return 0
+    now = utcnow()
+    due = (
+        db.query(ServerEvent)
+        .filter(
+            ServerEvent.cancelled_at.is_(None),
+            ServerEvent.reminded_at.is_(None),
+            ServerEvent.starts_at > now,
+            ServerEvent.starts_at <= now + EVENT_REMINDER,
+        )
+        .all()
+    )
+    for event in due:
+        payload = _event_payload(db, event, "event_reminder")
+        payload["title"] = _cut(f"Bientôt : {event.title}", TITLE_MAX)
+        enqueue(db, DiscordFeed.EVENTS, payload)
+        event.reminded_at = now
+    db.commit()
+    return len(due)

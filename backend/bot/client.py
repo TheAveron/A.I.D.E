@@ -22,6 +22,7 @@ from . import store
 from .board import BOARD_EVERY, Board
 from .config import BotConfig
 from .embeds import build_embed
+from .events import EVENTS_EVERY, EventSync
 from .slash import SlashCommands
 
 log = logging.getLogger("aide.bot")
@@ -242,6 +243,7 @@ class AideBot(discord.Client):
             make_session, config.site_url, self._find_channel, self._find_user
         )
         self.board = Board(make_session, config.site_url, self._find_channel)
+        self.events = EventSync(make_session, config.site_url, lambda: self.guild)
         self._reports = 0
         self.tree = app_commands.CommandTree(self)
         self.slash = SlashCommands(
@@ -255,6 +257,7 @@ class AideBot(discord.Client):
     async def setup_hook(self) -> None:
         self.post_outbox.start()
         self.update_board.start()
+        self.sync_events.start()
         self.report.start()
         try:
             await self.slash.sync()
@@ -371,6 +374,23 @@ class AideBot(discord.Client):
             return
         if done in ("edited", "posted", "removed"):
             log.info("Network board %s", done)
+
+    @tasks.loop(seconds=EVENTS_EVERY)
+    async def sync_events(self) -> None:
+        if self.guild is None:
+            return
+        try:
+            done = await self.events.refresh()
+        except Exception:  # the database is down...: try again next round
+            log.exception("Updating the events failed")
+            return
+        changed = {k: v for k, v in done.items() if v}
+        if changed:
+            log.info("Events: %s", changed)
+
+    @sync_events.before_loop
+    async def _before_events(self) -> None:
+        await self.wait_until_ready()
 
     @update_board.before_loop
     async def _before_board(self) -> None:
