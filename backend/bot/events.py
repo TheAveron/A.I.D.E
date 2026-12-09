@@ -19,7 +19,6 @@ from typing import Any, Callable, Optional
 
 import aiohttp
 import discord
-from sqlalchemy.orm import Session
 
 from app.crud import discord as crud_discord
 from app.database import DiscordFeed, ServerEvent

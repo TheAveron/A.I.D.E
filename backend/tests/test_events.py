@@ -75,21 +75,25 @@ def test_the_leader_and_an_announcer_create_for_their_faction(venv):
 
 
 def test_a_plain_member_another_faction_or_anonymous_cannot(venv):
-    assert _post(venv, "bob").status_code == 403
-    assert _post(venv, "carl").status_code == 403
+    r = _post(venv, "bob")
+    assert r.status_code == 403
+    r = _post(venv, "carl")
+    assert r.status_code == 403
     r = venv.client.post("/events", json={})
     assert r.status_code == 401
 
 
 def test_only_admins_create_server_events(venv):
-    assert _post(venv, "alice", faction_id=None).status_code == 403
+    r = _post(venv, "alice", faction_id=None)
+    assert r.status_code == 403
     r = _post(venv, "root", faction_id=None)
     assert r.status_code == 201
     assert r.json()["faction_id"] is None
 
 
 def test_an_unknown_faction_is_a_404(venv):
-    assert _post(venv, "root", faction_id=999).status_code == 404
+    r = _post(venv, "root", faction_id=999)
+    assert r.status_code == 404
 
 
 def test_times_and_place_are_checked(venv):
@@ -103,7 +107,8 @@ def test_times_and_place_are_checked(venv):
         {"title": "   "},
     ]
     for extra in bad:
-        assert _post(venv, **extra).status_code == 422, extra
+        r = _post(venv, **extra)
+        assert r.status_code == 422, extra
     r = _post(venv, place="  Gare  ", x=10, z=-20, dimension="nether")
     assert r.status_code == 201
     assert (r.json()["place"], r.json()["x"], r.json()["z"]) == ("Gare", 10, -20)
@@ -119,7 +124,8 @@ def test_everybody_reads_and_only_managers_see_can_manage(venv):
     assert mine["can_manage"] is True
     other = venv.client.get(f"/events/{eid}", headers=venv.h("carl")).json()
     assert other["can_manage"] is False
-    assert venv.client.get("/events/999").status_code == 404
+    r = venv.client.get("/events/999")
+    assert r.status_code == 404
 
 
 def test_old_events_drop_off_the_list(venv):
@@ -166,12 +172,10 @@ def test_update_and_cancel_follow_the_same_rights(venv):
         headers=venv.h("dora"),
     )
     assert r.status_code == 422
-    assert (
-        venv.client.delete(f"/events/{eid}", headers=venv.h("carl")).status_code == 403
-    )
-    assert (
-        venv.client.delete(f"/events/{eid}", headers=venv.h("alice")).status_code == 204
-    )
+    r = venv.client.delete(f"/events/{eid}", headers=venv.h("carl"))
+    assert r.status_code == 403
+    r = venv.client.delete(f"/events/{eid}", headers=venv.h("alice"))
+    assert r.status_code == 204
     event = venv.client.get(f"/events/{eid}").json()
     assert event["cancelled_at"] is not None
     # A cancelled event stays as it is
@@ -299,8 +303,10 @@ def test_reminders_go_once_an_hour_before(venv):
     )
     s.add_all([soon, later, gone])
     s.commit()
-    assert crud_discord.queue_event_reminders(s) == 1
-    assert crud_discord.queue_event_reminders(s) == 0
+    queued = crud_discord.queue_event_reminders(s)
+    assert queued == 1
+    queued = crud_discord.queue_event_reminders(s)
+    assert queued == 0
     s.close()
     (reminder,) = _outbox(venv)
     assert reminder["type"] == "event_reminder"
@@ -382,9 +388,11 @@ def test_discord_events_follow_the_site(venv, db_engine):
     sync, make_session = _sync(db_engine, guild)
     eid = _post(venv, place="Gare", x=1, z=2).json()["event_id"]
     # Without the events channel, the bot leaves Discord's events alone
-    assert asyncio.run(sync.refresh())["created"] == 0
+    done = asyncio.run(sync.refresh())
+    assert done["created"] == 0
     _feed(venv)
-    assert asyncio.run(sync.refresh())["created"] == 1
+    done = asyncio.run(sync.refresh())
+    assert done["created"] == 1
     ((discord_id, created),) = guild.events.items()
     assert created["name"] == "Course de wagons"
     assert created["entity_type"] == discord.EntityType.external
@@ -395,7 +403,8 @@ def test_discord_events_follow_the_site(venv, db_engine):
     assert _stored(make_session, eid)[0] == str(discord_id)
 
     # Nothing changed: nothing sent
-    assert asyncio.run(sync.refresh()) == {
+    done = asyncio.run(sync.refresh())
+    assert done == {
         "reminded": 0,
         "created": 0,
         "edited": 0,
@@ -405,19 +414,23 @@ def test_discord_events_follow_the_site(venv, db_engine):
     venv.client.put(
         f"/events/{eid}", json={"title": "Grande course"}, headers=venv.h("alice")
     )
-    assert asyncio.run(sync.refresh())["edited"] == 1
+    done = asyncio.run(sync.refresh())
+    assert done["edited"] == 1
     assert guild.edits[-1][1]["name"] == "Grande course"
 
     # Deleted by hand on Discord: made again at the next change
     guild.events.clear()
     venv.client.put(f"/events/{eid}", json={"place": "Port"}, headers=venv.h("alice"))
-    assert asyncio.run(sync.refresh())["created"] == 1
+    done = asyncio.run(sync.refresh())
+    assert done["created"] == 1
 
     venv.client.delete(f"/events/{eid}", headers=venv.h("alice"))
-    assert asyncio.run(sync.refresh())["deleted"] == 1
+    done = asyncio.run(sync.refresh())
+    assert done["deleted"] == 1
     assert guild.events == {}
     assert _stored(make_session, eid)[0] is None
-    assert asyncio.run(sync.refresh())["deleted"] == 0
+    done = asyncio.run(sync.refresh())
+    assert done["deleted"] == 0
 
 
 def test_without_manage_events_the_bot_stops_and_warns_once(venv, db_engine, caplog):
@@ -426,8 +439,10 @@ def test_without_manage_events_the_bot_stops_and_warns_once(venv, db_engine, cap
     _post(venv, title="Autre")
     sync, make_session = _sync(db_engine, FakeGuild(forbidden=True))
     with caplog.at_level("WARNING", logger="aide.bot"):
-        assert asyncio.run(sync.refresh())["failed"] == 1
-        assert asyncio.run(sync.refresh())["failed"] == 1
+        done = asyncio.run(sync.refresh())
+        assert done["failed"] == 1
+        done = asyncio.run(sync.refresh())
+        assert done["failed"] == 1
     assert sum("Manage Events" in r.message for r in caplog.records) == 1
     # Both still waiting for the permission
     assert len(pending_changes(make_session, SITE)) == 2
