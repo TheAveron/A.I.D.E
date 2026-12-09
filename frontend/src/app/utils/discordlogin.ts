@@ -24,6 +24,18 @@ export const DISCORD_RESULTS: Record<string, { ok: boolean; text: string }> = {
         ok: false,
         text: "Aucun compte du site n'est lié à ce compte Discord. Connectez-vous avec votre mot de passe, puis liez Discord dans Paramètres.",
     },
+    "non-membre": {
+        ok: false,
+        text: "Ce compte Discord n'est pas membre du serveur Discord de Cube Crusader : rejoignez-le pour créer un compte avec Discord.",
+    },
+    "autre-compte": {
+        ok: false,
+        text: "Ce n'est pas le compte Discord lié à votre compte : aucun mot de passe n'a été défini.",
+    },
+    "mot-de-passe": {
+        ok: true,
+        text: "Votre mot de passe est défini. Vous pouvez aussi vous connecter avec lui.",
+    },
     equipe: {
         ok: false,
         text: "Les comptes de l'équipe se connectent avec leur mot de passe uniquement.",

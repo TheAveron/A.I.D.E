@@ -90,6 +90,7 @@ def _user_out(
         role_name=role_names.get(user.role_id),
         global_roles=user.global_role_names,
         discord_username=(discord_names or {}).get(user.user_id),
+        has_password=user.has_password,
         created_at=user.created_at,
     )
 

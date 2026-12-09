@@ -1,5 +1,5 @@
 import axios from "axios";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useLocation } from "react-router";
 
 import FormDialog from "../common/form_dialog";
@@ -16,6 +16,7 @@ function PasswordForm({
     action: string;
     send: (password: string) => Promise<void>;
 }) {
+    const id = useId();
     const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
@@ -34,20 +35,92 @@ function PasswordForm({
 
     return (
         <form onSubmit={submit}>
-            <label>
-                Mot de passe du site
-                <input
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                />
-            </label>
+            <label htmlFor={`${id}-password`}>Mot de passe du site</label>
+            <input
+                id={`${id}-password`}
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+            />
             {message && <p role="alert">{message}</p>}
             <div className="toolbar">
                 <button type="submit" className="button" disabled={busy}>
                     {action}
+                </button>
+            </div>
+        </form>
+    );
+}
+
+const PASSWORD_MIN = 8; // PASSWORD_MIN_LENGTH in backend/app/schemas/user.py
+const PASSWORD_MAX = 40; // as the registration form
+
+/** First password of an account created with Discord: Discord confirms it. */
+function NewPasswordForm() {
+    const id = useId();
+    const [next, setNext] = useState("");
+    const [confirm, setConfirm] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [message, setMessage] = useState("");
+
+    const submit = async (event: FormEvent) => {
+        event.preventDefault();
+        if (next.length < PASSWORD_MIN || next.length > PASSWORD_MAX) {
+            setMessage(
+                `❌ Le mot de passe doit faire entre ${PASSWORD_MIN} et ${PASSWORD_MAX} caractères`,
+            );
+            return;
+        }
+        if (next !== confirm) {
+            setMessage("❌ Les mots de passe ne correspondent pas");
+            return;
+        }
+        setBusy(true);
+        setMessage("");
+        try {
+            const res = await axios.post<{ url: string }>(
+                "/auth/discord/password",
+                { new_password: next },
+            );
+            // Off to Discord: the password is set when the same account
+            // comes back
+            window.location.assign(res.data.url);
+        } catch (err) {
+            setMessage(`❌ ${getErrorMessage(err)}`);
+            setBusy(false);
+        }
+    };
+
+    return (
+        <form onSubmit={submit}>
+            <p>
+                Discord vous demandera de confirmer : c'est le compte Discord
+                lié qui valide ce mot de passe.
+            </p>
+            <label htmlFor={`${id}-new`}>Nouveau mot de passe</label>
+            <input
+                id={`${id}-new`}
+                type="password"
+                autoComplete="new-password"
+                required
+                value={next}
+                onChange={(e) => setNext(e.target.value)}
+            />
+            <label htmlFor={`${id}-confirm`}>Confirmation</label>
+            <input
+                id={`${id}-confirm`}
+                type="password"
+                autoComplete="new-password"
+                required
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+            />
+            {message && <p role="alert">{message}</p>}
+            <div className="toolbar">
+                <button type="submit" className="button" disabled={busy}>
+                    Continuer sur Discord
                 </button>
             </div>
         </form>
@@ -85,7 +158,25 @@ export default function DiscordAccount() {
                     {result.ok ? "✅" : "❌"} {result.text}
                 </p>
             )}
-            {link.linked ? (
+            {link.linked && !link.has_password ? (
+                <>
+                    <p>
+                        Votre compte a été créé avec le compte Discord{" "}
+                        <b>{link.discord_username}</b> et n'a pas de mot de
+                        passe : vous vous connectez avec Discord. Définissez un
+                        mot de passe pour pouvoir vous connecter sans Discord
+                        (et délier Discord si besoin).
+                    </p>
+                    {link.enabled && (
+                        <FormDialog
+                            label="Définir un mot de passe"
+                            title="Définir un mot de passe"
+                        >
+                            <NewPasswordForm />
+                        </FormDialog>
+                    )}
+                </>
+            ) : link.linked ? (
                 <>
                     <p>
                         Lié au compte Discord <b>{link.discord_username}</b>

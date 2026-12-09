@@ -120,6 +120,8 @@ class UserFull(UserPublic):
     """The account holder's own view (/users/me)."""
 
     email: str | None
+    # False for an account created with Discord, until a password is set
+    has_password: bool = True
     global_roles: list[str] = Field(
         default_factory=list, validation_alias="global_role_names"
     )

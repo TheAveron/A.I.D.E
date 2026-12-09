@@ -28,6 +28,17 @@ def _login_key(request: Request, username: str) -> str:
     return f"{_client_host(request)}|{username.casefold()}"
 
 
+def default_faction(db: Session) -> tuple[int | None, int | None]:
+    """Where a new account starts: "Sans Faction", as a "Membre"."""
+    faction = get_faction_by_name(db, "Sans Faction")
+    if not faction:
+        return None, None
+    for role in get_roles_by_faction(db, faction.faction_id):
+        if role.name == "Membre":
+            return faction.faction_id, role.role_id
+    return faction.faction_id, None
+
+
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(user: UserCreate, request: Request, db: Session = Depends(get_db)) -> Auth:
     """
@@ -49,21 +60,7 @@ def register(user: UserCreate, request: Request, db: Session = Depends(get_db)) 
         raise name_in_use
 
     hashed_password = hash_password(user.password)
-
-    faction = get_faction_by_name(db, "Sans Faction")
-
-    faction_id = None
-    role_id = None
-
-    if faction:
-        faction_id = faction.faction_id
-
-        roles = get_roles_by_faction(db, faction.faction_id)
-
-        for role in roles:
-            if role.name == "Membre":
-                role_id = role.role_id
-                break
+    faction_id, role_id = default_faction(db)
 
     try:
         user_register = create_user(
@@ -145,6 +142,13 @@ def change_password(
             headers={"Retry-After": str(wait)},
         )
 
+    if current_user.hashed_password is None:
+        # Created with Discord: the first password is confirmed through
+        # Discord (/auth/discord/password), not with a session alone
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This account has no password yet: set one with Discord",
+        )
     if not verify_password(body.current_password, current_user.hashed_password):
         login_limiter.record_failure(key)
         raise HTTPException(

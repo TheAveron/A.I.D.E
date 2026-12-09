@@ -14,6 +14,14 @@ The flow (OAuth2 "authorization code", scope "identify"):
    (one minute, hashed in the database) in the fragment of the address,
    which the login page trades for a session (/auth/discord/exchange).
 
+Creating an account: a Discord account linked to no site account, and that
+is a member of the Cube Crusader server (asked with the bot's token), gets
+a second signed cookie (15 minutes) and the page where the player picks a
+name (/inscription/discord, then POST /auth/discord/signup). The account has
+no password. Its first password is confirmed through Discord too
+(/auth/discord/password): a stolen session alone can't give the account a
+password and keep it.
+
 Never a link made automatically (no matching of names): a Discord account
 opens only the site account that linked it. Accounts holding a server-wide
 role (admin, train admin...) can link Discord for the bot but log in with
@@ -29,19 +37,22 @@ import jwt
 from fastapi import (APIRouter, Cookie, Depends, HTTPException, Query, Request,
                      Response, status)
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core import create_user_token, discord_oauth, get_current_user, settings
 from ..core.logger import setup_logger
 from ..core.ratelimit import LoginLimiter
-from ..core.security import ALGORITHM, verify_password
+from ..core.security import ALGORITHM, hash_password, verify_password
 from ..crud.notification import notify
+from ..crud.user import username_taken
 from ..database import DiscordAccount, DiscordAuthCode, User, get_db
 from ..database.clock import utcnow
 from ..schemas import Auth
-from .auth import login_limiter
+from ..schemas.user import (PASSWORD_MAX_BYTES, PASSWORD_MIN_LENGTH,
+                            USERNAME_MAX_LENGTH)
+from .auth import default_faction, login_limiter, register_limiter
 
 router = APIRouter(prefix="/auth/discord", tags=["Auth"])
 
@@ -53,12 +64,17 @@ STATE_LIFETIME = timedelta(minutes=10)
 CODE_LIFETIME = timedelta(minutes=1)
 _PURPOSE = "discord_oauth"
 
+SIGNUP_COOKIE = "aide_discord_signup"
+SIGNUP_LIFETIME = timedelta(minutes=15)
+_SIGNUP_PURPOSE = "discord_signup"
+
 # Every return from Discord counts: 30 per address in 10 minutes
 callback_limiter = LoginLimiter(max_failures=30, window=600)
 # Wrong one-time codes: 10 per address in 5 minutes
 exchange_limiter = LoginLimiter(max_failures=10, window=300)
 
-Mode = Literal["login", "link"]
+Mode = Literal["login", "link", "password"]
+_MODES = ("login", "link", "password")
 
 
 class PasswordBody(BaseModel):
@@ -74,10 +90,42 @@ class DiscordLinkOut(BaseModel):
     linked: bool
     discord_username: Optional[str] = None
     linked_at: Optional[str] = None
+    # False for an account created with Discord, until a password is set
+    has_password: bool = True
 
 
 class AuthorizeOut(BaseModel):
     url: str
+
+
+class SignupOut(BaseModel):
+    discord_username: str
+    # The Discord name, when it is free as a site name
+    suggested_username: str
+
+
+class SignupBody(BaseModel):
+    username: str = Field(..., min_length=1, max_length=USERNAME_MAX_LENGTH)
+
+    @field_validator("username")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Username can't be blank")
+        return value
+
+
+class NewPasswordBody(BaseModel):
+    new_password: str = Field(..., min_length=PASSWORD_MIN_LENGTH)
+
+    @field_validator("new_password")
+    @classmethod
+    def _fits_bcrypt(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > PASSWORD_MAX_BYTES:
+            raise ValueError(
+                f"Password is too long (at most {PASSWORD_MAX_BYTES} bytes)"
+            )
+        return value
 
 
 def _host(request: Request) -> str:
@@ -111,7 +159,12 @@ def _check_password(request: Request, user: User, password: str) -> None:
             detail="Too many failed attempts, try again later",
             headers={"Retry-After": str(wait)},
         )
-    if not user.hashed_password or not verify_password(password, user.hashed_password):
+    if user.hashed_password is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This account has no password: set one first",
+        )
+    if not verify_password(password, user.hashed_password):
         login_limiter.record_failure(key)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Incorrect password"
@@ -119,7 +172,12 @@ def _check_password(request: Request, user: User, password: str) -> None:
     login_limiter.reset(key)
 
 
-def _start(response: Response, mode: Mode, user_id: Optional[int] = None) -> str:
+def _start(
+    response: Response,
+    mode: Mode,
+    user_id: Optional[int] = None,
+    password_hash: Optional[str] = None,
+) -> str:
     """Set the state cookie and give Discord's address."""
     state = secrets.token_urlsafe(32)
     claims = {
@@ -130,13 +188,16 @@ def _start(response: Response, mode: Mode, user_id: Optional[int] = None) -> str
     }
     if user_id is not None:
         claims["uid"] = user_id
+    if password_hash is not None:
+        # The new password, hashed (bcrypt), set once Discord confirms
+        claims["ph"] = password_hash
     response.set_cookie(
         COOKIE,
         jwt.encode(claims, settings.SECRET_KEY, algorithm=ALGORITHM),
         max_age=int(STATE_LIFETIME.total_seconds()),
         path=COOKIE_PATH,
         httponly=True,
-        secure=settings.SITE_URL.startswith("https://"),
+        secure=_secure(),
         samesite="lax",
     )
     return discord_oauth.authorize_url(state)
@@ -150,9 +211,28 @@ def _read_cookie(value: Optional[str], state: Optional[str]) -> Optional[dict]:
         claims = jwt.decode(value, settings.SECRET_KEY, algorithms=[ALGORITHM])
     except jwt.PyJWTError:
         return None
-    if claims.get("purpose") != _PURPOSE or claims.get("mode") not in ("login", "link"):
+    if claims.get("purpose") != _PURPOSE or claims.get("mode") not in _MODES:
         return None
     if not secrets.compare_digest(str(claims.get("state", "")), state):
+        return None
+    return claims
+
+
+def _secure() -> bool:
+    return settings.SITE_URL.startswith("https://")
+
+
+def _read_signup(value: Optional[str]) -> Optional[dict]:
+    """The signup cookie's claims, if it is ours and alive."""
+    if not value:
+        return None
+    try:
+        claims = jwt.decode(value, settings.SECRET_KEY, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+    if claims.get("purpose") != _SIGNUP_PURPOSE:
+        return None
+    if not str(claims.get("did", "")).isdigit() or not claims.get("name"):
         return None
     return claims
 
@@ -175,13 +255,17 @@ def link_status(
         linked=link is not None,
         discord_username=link.discord_username if link else None,
         linked_at=link.linked_at.isoformat() + "Z" if link else None,
+        has_password=current_user.has_password,
     )
 
 
 @router.get("/enabled")
 def is_enabled() -> dict:
-    """For the login page: show the Discord button or not."""
-    return {"enabled": settings.discord_login_enabled()}
+    """For the login and registration pages: show the Discord buttons or not."""
+    return {
+        "enabled": settings.discord_login_enabled(),
+        "signup": settings.discord_signup_enabled(),
+    }
 
 
 @router.get("/login")
@@ -236,6 +320,129 @@ def unlink(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post("/password", response_model=AuthorizeOut)
+def start_password(
+    body: NewPasswordBody,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """First password of an account created with Discord: Discord confirms.
+
+    The password is hashed now and travels, hashed, in the signed cookie; it
+    is set when the same Discord account comes back.
+    """
+    _check_enabled()
+    if current_user.hashed_password is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This account already has a password: change it instead",
+        )
+    if db.get(DiscordAccount, current_user.user_id) is None:
+        raise HTTPException(status_code=404, detail="No Discord account linked")
+    return AuthorizeOut(
+        url=_start(
+            response,
+            "password",
+            current_user.user_id,
+            password_hash=hash_password(body.new_password),
+        )
+    )
+
+
+@router.get("/signup", response_model=SignupOut)
+def signup_info(
+    db: Session = Depends(get_db),
+    cookie: Optional[str] = Cookie(None, alias=SIGNUP_COOKIE),
+):
+    """For the page where a new player picks a name."""
+    claims = _read_signup(cookie)
+    if claims is None or not settings.discord_signup_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Start again with the Discord button",
+        )
+    name = str(claims["name"]).strip()[:USERNAME_MAX_LENGTH]
+    return SignupOut(
+        discord_username=claims["name"],
+        suggested_username="" if not name or username_taken(db, name) else name,
+    )
+
+
+@router.post("/signup", status_code=status.HTTP_201_CREATED)
+def signup(
+    body: SignupBody,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    cookie: Optional[str] = Cookie(None, alias=SIGNUP_COOKIE),
+) -> Auth:
+    """Create an account, without a password, for a Discord server member."""
+    claims = _read_signup(cookie)
+    if claims is None or not settings.discord_signup_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Start again with the Discord button",
+        )
+    host = _host(request)
+    wait = register_limiter.retry_after(host)
+    if wait:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many accounts created from this address, try again later",
+            headers={"Retry-After": str(wait)},
+        )
+    discord_id = str(claims["did"])
+    if (
+        db.query(DiscordAccount.user_id)
+        .filter(DiscordAccount.discord_id == discord_id)
+        .first()
+    ):
+        response.delete_cookie(SIGNUP_COOKIE, path=COOKIE_PATH)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This Discord account is already linked to an account",
+        )
+    name_in_use = HTTPException(
+        status_code=status.HTTP_409_CONFLICT, detail="Username already taken"
+    )
+    if username_taken(db, body.username):
+        raise name_in_use
+
+    faction_id, role_id = default_faction(db)
+    user = User(
+        username=body.username,
+        hashed_password=None,
+        faction_id=faction_id,
+        role_id=role_id,
+    )
+    db.add(user)
+    try:
+        db.flush()
+        db.add(
+            DiscordAccount(
+                user_id=user.user_id,
+                discord_id=discord_id,
+                discord_username=str(claims["name"])[:100],
+                last_login_at=utcnow(),
+            )
+        )
+        db.commit()
+    except IntegrityError:
+        # The name, or the Discord account, taken meanwhile
+        db.rollback()
+        raise name_in_use
+    register_limiter.record_failure(host)
+    logger.info("Account %s created with Discord", user.user_id)
+    response.delete_cookie(SIGNUP_COOKIE, path=COOKIE_PATH)
+    return Auth(
+        access_token=create_user_token(user),
+        token_type="bearer",
+        user_id=user.user_id,
+        username=user.username,
+    )
+
+
 @router.get("/callback")
 def callback(
     request: Request,
@@ -248,7 +455,7 @@ def callback(
     """Back from Discord: link the account, or log in."""
     claims = _read_cookie(cookie, state)
     mode = claims["mode"] if claims else "login"
-    page = "/parametres" if mode == "link" else "/login"
+    page = "/login" if mode == "login" else "/parametres"
 
     host = _host(request)
     if callback_limiter.retry_after(host):
@@ -274,6 +481,25 @@ def callback(
         .filter(DiscordAccount.discord_id == account.discord_id)
         .first()
     )
+
+    if mode == "password":
+        user = db.get(User, claims.get("uid"))
+        if user is None or not claims.get("ph"):
+            return _back(page, "expire")
+        if existing is None or existing.user_id != user.user_id:
+            # Another Discord account than the one linked: no password
+            return _back(page, "autre-compte")
+        if user.hashed_password is None:
+            user.hashed_password = str(claims["ph"])
+            notify(
+                db,
+                user.user_id,
+                "discord_account",
+                "Un mot de passe a été défini pour votre compte.",
+                "/parametres",
+            )
+            db.commit()
+        return _back(page, "mot-de-passe")
 
     if mode == "link":
         user = db.get(User, claims.get("uid"))
@@ -308,7 +534,7 @@ def callback(
 
     # Logging in
     if existing is None:
-        return _back(page, "inconnu")
+        return _offer_signup(account)
     user = db.get(User, existing.user_id)
     if user is None:
         return _back(page, "inconnu")
@@ -337,6 +563,41 @@ def callback(
     # In the fragment: not sent to any server, not in a Referer
     response = RedirectResponse(f"/connexion/discord#code={one_time}", status_code=303)
     response.delete_cookie(COOKIE, path=COOKIE_PATH)
+    return response
+
+
+def _offer_signup(account: discord_oauth.DiscordUser) -> RedirectResponse:
+    """An unknown Discord account: the page to create an account, for a
+    member of the server only."""
+    if not settings.discord_signup_enabled():
+        return _back("/login", "inconnu")
+    try:
+        member = discord_oauth.is_guild_member(account.discord_id)
+    except discord_oauth.DiscordError as exc:
+        logger.warning("Discord membership check failed: %s", exc)
+        return _back("/login", "erreur")
+    if not member:
+        return _back("/login", "non-membre")
+    response = RedirectResponse("/inscription/discord", status_code=303)
+    response.delete_cookie(COOKIE, path=COOKIE_PATH)
+    response.set_cookie(
+        SIGNUP_COOKIE,
+        jwt.encode(
+            {
+                "purpose": _SIGNUP_PURPOSE,
+                "did": account.discord_id,
+                "name": account.username,
+                "exp": utcnow() + SIGNUP_LIFETIME,
+            },
+            settings.SECRET_KEY,
+            algorithm=ALGORITHM,
+        ),
+        max_age=int(SIGNUP_LIFETIME.total_seconds()),
+        path=COOKIE_PATH,
+        httponly=True,
+        secure=_secure(),
+        samesite="lax",
+    )
     return response
 
 

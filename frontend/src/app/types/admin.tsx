@@ -22,6 +22,8 @@ export interface AdminUserType {
     role_name: string | null;
     global_roles: string[];
     discord_username: string | null;
+    // False for an account created with Discord that has no password yet
+    has_password?: boolean;
     created_at: string;
 }
 
