@@ -22,7 +22,7 @@ from app.core.settings import ENV, ORIGINS
 from app.core.share_preview import (has_preview, is_preview_bot, preview_tags,
                                     with_tags)
 
-version = "1.8.0"
+version = "1.9.0"
 
 # The interactive API documentation is for development: in production it would
 # hand anybody a map of every route.
