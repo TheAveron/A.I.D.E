@@ -484,6 +484,7 @@ Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au 
 | `/annonce <faction\|serveur>` | compte lié | Formulaire titre + texte, publié sur le site avec les droits du compte lié |
 | `/perturbation <ligne> <état> <message> [heures]` | compte lié | Avis sur une ligne, avec les droits du compte lié |
 | `/retour-normal <ligne>` | compte lié | Clôt les avis en cours de la ligne (mêmes droits que `/perturbation`) |
+| `/alerte ajouter <mot-clé> [type] [monnaie]`, `/alerte liste`, `/alerte supprimer <alerte>` | compte lié | Vos alertes sur les nouvelles offres, comme « Mes alertes » du marché (20 au plus) |
 | `/notification [type] [on\|off] [où]` | compte lié | Sans argument : vos réglages. Sinon active ou coupe un type de notification (ou toutes) en message privé, ou sur le site avec `où: site` |
 
 ### Notifications en message privé
