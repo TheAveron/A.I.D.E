@@ -5,8 +5,7 @@ from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 from test_schematics import senv, structure  # noqa: F401  (pytest fixture)
 
 from app.api import discord
-from app.database import (DiscordFeedChannel, DiscordGuildChannel,
-                          DiscordOutbox, User)
+from app.database import DiscordGuildChannel, DiscordOutbox, User
 
 FORUM = "100000000000000050"
 TEXT = "100000000000000051"
