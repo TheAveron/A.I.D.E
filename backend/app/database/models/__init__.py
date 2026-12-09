@@ -22,6 +22,7 @@ from .offer import Offer, OfferStatus, OfferType
 from .offer_history import OfferAction, OfferHistory
 from .offer_watch import OfferWatch
 from .schematic import Schematic, SchematicTag, SchematicVersion
+from .server_event import ServerEvent
 from .station import Platform, Station
 from .train import Line, LineStop, Train, TrainHistory
 from .transaction import Transaction

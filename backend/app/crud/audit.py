@@ -49,6 +49,8 @@ class AuditAction(str, Enum):
     # Admins acting on the announcements of a faction
     ANNOUNCEMENT_CHANGED = "announcement_changed"
     ANNOUNCEMENT_DELETED = "announcement_deleted"
+    # ... and on the events a faction organises
+    EVENT_CHANGED = "event_changed"
     # Schematics (a gallery of their own, not part of the network): train
     # admins reviewing them against the railway standards, admins changing
     # or deleting those of others

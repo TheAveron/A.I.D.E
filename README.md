@@ -447,7 +447,7 @@ C'est un programme à part (`backend/bot/`), qui partage la base de données ave
 
 1. Sur le [portail développeur Discord](https://discord.com/developers/applications), **New Application**.
 2. Onglet **Bot** : **Reset Token** et copiez le jeton. Désactivez **Public Bot** (vous seul pouvez l'inviter). Laissez les trois *Privileged Gateway Intents* désactivés : le bot n'en a pas besoin.
-3. Onglet **OAuth2 > URL Generator** : portées `bot` et `applications.commands`, permissions **View Channels**, **Send Messages**, **Send Messages in Threads** (fils des salons forum) et **Embed Links**, rien d'autre (surtout pas *Administrator*). Ouvrez l'adresse générée pour inviter le bot sur le serveur.
+3. Onglet **OAuth2 > URL Generator** : portées `bot` et `applications.commands`, permissions **View Channels**, **Send Messages**, **Send Messages in Threads** (fils des salons forum), **Embed Links** et **Manage Events** (événements du serveur), rien d'autre (surtout pas *Administrator*). Ouvrez l'adresse générée pour inviter le bot sur le serveur.
 4. Sur Discord, mode développeur activé (Paramètres > Avancés) : clic droit sur le serveur > **Copier l'identifiant du serveur**.
 
 ### Configurer et lancer
@@ -470,6 +470,8 @@ Ensuite, sur le site, un admin donne le rôle **Admin Discord** à qui gérera l
 Une faction peut aussi publier son **journal d'activité** dans son salon, groupe par groupe (membres, rôles, faction, offres, documents), depuis le bloc « Sur Discord » de ses annonces. Le journal est réservé aux membres : seul un membre de la faction qui écrit ses annonces peut l'activer, en confirmant que le salon n'est lisible que par la faction ; un changement de salon le désactive. Les demandes d'adhésion ont leur propre case, qu'un membre qui gère les adhésions est seul à pouvoir cocher : chaque nouvelle demande arrive alors avec les boutons **Accepter** et **Refuser**, qui agissent avec les droits du compte du site lié à Discord de celui qui clique (sans compte lié ou sans le droit, rien ne se passe) ; le message indique ensuite qui a décidé. Les échecs d'envoi n'apparaissent pas dans l'onglet Discord de l'administration.
 
 Le **tableau d'état du réseau** est un seul message que le bot modifie (toutes les 30 secondes au plus) quand l'état d'une ligne change : ouverture ou fin d'un avis, y compris à sa date de fin. Choisissez un salon où personne n'écrit ; un admin Discord peut épingler le message à la main. S'il est supprimé, le bot le publie de nouveau ; si le tableau change de salon ou est désactivé, l'ancien message est supprimé.
+
+Les **événements** de la page `/evenements` (ceux du serveur, créés par les admins, et ceux des factions, créés par leur chef ou un rôle qui écrit les annonces) sont annoncés dans le salon « Événements » : à la création, à l'annulation, et un rappel une heure avant le début. Tant que ce salon est choisi, le bot crée aussi un **événement Discord** pour chacun, que les membres peuvent marquer « intéressé » : il est modifié quand l'événement change sur le site et supprimé s'il est annulé. Sans la permission **Manage Events**, les messages partent quand même et le journal du bot le signale une fois.
 
 ### Commandes
 
