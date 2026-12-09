@@ -119,3 +119,26 @@ td [role="alert"] {
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
 }
+
+/* Account settings: one small table per group of notifications */
+.notification-settings .table-container {
+    max-height: none;
+    margin-bottom: 1rem;
+}
+
+.notification-settings caption {
+    padding: 0.5rem 0.75rem;
+    font-weight: 600;
+    text-align: left;
+}
+
+.notification-settings tbody th {
+    font-weight: normal;
+    text-align: left;
+    white-space: normal;
+}
+
+.notification-settings td {
+    width: 7.5rem;
+    text-align: center;
+}

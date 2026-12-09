@@ -340,6 +340,31 @@ def schematic_compliant(
     )
 
 
+# The outbox "feed" of private messages: channel_id holds the Discord id of
+# the person, not a channel's
+DIRECT_MESSAGE = "direct_message"
+
+
+def direct_message(
+    db: Session, user_id: int, title: str, text: str, link: Optional[str]
+) -> Optional[DiscordOutbox]:
+    """A notification sent privately by the bot, if the account is linked."""
+    account = db.get(DiscordAccount, user_id)
+    if account is None:
+        return None
+    return _queue(
+        db,
+        DIRECT_MESSAGE,
+        account.discord_id,
+        {
+            "type": "notification",
+            "title": _cut(title, TITLE_MAX),
+            "text": _cut(text, TEXT_MAX),
+            "path": link or "/notifications",
+        },
+    )
+
+
 def _check_no_test_waiting(db: Session, channel_id: str) -> None:
     """One test message at a time in a channel: the button is not a way to
     flood it while the bot is stopped."""
@@ -562,7 +587,10 @@ def bot_status(db: Session) -> tuple[Optional[DiscordBotStatus], bool]:
 def outbox_counts(db: Session) -> dict[str, int]:
     rows = (
         db.query(DiscordOutbox.status, func.count(DiscordOutbox.outbox_id))
-        .filter(DiscordOutbox.status != OutboxStatus.SENT.value)
+        .filter(
+            DiscordOutbox.status != OutboxStatus.SENT.value,
+            DiscordOutbox.feed != DIRECT_MESSAGE,
+        )
         .group_by(DiscordOutbox.status)
         .all()
     )
@@ -574,7 +602,12 @@ def outbox_counts(db: Session) -> dict[str, int]:
 def failures(db: Session, limit: int = 20) -> list[DiscordOutbox]:
     return (
         db.query(DiscordOutbox)
-        .filter(DiscordOutbox.status == OutboxStatus.FAILED.value)
+        .filter(
+            DiscordOutbox.status == OutboxStatus.FAILED.value,
+            # Private messages are nobody else's business (and a closed
+            # inbox is the person's choice): not listed, not sent again
+            DiscordOutbox.feed != DIRECT_MESSAGE,
+        )
         .order_by(DiscordOutbox.outbox_id.desc())
         .limit(limit)
         .all()
@@ -583,7 +616,11 @@ def failures(db: Session, limit: int = 20) -> list[DiscordOutbox]:
 
 def retry(db: Session, outbox_id: int) -> DiscordOutbox:
     message = db.get(DiscordOutbox, outbox_id)
-    if message is None or message.status != OutboxStatus.FAILED.value:
+    if (
+        message is None
+        or message.status != OutboxStatus.FAILED.value
+        or message.feed == DIRECT_MESSAGE
+    ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="No failed message here"
         )

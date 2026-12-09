@@ -484,6 +484,11 @@ Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au 
 | `/annonce <faction\|serveur>` | compte lié | Formulaire titre + texte, publié sur le site avec les droits du compte lié |
 | `/perturbation <ligne> <état> <message> [heures]` | compte lié | Avis sur une ligne, avec les droits du compte lié |
 | `/retour-normal <ligne>` | compte lié | Clôt les avis en cours de la ligne (mêmes droits que `/perturbation`) |
+| `/notification [type] [on\|off] [où]` | compte lié | Sans argument : vos réglages. Sinon active ou coupe un type de notification (ou toutes) en message privé, ou sur le site avec `où: site` |
+
+### Notifications en message privé
+
+Chaque joueur choisit, type par type, ce qu'il reçoit sur le site et en message privé du bot (Paramètres > Notifications, ou `/notification`). Les messages privés sont coupés par défaut et demandent un compte lié. Les avis de sécurité (mot de passe réinitialisé, liaison Discord) arrivent toujours sur le site et jamais sur Discord. Si le joueur a fermé ses messages privés, le message est abandonné ; ces échecs n'apparaissent pas dans l'onglet Discord de l'administration.
 
 Les commandes qui modifient le site passent par les mêmes fonctions que le site : mêmes droits (chef ou rôle « annonces » pour une faction, admin pour le serveur, admin trains ou faction responsable pour une ligne), mêmes notifications, même journal d'audit. Ce qui en sort est signé du compte du site et du compte Discord, avec la mention « publié depuis Discord ».
 

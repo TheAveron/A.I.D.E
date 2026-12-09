@@ -10,11 +10,22 @@ export interface MapDisplay {
 
 export interface PreferencesType {
     theme: ThemePreference;
-    // Notifications about offers (accepted, expired)
-    notify_market: boolean;
-    // Notifications about factions (join requests and answers, roles, leadership, announcements)
-    notify_faction: boolean;
-    // Alerts on new offers ("Mes alertes" on the market)
-    notify_watches: boolean;
     map_display: MapDisplay | null;
+}
+
+/** One kind of notification, and where the account gets it. */
+export interface NotificationSetting {
+    kind: string;
+    label: string;
+    group: string;
+    /** false: a security notice, always on the site, never on Discord. */
+    optional: boolean;
+    site: boolean;
+    discord: boolean;
+}
+
+export interface NotificationSettings {
+    /** Private messages of the bot need a linked Discord account. */
+    discord_linked: boolean;
+    settings: NotificationSetting[];
 }

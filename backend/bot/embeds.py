@@ -143,5 +143,7 @@ def build_embed(
     footer = FOOTER
     if payload.get("via") == "discord":
         footer += " · publié depuis Discord"
+    if payload.get("type") == "notification":
+        footer += " · /notification pour choisir vos MP"
     embed.set_footer(text=footer)
     return embed

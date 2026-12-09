@@ -18,3 +18,24 @@ class NotificationOut(BaseModel):
 
 class UnreadCount(BaseModel):
     count: int
+
+
+class NotificationSettingOut(BaseModel):
+    kind: str
+    label: str
+    group: str
+    # False: a security notice, always on the site and never on Discord
+    optional: bool
+    site: bool
+    discord: bool
+
+
+class NotificationSettingsOut(BaseModel):
+    # Private messages need a linked Discord account
+    discord_linked: bool
+    settings: list[NotificationSettingOut]
+
+
+class NotificationSettingUpdate(BaseModel):
+    site: Optional[bool] = None
+    discord: Optional[bool] = None
