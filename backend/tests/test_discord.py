@@ -96,6 +96,7 @@ def test_only_discord_admins_reach_the_settings(denv):
         "server_announcements",
         "line_notices",
         "public_offers",
+        "schematics",
     ]
     assert all(not f["enabled"] and f["channel_id"] is None for f in settings["feeds"])
     # Channels without a category first, then by position

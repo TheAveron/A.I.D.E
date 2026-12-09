@@ -2,13 +2,14 @@
 
 It asks Discord for no privileged intent (no message content, no member
 list, no presence) and needs these permissions only: view channels, send
-messages, embed links. It stays on the configured server: invited anywhere
+messages, send messages in threads (the posts of a forum channel), embed
+links. It stays on the configured server: invited anywhere
 else, it leaves.
 """
 
 import asyncio
 import logging
-from typing import Awaitable, Callable, Optional
+from typing import Any, Awaitable, Callable, Optional
 
 import aiohttp
 import discord
@@ -31,7 +32,8 @@ SYNC_EVERY = 10
 # Sent messages are purged once an hour (every 60 status reports)
 PURGE_EVERY = 60
 
-ChannelLookup = Callable[[int], Awaitable[Optional[discord.abc.Messageable]]]
+# A text channel, a forum or a forum post
+ChannelLookup = Callable[[int], Awaitable[Optional[Any]]]
 
 
 class PermanentError(Exception):
@@ -82,9 +84,7 @@ class Courier:
                 self.site_url,
                 emblems.get(int(faction["faction_id"])) if faction else None,
             )
-            await channel.send(
-                embed=embed, allowed_mentions=discord.AllowedMentions.none()
-            )
+            await self.deliver(channel, message, embed)
         except (PermanentError, discord.Forbidden, discord.NotFound) as exc:
             await self._failed(message, exc, permanent=True)
             return False
@@ -97,6 +97,42 @@ class Courier:
             return False
         await asyncio.to_thread(store.mark_sent, self.make_session, message.outbox_id)
         return True
+
+    async def deliver(
+        self, channel: Any, message: store.Message, embed: discord.Embed
+    ) -> None:
+        """Post in a text channel; in a forum, in the post of the thing the
+        message is about (opened by its first message)."""
+        quiet = discord.AllowedMentions.none()
+        if getattr(channel, "type", None) != discord.ChannelType.forum:
+            await channel.send(embed=embed, allowed_mentions=quiet)
+            return
+        thread = message.payload.get("thread") or {}
+        key = thread.get("key")
+        if key:
+            thread_id = await asyncio.to_thread(
+                store.thread_of, self.make_session, key, channel.id
+            )
+            if thread_id is not None:
+                try:
+                    post = await self.find_channel(thread_id)
+                except discord.NotFound:
+                    post = None  # deleted on Discord: a new post
+                if post is not None:
+                    await post.send(embed=embed, allowed_mentions=quiet)
+                    return
+        name = str(thread.get("name") or message.payload.get("title") or "A.I.D.E")
+        created = await channel.create_thread(
+            name=name[:100], embed=embed, allowed_mentions=quiet
+        )
+        if key:
+            await asyncio.to_thread(
+                store.save_thread,
+                self.make_session,
+                key,
+                channel.id,
+                created.thread.id,
+            )
 
     async def _failed(
         self, message: store.Message, exc: Exception, permanent: bool
@@ -125,6 +161,22 @@ def seen_channels(guild: discord.Guild) -> list[store.SeenChannel]:
                 can_post=perms.view_channel
                 and perms.send_messages
                 and perms.embed_links,
+            )
+        )
+    for forum in guild.forums:
+        perms = forum.permissions_for(me)
+        channels.append(
+            store.SeenChannel(
+                channel_id=forum.id,
+                name=forum.name,
+                category=forum.category.name if forum.category else None,
+                position=forum.position,
+                # Opening a post, and writing in the posts already open
+                can_post=perms.view_channel
+                and perms.send_messages
+                and perms.send_messages_in_threads
+                and perms.embed_links,
+                kind="forum",
             )
         )
     return channels
@@ -168,7 +220,7 @@ class AideBot(discord.Client):
         guild = getattr(channel, "guild", None)
         if guild is None or guild.id != self.config.guild_id:
             raise PermanentError("Channel outside the Discord server of the site")
-        if not isinstance(channel, discord.abc.Messageable):
+        if not isinstance(channel, (discord.abc.Messageable, discord.ForumChannel)):
             raise PermanentError("Not a text channel")
         return channel
 

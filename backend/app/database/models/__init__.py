@@ -2,9 +2,10 @@ from .announcement import Announcement
 from .audit_log import AuditLog
 from .currency import Currency, CurrencyFaction, CurrencyLinkRequest
 from .currency_history import CurrencyHistory
-from .discord import (FACTION_ANNOUNCEMENTS, DiscordBotStatus,
-                      DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
-                      DiscordGuildChannel, DiscordOutbox, OutboxStatus)
+from .discord import (FACTION_ANNOUNCEMENTS, FORUM_FEEDS, ChannelKind,
+                      DiscordBotStatus, DiscordFactionChannel, DiscordFeed,
+                      DiscordFeedChannel, DiscordGuildChannel, DiscordOutbox,
+                      DiscordThread, OutboxStatus)
 from .discord_account import DiscordAccount, DiscordAuthCode
 from .faction import Faction, FactionEmblem
 from .faction_document import FactionDocument, FactionDocumentVersion

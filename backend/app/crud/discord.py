@@ -17,10 +17,12 @@ from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..database import (FACTION_ANNOUNCEMENTS, Announcement, DiscordAccount,
-                        DiscordBotStatus, DiscordFactionChannel, DiscordFeed,
-                        DiscordFeedChannel, DiscordGuildChannel, DiscordOutbox,
-                        Faction, Line, LineNotice, Offer, OutboxStatus, User)
+from ..database import (FACTION_ANNOUNCEMENTS, FORUM_FEEDS, Announcement,
+                        ChannelKind, DiscordAccount, DiscordBotStatus,
+                        DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
+                        DiscordGuildChannel, DiscordOutbox, Faction, Line,
+                        LineNotice, Offer, OutboxStatus, Schematic,
+                        SchematicVersion, User)
 from ..database.clock import utcnow
 
 # Discord allows 4096 characters in the text of an embed: long announcements
@@ -35,6 +37,7 @@ FEED_LABELS = {
     DiscordFeed.SERVER_ANNOUNCEMENTS: "Annonces du serveur",
     DiscordFeed.LINE_NOTICES: "Perturbations des lignes",
     DiscordFeed.PUBLIC_OFFERS: "Offres publiques du marché",
+    DiscordFeed.SCHEMATICS: "Schematics (salon forum)",
 }
 
 _STATUS_LABELS = {
@@ -253,6 +256,90 @@ def offer_published(
     )
 
 
+def _schematic_thread(schematic: Schematic) -> dict[str, Any]:
+    """The forum post of a schematic: opened by its first news, then reused."""
+    return {
+        "key": f"schematic:{schematic.schematic_id}",
+        "name": _cut(schematic.title, 100),
+    }
+
+
+def _size(version: SchematicVersion) -> str:
+    return f"{version.size_x} × {version.size_y} × {version.size_z}"
+
+
+def schematic_published(
+    db: Session, schematic: Schematic, author: User
+) -> Optional[DiscordOutbox]:
+    """A new schematic: a new post in the forum (the caller flushed it)."""
+    version = schematic.versions[0] if schematic.versions else None
+    tags = ", ".join(sorted(t.tag for t in schematic.tags))
+    fields = []
+    if version is not None:
+        fields += [
+            {"name": "Taille", "value": _size(version)},
+            {"name": "Blocs", "value": str(version.block_count)},
+        ]
+    if tags:
+        fields.append({"name": "Étiquettes", "value": tags})
+    return enqueue(
+        db,
+        DiscordFeed.SCHEMATICS,
+        {
+            "type": "schematic",
+            "title": _cut(schematic.title, TITLE_MAX),
+            "text": _cut(schematic.description or "", TEXT_MAX),
+            "path": f"/schematique/{schematic.schematic_id}",
+            "author": _author(db, author),
+            "fields": fields,
+            "thread": _schematic_thread(schematic),
+        },
+    )
+
+
+def schematic_version_added(
+    db: Session, schematic: Schematic, version: SchematicVersion, author: User
+) -> Optional[DiscordOutbox]:
+    return enqueue(
+        db,
+        DiscordFeed.SCHEMATICS,
+        {
+            "type": "schematic_version",
+            "title": _cut(f"Version {version.number} : {schematic.title}", TITLE_MAX),
+            "text": _cut(version.comment or "", TEXT_MAX),
+            "path": f"/schematique/{schematic.schematic_id}",
+            "author": _author(db, author),
+            "fields": [
+                {"name": "Taille", "value": _size(version)},
+                {"name": "Blocs", "value": str(version.block_count)},
+            ],
+            "thread": _schematic_thread(schematic),
+        },
+    )
+
+
+def schematic_compliant(
+    db: Session, schematic: Schematic, version: SchematicVersion, reviewer: User
+) -> Optional[DiscordOutbox]:
+    """The "conforme aux normes ferroviaires" badge given to a version."""
+    return enqueue(
+        db,
+        DiscordFeed.SCHEMATICS,
+        {
+            "type": "schematic_compliant",
+            "title": _cut(
+                f"✅ Conforme aux normes ferroviaires : {schematic.title} "
+                f"(version {version.number})",
+                TITLE_MAX,
+            ),
+            "text": "",
+            "path": f"/schematique/{schematic.schematic_id}",
+            "author": _author(db, reviewer),
+            "thread": _schematic_thread(schematic),
+        },
+    )
+
+
 def _check_no_test_waiting(db: Session, channel_id: str) -> None:
     """One test message at a time in a channel: the button is not a way to
     flood it while the bot is stopped."""
@@ -291,6 +378,12 @@ def post_test_message(db: Session, feed: DiscordFeed, author: User) -> DiscordOu
             "text": f"Ce salon reçoit : {FEED_LABELS[feed]}.",
             "path": "/",
             "author": _author(db, author),
+            # In a forum: a post of its own, never one of a schematic
+            **(
+                {"thread": {"key": None, "name": "Message de test"}}
+                if feed in FORUM_FEEDS
+                else {}
+            ),
         },
     )
 
@@ -335,7 +428,9 @@ def guild_channels(db: Session) -> list[DiscordGuildChannel]:
     )
 
 
-def _check_postable(db: Session, channel_id: str) -> DiscordGuildChannel:
+def _check_postable(
+    db: Session, channel_id: str, kind: ChannelKind = ChannelKind.TEXT
+) -> DiscordGuildChannel:
     channel = db.get(DiscordGuildChannel, channel_id)
     if channel is None:
         raise HTTPException(
@@ -346,6 +441,15 @@ def _check_postable(db: Session, channel_id: str) -> DiscordGuildChannel:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="The bot is not allowed to post in this channel",
+        )
+    if channel.kind != kind.value:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "This feed needs a forum channel"
+                if kind is ChannelKind.FORUM
+                else "This feed needs a text channel, not a forum"
+            ),
         )
     return channel
 
@@ -359,7 +463,8 @@ def set_feed(
 ) -> DiscordFeedChannel:
     """Point `feed` at a channel the bot has seen (and may post to)."""
     if channel_id is not None:
-        _check_postable(db, channel_id)
+        kind = ChannelKind.FORUM if feed in FORUM_FEEDS else ChannelKind.TEXT
+        _check_postable(db, channel_id, kind)
         taken = (
             db.query(DiscordFactionChannel.faction_id)
             .filter(DiscordFactionChannel.channel_id == channel_id)

@@ -1,13 +1,16 @@
 export type DiscordFeed =
     | "server_announcements"
     | "line_notices"
-    | "public_offers";
+    | "public_offers"
+    | "schematics";
 
 export interface DiscordChannelType {
     channel_id: string;
     name: string;
     category: string | null;
     can_post: boolean;
+    /** A forum takes one post per schematic; the other feeds go to text channels */
+    kind: "text" | "forum";
 }
 
 export interface DiscordFeedType {
