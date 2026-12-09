@@ -230,7 +230,7 @@ backend/documents/maps/
 # Written by the factions on the server: data, not code
 backend/documents/AgeOfSteam/factions/
 backend/documents/AOS/
-# Database dumps taken by deploy.bat / deploy.sh
+# Database dumps taken by scripts/deploy.bat / scripts/deploy.sh
 backend/backups/
 
 # Uploaded schematics (backend/uploads/schematics by default)

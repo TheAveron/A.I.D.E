@@ -1,5 +1,5 @@
 # Production with Docker, for a Linux server. Not used yet: the current
-# server runs Windows with deploy.bat, start.bat and Caddy (see the README).
+# server runs Windows with scripts/deploy.bat, scripts/start.bat and Caddy (see the README).
 #
 #   cp .env.prod.example .env.prod      # then fill it in
 #   docker compose -f compose.prod.yaml --env-file .env.prod up -d --build

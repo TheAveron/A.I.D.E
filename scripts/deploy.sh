@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Déploiement d'A.I.D.E à partir d'une release GitHub.
-# Usage : ./deploy.sh            -> dernière release publiée
-#         ./deploy.sh v1.3.0     -> version précise (rollback inclus)
+# Usage : scripts/deploy.sh            -> dernière release publiée
+#         scripts/deploy.sh v1.3.0     -> version précise (rollback inclus)
 #
 # Tout ce qui peut échouer (version, zip du frontend, venv, sauvegarde de la
 # base) est fait AVANT de toucher au code, à la base ou au site en place : un
@@ -19,7 +19,7 @@ set -euo pipefail
 main() {
 
 REPO="TheAveron/A.I.D.E"
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."   # racine du dépôt
 
 fail() {
   echo "$*" >&2
@@ -41,7 +41,7 @@ else
   TAG="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" \
     | grep -o '"tag_name": *"[^"]*"' | head -1 | sed -E 's/.*"([^"]+)"$/\1/' || true)"
 fi
-[ -n "$TAG" ] || fail "Impossible de trouver la dernière release : passe la version en argument (ex. ./deploy.sh v1.3.2)."
+[ -n "$TAG" ] || fail "Impossible de trouver la dernière release : passe la version en argument (ex. scripts/deploy.sh v1.3.2)."
 git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null || fail "Le tag $TAG n'existe pas."
 ASSET="AIDE_Front_${TAG#v}.zip"
 echo "Déploiement de $TAG ($ASSET)"

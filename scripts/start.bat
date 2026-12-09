@@ -7,7 +7,8 @@ REM
 REM Caddy est cherche dans l'ordre : service Windows "caddy", variable CADDY
 REM (chemin complet de caddy.exe), PATH, puis C:\caddy\caddy.exe.
 
-cd /d "%~dp0"
+REM Le script est dans scripts\ : tout se fait depuis la racine du depot.
+cd /d "%~dp0.."
 
 REM --- 1. Les prerequis : rien n'est lance s'il en manque un ---
 if not exist backend\.venv\Scripts\activate.bat (
@@ -23,15 +24,15 @@ if not exist backend\app\config\database.ini (
   goto :fail
 )
 if not exist frontend\build\client\index.html (
-  echo frontend\build est introuvable ou incomplet : lance deploy.bat, ou renomme frontend\build.new en frontend\build.
+  echo frontend\build est introuvable ou incomplet : lance scripts\deploy.bat, ou renomme frontend\build.new en frontend\build.
   goto :fail
 )
 if not exist backend\documents\maps (
   echo backend\documents\maps est introuvable : cree le dossier, meme vide.
   goto :fail
 )
-if not exist Caddyfile (
-  echo Caddyfile est introuvable a la racine du depot.
+if not exist scripts\Caddyfile (
+  echo scripts\Caddyfile est introuvable.
   goto :fail
 )
 findstr /i /r /c:"^ENV=production" backend\app\config\.env >nul
@@ -75,10 +76,10 @@ if not errorlevel 1 (
   echo Programme qui l'occupe : netstat -ano ^| findstr :80 donne son PID, tasklist /fi "pid eq PID" son nom.
   goto :fail
 )
-"%CADDY_EXE%" validate --config Caddyfile --adapter caddyfile >nul 2>&1
+"%CADDY_EXE%" validate --config scripts\Caddyfile --adapter caddyfile >nul 2>&1
 if errorlevel 1 (
   echo Le Caddyfile est invalide :
-  "%CADDY_EXE%" validate --config Caddyfile --adapter caddyfile
+  "%CADDY_EXE%" validate --config scripts\Caddyfile --adapter caddyfile
   goto :fail
 )
 echo Demarrage de Caddy dans une nouvelle fenetre...
