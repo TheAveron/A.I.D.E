@@ -193,6 +193,7 @@ def test_route_errors(cenv):
     r = cenv.client.post(
         "/stations", json={"name": "Isolée", "x": 5, "z": 5}, headers=cenv.h("rails")
     )
+    assert r.status_code == 201, r.text
     reply = cenv.run(commands.route_plan, SITE, "Isolée", "Sud")
     assert reply.text.startswith("Aucune ligne")
 
