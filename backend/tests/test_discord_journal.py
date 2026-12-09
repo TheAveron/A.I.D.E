@@ -77,7 +77,7 @@ def test_join_requests_are_never_posted(denv):
 
 
 def test_every_kind_has_a_sentence_and_a_group(denv):
-    for kind in FactionEventKind:
+    for kind in FactionEventKind.__members__.values():
         if kind.value.startswith("join_"):
             continue
         assert crud_discord.journal_group_of(kind.value), kind

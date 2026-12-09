@@ -24,6 +24,7 @@ from ..database import (FACTION_ANNOUNCEMENTS, FORUM_FEEDS, Announcement,
                         FactionEvent, Line, LineNotice, Offer, OutboxStatus,
                         Schematic, SchematicVersion, User)
 from ..database.clock import utcnow
+from ..misc import is_faction_announcer
 
 # Discord allows 4096 characters in the text of an embed: long announcements
 # are cut, the link leads to the whole text
@@ -821,8 +822,6 @@ def set_faction_journal(
         )
     adding = set(groups) - set(row.journal_groups or [])
     if adding:
-        from .announcement import is_faction_announcer
-
         if not is_faction_announcer(user, faction.faction_id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
