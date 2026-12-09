@@ -5,10 +5,11 @@ import pytest
 from discord import app_commands
 from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
+from app import discord_commands as commands
 from app.api import offer
 from app.database import (DiscordAccount, DiscordFeedChannel, DiscordOutbox,
                           Offer, Role, User)
-from bot import commands, slash
+from bot import slash
 
 SITE = "https://aide.example"
 ALICE, NEWBIE, RORY = 801, 802, 803
@@ -131,6 +132,6 @@ def test_refusals(oenv, who, draft, refusal):
 def test_the_command_is_registered():
     client = discord.Client(intents=discord.Intents.none())
     tree = app_commands.CommandTree(client)
-    slash.SlashCommands(tree, lambda: None, SITE, 123)
+    slash.SlashCommands(tree, None, SITE, 123)
     names = {c.name for c in tree.get_commands(guild=discord.Object(id=123))}
     assert "offre" in names

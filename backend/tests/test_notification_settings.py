@@ -7,12 +7,12 @@ import pytest
 from test_bot import SITE, FakeChannel, _row
 from test_hardening import env  # noqa: F401  (pytest fixture)
 
+from app import discord_commands as commands
 from app.api import notifications
 from app.crud import discord as crud_discord
 from app.crud import notification_settings as crud_settings
 from app.crud.notification import notify
 from app.database import DiscordAccount, DiscordOutbox
-from bot import commands
 from bot.client import Courier
 
 ALICE_DISCORD = "100000000000000501"

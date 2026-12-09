@@ -3,11 +3,11 @@
 import pytest
 from test_hardening import env  # noqa: F401  (pytest fixture)
 
+from app import discord_commands as commands
 from app.api import offer
 from app.crud import notification_settings as crud_settings
 from app.crud.offer_watch import MAX_WATCHES_PER_USER
 from app.database import Currency, DiscordAccount, Notification, OfferWatch
-from bot import commands
 
 SITE = "https://aide.example"
 ALICE, NEWBIE, STRANGER = 601, 602, 699
