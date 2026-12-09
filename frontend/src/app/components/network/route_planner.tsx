@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { usePublicGet } from "../../hooks/network/map";
 import type { LineType, RouteType } from "../../types/trains";
@@ -12,10 +12,17 @@ function plural(n: number, one: string, many: string) {
     return `${n} ${n > 1 ? many : one}`;
 }
 
+/** A station id from the address, or nothing. */
+function stationParam(value: string | null): string {
+    return value && /^\d{1,9}$/.test(value) ? value : "";
+}
+
 /** Departure and arrival pickers, and the best way between the two stations. */
 export default function RoutePlanner({ lines }: { lines: LineType[] }) {
-    const [from, setFrom] = useState("");
-    const [to, setTo] = useState("");
+    // ?de=<station>&a=<station>: a route shared from Discord (/itineraire)
+    const [params] = useSearchParams();
+    const [from, setFrom] = useState(() => stationParam(params.get("de")));
+    const [to, setTo] = useState(() => stationParam(params.get("a")));
 
     // Only stations served by a line can be reached
     const stations = useMemo(() => {
