@@ -10,7 +10,7 @@ import { useMe } from "../../hooks/users/me";
 
 /** The account's settings: public profile, preferences, security, faction. */
 export default function SettingsPage() {
-    const { user, loading, error, refresh } = useMe();
+    const { user, error, refresh } = useMe();
 
     if (error) {
         return (
@@ -19,7 +19,9 @@ export default function SettingsPage() {
             </div>
         );
     }
-    if (loading || !user) {
+    // Not on a refresh after saving: the cards would be remounted and lose
+    // their confirmation message
+    if (!user) {
         return (
             <div className="information-container">
                 <p>Chargement...</p>
@@ -34,14 +36,20 @@ export default function SettingsPage() {
                 title="Paramètres"
                 description="Votre profil public, vos préférences et la sécurité du compte."
             />
-            <ProfileEditor user={user} onSaved={refresh} />
-            <PreferencesPanel />
-            <NotificationSettingsPanel />
-            {/* Created with Discord: the first password is set below, with Discord */}
-            {user.has_password !== false && <ChangePassword />}
-            <DiscordAccount />
-            <LogoutAll />
-            <LeaveFactionButton />
+            {/* Two columns: the account on the left, the long list of
+                notifications on the right (one column on a phone) */}
+            <div className="settings-column">
+                <ProfileEditor user={user} onSaved={refresh} />
+                <PreferencesPanel />
+                {/* Created with Discord: the first password is set below, with Discord */}
+                {user.has_password !== false && <ChangePassword />}
+                <DiscordAccount />
+                <LogoutAll />
+                <LeaveFactionButton />
+            </div>
+            <div className="settings-column">
+                <NotificationSettingsPanel />
+            </div>
         </div>
     );
 }
