@@ -10,7 +10,7 @@ import { useMe } from "../../hooks/users/me";
 
 /** The account's settings: public profile, preferences, security, faction. */
 export default function SettingsPage() {
-    const { user, loading, error, refresh } = useMe();
+    const { user, error, refresh } = useMe();
 
     if (error) {
         return (
@@ -19,7 +19,9 @@ export default function SettingsPage() {
             </div>
         );
     }
-    if (loading || !user) {
+    // Not on a refresh after saving: the cards would be remounted and lose
+    // their confirmation message
+    if (!user) {
         return (
             <div className="information-container">
                 <p>Chargement...</p>
