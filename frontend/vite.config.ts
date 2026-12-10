@@ -1,10 +1,16 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { reactRouter } from "@react-router/dev/vite";
 
 const publicDir = fileURLToPath(new URL("./public", import.meta.url));
+
+// Release number shown in the footer, read from package.json at build time
+// (kept in step with backend/main.py by each version PR).
+const appVersion: string = JSON.parse(
+    readFileSync(new URL("./package.json", import.meta.url), "utf-8"),
+).version;
 
 // The site and the API share the origin (no /api prefix). In production the
 // backend tells them apart; in development the Vite server does the same
@@ -30,6 +36,9 @@ function servedByVite(req: IncomingMessage): boolean {
 export default defineConfig(({ command, isPreview }) => ({
     base: "/",
     plugins: [reactRouter()],
+    define: {
+        __APP_VERSION__: JSON.stringify(appVersion),
+    },
     // Dev server only: the build (whose SPA prerender makes requests) and
     // `vite preview` must not reach the backend.
     server:
