@@ -34,14 +34,20 @@ export default function SettingsPage() {
                 title="Paramètres"
                 description="Votre profil public, vos préférences et la sécurité du compte."
             />
-            <ProfileEditor user={user} onSaved={refresh} />
-            <PreferencesPanel />
-            <NotificationSettingsPanel />
-            {/* Created with Discord: the first password is set below, with Discord */}
-            {user.has_password !== false && <ChangePassword />}
-            <DiscordAccount />
-            <LogoutAll />
-            <LeaveFactionButton />
+            {/* Two columns: the account on the left, the long list of
+                notifications on the right (one column on a phone) */}
+            <div className="settings-column">
+                <ProfileEditor user={user} onSaved={refresh} />
+                <PreferencesPanel />
+                {/* Created with Discord: the first password is set below, with Discord */}
+                {user.has_password !== false && <ChangePassword />}
+                <DiscordAccount />
+                <LogoutAll />
+                <LeaveFactionButton />
+            </div>
+            <div className="settings-column">
+                <NotificationSettingsPanel />
+            </div>
         </div>
     );
 }
