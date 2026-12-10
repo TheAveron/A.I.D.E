@@ -30,7 +30,7 @@ export default function NotificationSettingsPanel() {
                         <code>/notification</code> du serveur Discord fait la
                         même chose.
                         {!linked &&
-                            " Les messages privés demandent un compte Discord lié (plus bas)."}
+                            " Les messages privés demandent un compte Discord lié (carte « Compte Discord »)."}
                     </p>
                     {saveError && <p role="alert">{saveError}</p>}
                     {[...groups].map(([group, rows]) => (
@@ -69,32 +69,47 @@ export default function NotificationSettingsPanel() {
                                                         />
                                                     </td>
                                                     <td>
-                                                        <input
-                                                            type="checkbox"
-                                                            aria-label={`${row.label} : en message privé Discord`}
-                                                            checked={
-                                                                row.discord
-                                                            }
-                                                            disabled={
-                                                                busy !== null ||
-                                                                (!linked &&
-                                                                    !row.discord)
-                                                            }
-                                                            onChange={(e) =>
-                                                                void change(
-                                                                    row.kind,
-                                                                    "discord",
-                                                                    e.target
-                                                                        .checked,
-                                                                )
-                                                            }
-                                                        />
+                                                        {linked ||
+                                                        row.discord ? (
+                                                            <input
+                                                                type="checkbox"
+                                                                aria-label={`${row.label} : en message privé Discord`}
+                                                                checked={
+                                                                    row.discord
+                                                                }
+                                                                disabled={
+                                                                    busy !==
+                                                                    null
+                                                                }
+                                                                onChange={(e) =>
+                                                                    void change(
+                                                                        row.kind,
+                                                                        "discord",
+                                                                        e.target
+                                                                            .checked,
+                                                                    )
+                                                                }
+                                                            />
+                                                        ) : (
+                                                            <span
+                                                                className="notification-fixed"
+                                                                role="img"
+                                                                aria-label="Compte Discord non lié"
+                                                                title="Compte Discord non lié"
+                                                            >
+                                                                —
+                                                            </span>
+                                                        )}
                                                     </td>
                                                 </>
                                             ) : (
                                                 <>
-                                                    <td>Toujours</td>
-                                                    <td>Jamais</td>
+                                                    <td className="notification-fixed">
+                                                        Toujours
+                                                    </td>
+                                                    <td className="notification-fixed">
+                                                        Jamais
+                                                    </td>
                                                 </>
                                             )}
                                         </tr>

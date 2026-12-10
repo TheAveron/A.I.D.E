@@ -120,25 +120,65 @@ td [role="alert"] {
     border-radius: var(--radius-md);
 }
 
-/* Account settings: one small table per group of notifications */
+/* Account settings: one small table per group of notifications. A row label
+   is a <th scope="row"> for screen readers, but it must look like a plain
+   cell: no header background, no green rule under each row. */
 .notification-settings .table-container {
     max-height: none;
-    margin-bottom: 1rem;
 }
 
 .notification-settings caption {
-    padding: 0.5rem 0.75rem;
+    padding: 0.75rem 1rem;
     font-weight: 600;
     text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+.notification-settings thead th {
+    padding-block: 0.6rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    border-bottom: 1px solid var(--border);
 }
 
 .notification-settings tbody th {
+    background: none;
+    color: var(--text);
+    font-size: 0.9rem;
     font-weight: normal;
     text-align: left;
     white-space: normal;
+    border-bottom: 1px solid var(--border);
 }
 
+.notification-settings tbody tr:last-child th {
+    border-bottom: 0;
+}
+
+.notification-settings tbody tr:hover th {
+    background-color: var(--hover);
+}
+
+.notification-settings th:not(:first-child),
 .notification-settings td {
-    width: 7.5rem;
+    width: 6.5rem;
     text-align: center;
+}
+
+/* "Toujours", "Jamais", or "-" when Discord is not linked */
+.notification-settings .notification-fixed {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+@media only screen and (max-width: 600px) {
+    .notification-settings th,
+    .notification-settings td {
+        padding: 0.6rem 0.5rem;
+    }
+
+    .notification-settings th:not(:first-child),
+    .notification-settings td {
+        width: 4.5rem;
+    }
 }
