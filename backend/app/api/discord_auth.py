@@ -47,6 +47,7 @@ from ..core import create_user_token, discord_oauth, get_current_user, settings
 from ..core.logger import setup_logger
 from ..core.ratelimit import LoginLimiter
 from ..core.security import ALGORITHM, hash_password, verify_password
+from ..crud import discord_ghost
 from ..crud.notification import notify
 from ..crud.user import username_taken
 from ..database import DiscordAccount, DiscordAuthCode, User, get_db
@@ -432,6 +433,8 @@ def signup(
                 last_login_at=utcnow(),
             )
         )
+        # What they published from Discord before having an account
+        discord_ghost.adopt(db, user, discord_id)
         db.commit()
     except IntegrityError:
         # The name, or the Discord account, taken meanwhile
@@ -522,6 +525,7 @@ def callback(
                 discord_username=account.username,
             )
         )
+        discord_ghost.adopt(db, user, account.discord_id)
         notify(
             db,
             user.user_id,

@@ -103,6 +103,8 @@ class VersionOut(BaseModel):
     comment: Optional[str] = None
     uploaded_by_user_id: Optional[int] = None
     uploaded_by_name: Optional[str] = None
+    # Uploaded from Discord by someone without an account (yet)
+    uploaded_by_discord_only: bool = False
     uploaded_at: UTCDatetime
     compliant: bool
     compliant_at: Optional[UTCDatetime] = None
@@ -116,6 +118,10 @@ class SchematicSummary(BaseModel):
     tags: list[str]
     author_user_id: Optional[int] = None
     author_name: Optional[str] = None
+    # The author is someone of the Discord server without an account (yet)
+    author_discord_only: bool = False
+    origin: str = "site"  # or "discord": published in the Discord forum
+    hidden: bool = False  # its forum post was deleted (seen by admins only)
     has_preview: bool
     created_at: UTCDatetime
     updated_at: UTCDatetime
@@ -127,6 +133,9 @@ class SchematicOut(SchematicSummary):
     description: Optional[str] = None
     versions: list[VersionOut]
     can_edit: bool  # the viewer is the author or an admin
+    # Title, description, tags: false when they change on Discord
+    can_edit_text: bool = True
+    discord_url: Optional[str] = None  # its forum post
     can_review: bool  # the viewer may grant the "compliant" badge
 
 

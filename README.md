@@ -486,8 +486,8 @@ L'API interne n'est jamais accessible d'Internet : le backend ne la sert qu'aux 
 ### Créer l'application Discord (une seule fois)
 
 1. Sur le [portail développeur Discord](https://discord.com/developers/applications), **New Application**.
-2. Onglet **Bot** : **Reset Token** et copiez le jeton. Désactivez **Public Bot** (vous seul pouvez l'inviter). Laissez les trois *Privileged Gateway Intents* désactivés : le bot n'en a pas besoin.
-3. Onglet **OAuth2 > URL Generator** : portées `bot` et `applications.commands`, permissions **View Channels**, **Send Messages**, **Send Messages in Threads** (fils des salons forum), **Embed Links** et **Manage Events** (événements du serveur), rien d'autre (surtout pas *Administrator*). Ouvrez l'adresse générée pour inviter le bot sur le serveur.
+2. Onglet **Bot** : **Reset Token** et copiez le jeton. Désactivez **Public Bot** (vous seul pouvez l'inviter). Laissez les *Privileged Gateway Intents* désactivés, sauf **Message Content Intent** si vous activez la reprise du forum des schematics (voir [Forum des schematics](#forum-des-schematics)).
+3. Onglet **OAuth2 > URL Generator** : portées `bot` et `applications.commands`, permissions **View Channels**, **Send Messages**, **Send Messages in Threads** (fils des salons forum), **Embed Links**, **Read Message History** (forum des schematics) et **Manage Events** (événements du serveur), rien d'autre (surtout pas *Administrator*). Ouvrez l'adresse générée pour inviter le bot sur le serveur.
 4. Sur Discord, mode développeur activé (Paramètres > Avancés) : clic droit sur le serveur > **Copier l'identifiant du serveur**.
 
 ### Configurer et lancer
@@ -504,6 +504,9 @@ AIDE_SITE_URL=https://cubecrusader.serveminecraft.net
 # Facultatif : adresse du backend vue par le bot (par défaut
 # http://127.0.0.1:8000 ; Docker : http://backend:8000, déjà réglé)
 # AIDE_API_URL=http://127.0.0.1:8000
+# Facultatif : reprendre sur le site les posts du forum des schematics
+# (cochez d'abord « Message Content Intent », voir ci-dessous)
+DISCORD_FORUM_IMPORT=0
 ```
 
 Tant que `backend/bot/.env` n'existe pas, le bot lit ses réglages (et seulement ceux-là) dans `backend/app/config/.env`, et le signale dans son journal. Pour séparer : déplacez `DISCORD_BOT_TOKEN`, `AIDE_BOT_API_KEY` et `DISCORD_ALERT_CHANNEL_ID` dans `backend/bot/.env`, copiez-y `DISCORD_GUILD_ID` et `AIDE_SITE_URL` (le site s'en sert aussi), puis relancez le bot.
@@ -523,6 +526,22 @@ Le **tableau d'état du réseau** est un seul message que le bot modifie (toutes
 Les **événements** de la page `/evenements` (ceux du serveur, créés par les admins, et ceux des factions, créés par leur chef ou un rôle qui écrit les annonces) sont annoncés dans le salon « Événements » : à la création, à l'annulation, et un rappel une heure avant le début. Tant que ce salon est choisi, le bot crée aussi un **événement Discord** pour chacun, que les membres peuvent marquer « intéressé » : il est modifié quand l'événement change sur le site et supprimé s'il est annulé. Sans la permission **Manage Events**, les messages partent quand même et le journal du bot le signale une fois.
 
 **Le site ne répond plus** : le bot dépend du site. S'il ne lui répond plus pendant une minute et demie, le bot le dit dans le salon « Alertes : le site ne répond plus / de nouveau » de l'onglet Discord (ou, s'il n'est pas choisi, dans le salon `DISCORD_ALERT_CHANNEL_ID` de ses réglages), puis il prévient quand le site répond de nouveau, avec la durée de la panne. Pendant la panne, les publications attendent dans la file. Au plus une alerte toutes les 10 minutes, même si le site tombe et revient sans cesse. Choisissez un salon lu par l'équipe.
+
+### Forum des schematics
+
+Le forum des schematics est le lieu principal de publication : le site le reproduit. Avec `DISCORD_FORUM_IMPORT=1` et le forum choisi pour « Schematics (salon forum) » dans l'onglet Discord :
+
+- un post qui contient un fichier `.nbt` devient un schematic de la galerie : titre du post, premier message comme description, tags du forum (ceux qui sont des tags valides du site), première image comme aperçu. Un post ouvert sans fichier le devient quand son auteur y envoie le `.nbt` ; le bot le lui rappelle ;
+- un nouveau `.nbt` envoyé par l'auteur dans son post devient une nouvelle version, avec le texte du message comme note. Celui de quelqu'un d'autre est refusé ;
+- changer le titre, les tags ou le premier message du post change le schematic. Sur le site, ces champs sont alors en lecture seule (le bot ne peut pas modifier le message d'un joueur) ; les versions, l'aperçu et le badge restent gérés sur le site ;
+- supprimer le post sur Discord **masque** le schematic : seuls les admins le voient (case « Masqués » de la galerie) et peuvent le rendre visible ;
+- les autres réponses restent sur Discord : le bot n'envoie au site que les messages qui contiennent un `.nbt`, et le site affiche un lien vers la discussion.
+
+Le bot répond dans le post (lien vers le site, ou raison d'un refus : fichier illisible, plus de 5 Mo, pas l'auteur). Les fichiers sont vérifiés par le site comme un envoi depuis la galerie.
+
+**Auteurs sans compte** : quelqu'un qui publie sans compte sur le site est enregistré comme « fantôme » : son identifiant et son nom Discord, rien d'autre, et seulement quand un schematic ou une version est repris. Dès qu'il crée son compte avec Discord ou lie Discord à son compte, ses schematics lui sont rattachés et le fantôme est effacé. Il l'est aussi quand ses schematics sont tous supprimés.
+
+**Mise en place** : portail développeur > **Bot** > cochez **Message Content Intent** (pas de vérification de Discord tant que le bot est sur moins de 100 serveurs), puis `DISCORD_FORUM_IMPORT=1` et relancez le bot. Sans la case cochée, Discord refuse la connexion du bot. Sur Discord, ne laissez au bot l'accès en lecture qu'aux salons où il publie : il ne lit les messages que du forum des schematics, mais l'intent lui donne le texte de tous les salons qu'il voit.
 
 ### Commandes
 

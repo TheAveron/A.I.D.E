@@ -113,7 +113,10 @@ def search(db: Session, text: str, viewer: Optional[User]) -> SearchOut:
         schematics = [
             SearchHit(title=s.title, link=f"/schematique/{s.schematic_id}")
             for s in db.query(Schematic)
-            .filter(Schematic.title.ilike(pattern, escape="\\"))
+            .filter(
+                Schematic.title.ilike(pattern, escape="\\"),
+                Schematic.hidden_at.is_(None),
+            )
             .order_by(Schematic.updated_at.desc(), Schematic.schematic_id.desc())
             .limit(PER_GROUP)
             .all()

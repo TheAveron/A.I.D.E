@@ -22,13 +22,14 @@ from sqlalchemy.orm import Session
 
 from ..core.nbt import NbtError, StructureInfo, read_structure
 from ..core.settings import SCHEMATICS_DIR
-from ..database import (GlobalRoleName, Schematic, SchematicTag,
+from ..database import (DiscordBotStatus, DiscordGhost, DiscordThread,
+                        GlobalRoleName, Schematic, SchematicTag,
                         SchematicVersion, User)
 from ..database.clock import utcnow
 from ..schemas.schematic import (MaterialCount, SchematicOut, SchematicSummary,
                                  VersionOut, clean_comment, clean_description,
                                  clean_tags, clean_title)
-from . import discord
+from . import discord, discord_ghost
 
 logger = logging.getLogger("aide")
 
@@ -36,6 +37,8 @@ STORAGE_DIR: Path = SCHEMATICS_DIR
 MAX_NBT_BYTES = 5 * 1024 * 1024
 MAX_PREVIEW_BYTES = 2 * 1024 * 1024
 MAX_VERSIONS = 100
+ORIGIN_SITE = "site"
+ORIGIN_DISCORD = "discord"
 _CHUNK = 64 * 1024
 _STORED_NAME = re.compile(r"^[0-9a-f]{32}\.(nbt|png|jpg|webp)$")
 
@@ -68,6 +71,21 @@ def can_edit(user: User, schematic: Schematic) -> bool:
         schematic.author_user_id is not None
         and schematic.author_user_id == user.user_id
     )
+
+
+def can_edit_text(schematic: Schematic) -> bool:
+    """Title, description and tags change where the schematic was published:
+    on Discord, its post is the original (the bot cannot edit a player's
+    message, so a change made on the site would not reach it)."""
+    return schematic.origin != ORIGIN_DISCORD
+
+
+def check_can_edit_text(schematic: Schematic) -> None:
+    if not can_edit_text(schematic):
+        raise _error(
+            status.HTTP_409_CONFLICT,
+            "This schematic was published on Discord: change it on its forum post",
+        )
 
 
 def is_override(user: User, schematic: Schematic) -> bool:
@@ -188,9 +206,14 @@ def _commit(db: Session, written: list[str]) -> None:
 # ------------------------------------------------------------------ reads
 
 
-def get_schematic(db: Session, schematic_id: int) -> Schematic:
+def get_schematic(
+    db: Session, schematic_id: int, viewer: Optional[User] = None
+) -> Schematic:
+    """A schematic; a hidden one only for an admin (with `viewer`)."""
     schematic = db.get(Schematic, schematic_id)
-    if schematic is None:
+    if schematic is None or (
+        viewer is not None and schematic.hidden_at is not None and not viewer.is_admin
+    ):
         raise _error(status.HTTP_404_NOT_FOUND, "Schematic not found")
     return schematic
 
@@ -211,8 +234,12 @@ def list_schematics(
     compliant: Optional[bool],
     skip: int,
     limit: int,
+    hidden: bool = False,
 ) -> list[Schematic]:
-    query = db.query(Schematic)
+    """`hidden`: only the hidden ones (for admins) instead of the others."""
+    query = db.query(Schematic).filter(
+        Schematic.hidden_at.isnot(None) if hidden else Schematic.hidden_at.is_(None)
+    )
     for tag in tags:  # every tag asked for
         query = query.filter(Schematic.tags.any(SchematicTag.tag == tag))
     if search:
@@ -248,6 +275,8 @@ def tag_counts(db: Session, limit: int = 200) -> list[tuple[str, int]]:
     count = func.count(SchematicTag.schematic_id)
     rows = (
         db.query(SchematicTag.tag, count)
+        .join(Schematic, Schematic.schematic_id == SchematicTag.schematic_id)
+        .filter(Schematic.hidden_at.is_(None))
         .group_by(SchematicTag.tag)
         .order_by(count.desc(), SchematicTag.tag)
         .limit(limit)
@@ -291,13 +320,15 @@ def materials(db: Session, version: SchematicVersion) -> list[MaterialCount]:
 
 def _new_version(
     schematic: Schematic,
-    user: User,
+    user: Optional[User],
     number: int,
     data: bytes,
     filename: Optional[str],
     info: StructureInfo,
     comment: Optional[str],
     written: list[str],
+    ghost: Optional[DiscordGhost] = None,
+    discord_message_id: Optional[str] = None,
 ) -> SchematicVersion:
     stored = _store(data, ".nbt")
     written.append(stored)
@@ -315,7 +346,9 @@ def _new_version(
         data_version=info.data_version,
         materials=info.materials,
         comment=comment,
-        uploaded_by_user_id=user.user_id,
+        uploaded_by_user_id=user.user_id if user else None,
+        uploaded_by_ghost_id=ghost.ghost_id if ghost else None,
+        discord_message_id=discord_message_id,
     )
 
 
@@ -326,7 +359,7 @@ def _set_tags(schematic: Schematic, tags: list[str]) -> None:
 
 def create_schematic(
     db: Session,
-    user: User,
+    user: Optional[User],
     *,
     title: str,
     description: Optional[str],
@@ -334,25 +367,56 @@ def create_schematic(
     data: bytes,
     filename: Optional[str],
     preview: Optional[tuple[bytes, str, str]],
+    ghost: Optional[DiscordGhost] = None,
+    discord_post: Optional[tuple[str, str, str]] = None,
 ) -> Schematic:
-    """`preview`: (bytes, extension, media type), already checked."""
+    """`preview`: (bytes, extension, media type), already checked.
+
+    From the Discord forum (`discord_post`: forum, post and message ids),
+    the author is `user` (their linked account) or `ghost`; the post is
+    already on Discord, so nothing is posted there.
+    """
     info = check_structure(filename, data)
     schematic = Schematic(
         title=_valid(clean_title, title),
         description=_valid(clean_description, description),
-        author_user_id=user.user_id,
+        author_user_id=user.user_id if user else None,
+        author_ghost_id=ghost.ghost_id if ghost else None,
+        origin=ORIGIN_DISCORD if discord_post else ORIGIN_SITE,
     )
     _set_tags(schematic, _valid(clean_tags, tags))
     written: list[str] = []
     try:
-        _new_version(schematic, user, 1, data, filename, info, None, written)
+        _new_version(
+            schematic,
+            user,
+            1,
+            data,
+            filename,
+            info,
+            None,
+            written,
+            ghost=ghost,
+            discord_message_id=discord_post[2] if discord_post else None,
+        )
         if preview:
             schematic.preview_file = _store(preview[0], preview[1])
             schematic.preview_type = preview[2]
             written.append(schematic.preview_file)
         db.add(schematic)
         db.flush()  # its id, for the Discord post
-        discord.schematic_published(db, schematic, user)
+        key = discord.schematic_thread_key(schematic)
+        if discord_post:
+            # Its news (a new version from the site, the badge) go there
+            db.add(
+                DiscordThread(
+                    thread_key=key,
+                    channel_id=discord_post[0],
+                    thread_id=discord_post[1],
+                )
+            )
+        elif user is not None:
+            discord.schematic_published(db, schematic, user)
     except Exception:
         _remove(written)
         raise
@@ -363,13 +427,17 @@ def create_schematic(
 
 def add_version(
     db: Session,
-    user: User,
+    user: Optional[User],
     schematic: Schematic,
     *,
     data: bytes,
     filename: Optional[str],
     comment: Optional[str],
+    ghost: Optional[DiscordGhost] = None,
+    discord_message_id: Optional[str] = None,
 ) -> SchematicVersion:
+    """A new file. From Discord (`discord_message_id`), it is already in
+    the post: nothing is posted there."""
     info = check_structure(filename, data)
     if len(schematic.versions) >= MAX_VERSIONS:
         raise _error(
@@ -387,10 +455,13 @@ def add_version(
         info,
         _valid(clean_comment, comment),
         written,
+        ghost=ghost,
+        discord_message_id=discord_message_id,
     )
     db.add(version)
     schematic.updated_at = utcnow()
-    discord.schematic_version_added(db, schematic, version, user)
+    if discord_message_id is None and user is not None:
+        discord.schematic_version_added(db, schematic, version, user)
     _commit(db, written)
     db.refresh(schematic)
     return version
@@ -447,9 +518,20 @@ def set_compliant(
     return version
 
 
+def set_hidden(db: Session, schematic: Schematic, hidden: bool) -> None:
+    """Hide (its forum post was deleted on Discord) or show again. The
+    caller commits."""
+    schematic.hidden_at = utcnow() if hidden else None
+
+
 def delete_schematic(db: Session, schematic: Schematic) -> None:
     files = [v.file_name for v in schematic.versions] + [schematic.preview_file]
+    db.query(DiscordThread).filter(
+        DiscordThread.thread_key == discord.schematic_thread_key(schematic)
+    ).delete(synchronize_session=False)
     db.delete(schematic)
+    db.flush()
+    discord_ghost.purge_unused(db)
     _commit(db, [])
     _remove(files)
 
@@ -470,7 +552,16 @@ def version_out(version: SchematicVersion) -> VersionOut:
         data_version=version.data_version,
         comment=version.comment,
         uploaded_by_user_id=version.uploaded_by_user_id,
-        uploaded_by_name=version.uploaded_by.username if version.uploaded_by else None,
+        uploaded_by_name=(
+            version.uploaded_by.username
+            if version.uploaded_by
+            else (
+                version.uploaded_by_ghost.discord_username
+                if version.uploaded_by_ghost
+                else None
+            )
+        ),
+        uploaded_by_discord_only=version.uploaded_by_ghost is not None,
         uploaded_at=version.uploaded_at,
         compliant=version.compliant,
         compliant_at=version.compliant_at,
@@ -484,7 +575,19 @@ def _summary_fields(schematic: Schematic) -> dict:
         title=schematic.title,
         tags=schematic.tag_names,
         author_user_id=schematic.author_user_id,
-        author_name=schematic.author.username if schematic.author else None,
+        author_name=(
+            schematic.author.username
+            if schematic.author
+            else (
+                schematic.author_ghost.discord_username
+                if schematic.author_ghost
+                else None
+            )
+        ),
+        # Someone of the Discord server without an account (yet)
+        author_discord_only=schematic.author_ghost is not None,
+        origin=schematic.origin,
+        hidden=schematic.hidden_at is not None,
         has_preview=schematic.preview_file is not None,
         created_at=schematic.created_at,
         updated_at=schematic.updated_at,
@@ -497,13 +600,24 @@ def summary(schematic: Schematic) -> SchematicSummary:
     return SchematicSummary(**_summary_fields(schematic))
 
 
-def detail(schematic: Schematic, viewer: User) -> SchematicOut:
+def discord_url(db: Session, schematic: Schematic) -> Optional[str]:
+    """The address of its forum post on Discord, when there is one."""
+    thread = db.get(DiscordThread, discord.schematic_thread_key(schematic))
+    status_row = db.get(DiscordBotStatus, 1)
+    if thread is None or status_row is None or not status_row.guild_id:
+        return None
+    return f"https://discord.com/channels/{status_row.guild_id}/{thread.thread_id}"
+
+
+def detail(db: Session, schematic: Schematic, viewer: User) -> SchematicOut:
     return SchematicOut(
         **_summary_fields(schematic),
         description=schematic.description,
         versions=[version_out(v) for v in reversed(schematic.versions)],
         can_edit=can_edit(viewer, schematic),
+        can_edit_text=can_edit_text(schematic),
         can_review=can_review(viewer),
+        discord_url=discord_url(db, schematic),
     )
 
 
