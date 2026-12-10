@@ -128,6 +128,8 @@ class SchematicOut(SchematicSummary):
     versions: list[VersionOut]
     can_edit: bool  # the viewer is the author or an admin
     can_review: bool  # the viewer may grant the "compliant" badge
+    # Its post in the schematics forum of the Discord server, if any
+    discord_thread_url: Optional[str] = None
 
 
 class MaterialCount(BaseModel):

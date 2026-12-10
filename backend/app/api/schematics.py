@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..core import get_current_user
 from ..crud import audit
+from ..crud import discord as discord_crud
 from ..crud import schematic as crud
 from ..database import User, get_db
 from ..schemas import (ComplianceUpdate, MaterialCount, SchematicOut,
@@ -85,7 +86,9 @@ def read_schematic(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return crud.detail(crud.get_schematic(db, schematic_id), current_user)
+    out = crud.detail(crud.get_schematic(db, schematic_id), current_user)
+    out.discord_thread_url = discord_crud.thread_url(db, f"schematic:{schematic_id}")
+    return out
 
 
 @router.post("", response_model=SchematicOut, status_code=status.HTTP_201_CREATED)

@@ -42,10 +42,12 @@ RUN chmod 755 /usr/local/bin/aide-backend-entrypoint \
                 /srv/backend/documents/AgeOfSteam/factions \
                 /srv/backend/logs \
                 /srv/data/schematics \
+                /srv/data/previews \
                 /srv/backups \
     && chown aide:aide /srv/backend/documents/AgeOfSteam/factions \
                        /srv/backend/logs \
                        /srv/data/schematics \
+                       /srv/data/previews \
                        /srv/backups
 
 USER aide

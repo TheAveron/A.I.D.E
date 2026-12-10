@@ -132,6 +132,16 @@ export default function SchematicPage() {
                                 Télécharger ({formatBytes(current.size_bytes)})
                             </button>
                         )}
+                        {schematic.discord_thread_url && (
+                            <a
+                                className="button"
+                                href={schematic.discord_thread_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                Voir la discussion sur Discord
+                            </a>
+                        )}
                     </div>
                 </div>
 
