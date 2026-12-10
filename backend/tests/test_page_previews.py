@@ -114,7 +114,10 @@ def test_an_image_is_made_once_and_kept(maps, monkeypatch):
     assert url and url.startswith("/apercus/carte/") and url.endswith(".webp")
     name = url.rsplit("/", 1)[1][:-5]
     path = map_image.stored_image(name)
-    assert path is not None and Image.open(path).size == (1200, 630)
+    assert path is not None
+    with Image.open(path) as image:
+        size = image.size
+    assert size == (1200, 630)
 
     # The map changes: the image of this link does not
     def no_render(*args):

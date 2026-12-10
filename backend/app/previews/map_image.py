@@ -131,7 +131,6 @@ def _pin() -> tuple[Image.Image, tuple[int, int]]:
     scale = 4
     width, height = 44, 60
     big = Image.new("RGBA", (width * scale, height * scale), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(big)
     cx = width * scale // 2
     radius = 17 * scale
     top = 3 * scale
@@ -229,7 +228,8 @@ class _Budget:
                         if entry.is_file():
                             total += entry.stat().st_size
             except OSError:
-                pass
+                # No folder yet: nothing made
+                total = 0
             self._used = total
         return self._used
 
@@ -271,8 +271,14 @@ def stored_image(name: str) -> Path | None:
     """The file of an image already made, or None (never made here)."""
     if not _NAME.match(name):
         return None
-    path = images_dir() / f"{name}.webp"
-    return path if path.is_file() else None
+    root = os.path.realpath(images_dir())
+    candidate = os.path.realpath(os.path.join(root, f"{name}.webp"))
+    # Containment checked before the file system is asked about the path
+    # (CodeQL's py/path-injection recognises this realpath + startswith
+    # pattern as the sanitiser; the name is already 32 hex digits)
+    if not candidate.startswith(root + os.sep):
+        return None
+    return Path(candidate) if os.path.isfile(candidate) else None
 
 
 def image_url(
