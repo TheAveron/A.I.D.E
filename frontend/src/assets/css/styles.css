@@ -37,6 +37,7 @@
 @import "./layout/header.css";
 @import "./layout/grid.css";
 @import "./layout/section-tabs.css";
+@import "./layout/footer.css";
 
 /* page-specific */
 @import "./components/route-planner.css";
