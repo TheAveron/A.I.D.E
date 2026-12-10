@@ -8,7 +8,7 @@ A.I.D.E est une application web full-stack qui gère l'économie virtuelle d'un 
 
 - **Backend** : FastAPI + PostgreSQL (SQLAlchemy 2.1 avec le pilote psycopg 3, Alembic, authentification JWT)
 - **Frontend** : React 19 + TypeScript 6, React Router 8 (mode SPA) et Vite 8
-- **Déploiement** : le backend sert lui-même le frontend compilé, les cartes et la documentation, derrière Caddy (HTTPS). Deux façons de l'installer : sous Windows, la release GitHub installée par `scripts/deploy.bat` (installation actuelle) ; sous Linux, Docker avec `compose.prod.yaml` (prêt, pas encore utilisé)
+- **Déploiement** : le backend sert lui-même le frontend compilé, les cartes et la documentation. Deux façons de l'installer : sous Windows, la release GitHub installée par `scripts/deploy.bat`, en HTTP simple (installation actuelle, Caddy en option) ; sous Linux, Docker avec `compose.prod.yaml` et Caddy pour le HTTPS (prêt, pas encore utilisé)
 
 ## Sommaire
 
@@ -66,8 +66,8 @@ A.I.D.E/
 ├── scripts/                 # Exploitation du serveur, hors Docker
 │   ├── deploy.bat / deploy.sh   # Mise à jour d'une installation à partir d'une release
 │   ├── backup.bat / backup.sh   # Sauvegarde automatique (base, documents des factions, schematics)
-│   ├── start.bat                # Lancement en production sous Windows (Caddy, bot Discord, backend)
-│   └── Caddyfile                # HTTPS (Caddy)
+│   ├── start.bat                # Lancement en production sous Windows (backend, bot Discord, Caddy en option)
+│   └── Caddyfile                # HTTPS sous Windows (Caddy, facultatif)
 ├── docker/                  # Images et Caddyfile de Docker (compose.yaml, compose.prod.yaml)
 └── .github/                 # CodeQL, Dependabot, build du frontend des releases, code de conduite
 ```
@@ -171,7 +171,7 @@ En mode `development`, le CORS n'autorise que `http://localhost:5173` et `http:/
 
 ### Docker (développement)
 
-`compose.yaml` lance PostgreSQL, le backend (`fastapi dev`, migrations Alembic au démarrage) et le serveur de dev Vite, avec rechargement à chaud : le code est monté, pas copié. **Développement et tests uniquement** : la production reste sur `scripts/deploy.bat` / `scripts/start.bat` et Caddy.
+`compose.yaml` lance PostgreSQL, le backend (`fastapi dev`, migrations Alembic au démarrage) et le serveur de dev Vite, avec rechargement à chaud : le code est monté, pas copié. **Développement et tests uniquement** : la production reste sur `scripts/deploy.bat` / `scripts/start.bat`.
 
 ```bash
 cp .env.example .env            # puis renseignez SECRET_KEY (et AIDE_UID/AIDE_GID si id -u ne donne pas 1000)
@@ -236,14 +236,14 @@ npm run lint
 
 ## Déploiement
 
-Deux installations de production sont possibles. Dans les deux cas, Caddy sert le site en HTTPS devant le backend, et le backend envoie la politique de sécurité du contenu (voir [Sécurité](#sécurité)).
+Deux installations de production sont possibles. Sous Windows, le site est servi en HTTP simple par le backend lui-même, sur le port 80 ; Caddy (HTTPS) y reste possible en option. Avec Docker, Caddy sert toujours le site en HTTPS. Dans les deux cas, le backend envoie la politique de sécurité du contenu (voir [Sécurité](#sécurité)).
 
 | | Windows (installation actuelle) | Docker sous Linux (prêt, pas encore utilisé) |
 |---|---|---|
 | Mise à jour | `scripts\deploy.bat` depuis une release GitHub | `git checkout vX.Y.Z` puis `docker compose ... up -d --build` |
-| Lancement | `scripts\start.bat` (Caddy, bot Discord, backend) | `compose.prod.yaml` (base, backend, bot, Caddy) |
+| Lancement | `scripts\start.bat` (backend sur le port 80, bot Discord ; Caddy avec `AIDE_CADDY=1`) | `compose.prod.yaml` (base, backend, bot, Caddy) |
 | Réglages | `backend/app/config/.env`, `database.ini`, `backend/bot/.env` | `.env.prod` |
-| HTTPS | `scripts/Caddyfile` (voir [HTTPS](#https)) | `docker/Caddyfile` |
+| HTTPS | Aucun par défaut ; en option `scripts/Caddyfile` (voir [HTTPS](#https)) | `docker/Caddyfile` |
 | Sauvegardes | `scripts\backup.bat` (tâche planifiée) | `scripts.backup` dans le conteneur (cron) |
 
 Les sections qui suivent décrivent l'installation Windows (les scripts `.sh` font de même sous Linux, hors Docker) ; Docker a sa propre section, [Docker (production, Linux)](#docker-production-linux).
@@ -263,16 +263,19 @@ Suivez l'[installation](#installation) du backend (le frontend n'est pas nécess
 - dans `backend/app/config/.env`, mettez `ENV=production` (la liste CORS est alors vide, le frontend étant servi par le même domaine que l'API) et une `SECRET_KEY` longue et unique, jamais partagée ;
 - installez les outils clients de PostgreSQL : le déploiement sauvegarde la base avec `pg_dump`. Le script utilise, dans l'ordre : la variable d'environnement `PG_DUMP` (chemin complet de l'exécutable), le `PATH`, puis `C:\Program Files\PostgreSQL\*\bin` ;
 - créez `backend/documents/maps` et déposez-y les exports de carte (voir [Cartes](#cartes)) ;
-- installez Caddy, qui fournit le certificat HTTPS (voir [HTTPS](#https)). Les journaux du backend sont écrits dans `backend/logs/aide.log` ;
+- ouvrez le port **80** (TCP) : redirection sur la box ou le routeur vers la machine, et règle du pare-feu Windows (PowerShell administrateur : `New-NetFirewallRule -DisplayName "A.I.D.E HTTP" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow`) ;
+- en HTTP simple, mettez `AIDE_SITE_URL=http://cubecrusader.serveminecraft.net` (adresse des liens du site et du bot). La connexion et la création de compte avec Discord sont alors désactivées d'elles-mêmes : elles exigent le HTTPS (voir [Connexion avec Discord](#connexion-avec-discord)) ;
+- Caddy n'est nécessaire que pour le HTTPS (voir [HTTPS](#https)). Les journaux du backend sont écrits dans `backend/logs/aide.log` ;
 - facultatif : le bot Discord (voir [Bot Discord](#bot-discord)), et les réglages ci-dessous dans `backend/app/config/.env`.
 
 | Variable | Rôle |
 |---|---|
 | `SECRET_KEY` | Obligatoire. Signe les sessions : longue, aléatoire, unique |
 | `ENV` | `production` sur le serveur (CORS fermé) ; `development` par défaut |
+| `AIDE_CADDY` | `1` : `scripts\start.bat` lance Caddy (HTTPS) devant le backend. Absent : HTTP simple sur le port 80 |
 | `SCHEMATICS_DIR` | Dossier des schematics envoyés par les joueurs. Par défaut `backend/uploads/schematics` ; de préférence hors du dépôt |
 | `AIDE_BACKUP_DIR` | Dossier des [sauvegardes automatiques](#sauvegardes-automatiques) |
-| `AIDE_SITE_URL` | Adresse publique du site (liens, connexion Discord). Par défaut `https://cubecrusader.serveminecraft.net` |
+| `AIDE_SITE_URL` | Adresse publique du site (liens, connexion Discord). Par défaut `https://cubecrusader.serveminecraft.net` : en HTTP simple, mettez `http://cubecrusader.serveminecraft.net` |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID` | [Connexion](#connexion-avec-discord) et [création de compte](#créer-un-compte-avec-discord) avec Discord |
 | `CSP_MODE` | `enforce` par défaut ; `report-only` ou `off` pour diagnostiquer une page cassée (voir [Sécurité](#sécurité)) |
 | `AIDE_INTERNAL_NETWORKS` | Réseaux, en plus de `127.0.0.1`, autorisés sur l'API interne du bot. Inutile sous Windows (réglé par `compose.prod.yaml` avec Docker) |
@@ -304,7 +307,7 @@ Les scripts ne modifient rien tant que tout ce qui peut échouer n'a pas été v
 
 > **Scripts déplacés dans `scripts/`** (à partir de la v1.9.0) : `deploy`, `start`, `backup` et le `Caddyfile` ne sont plus à la racine. Le premier déploiement d'une version qui les contient se lance encore avec l'ancien `deploy.bat` de la racine, qui disparaît ensuite. Une fois sur cette version, à faire une seule fois sur le serveur Windows :
 >
-> - service Caddy (PowerShell administrateur) : `sc.exe config caddy binPath= "C:\caddy\caddy.exe run --config C:\chemin\vers\A.I.D.E\scripts\Caddyfile"`, puis `sc.exe stop caddy` et `sc.exe start caddy` ;
+> - service Caddy, s'il est installé et que vous gardez le HTTPS (PowerShell administrateur) : `sc.exe config caddy binPath= "C:\caddy\caddy.exe run --config C:\chemin\vers\A.I.D.E\scripts\Caddyfile"`, puis `sc.exe stop caddy` et `sc.exe start caddy` ;
 > - tâche planifiée de sauvegarde : remplacer `backup.bat` par `scripts\backup.bat` dans la commande ;
 > - raccourcis éventuels vers `start.bat` : `scripts\start.bat`.
 >
@@ -328,9 +331,14 @@ Sous Windows, depuis la racine du dépôt (ou double-clic sur `scripts\start.bat
 scripts\start.bat
 ```
 
-Le script ne déploie rien : il vérifie que l'installation est complète (venv, `.env`, `database.ini`, `frontend/build`, `documents/maps`, `scripts/Caddyfile`), démarre Caddy s'il ne tourne pas encore (le service Windows `caddy` s'il existe, sinon `caddy.exe` dans une fenêtre à part), lance le bot Discord dans une autre fenêtre s'il est configuré (`DISCORD_BOT_TOKEN` et `AIDE_BOT_API_KEY`), puis le backend dans la fenêtre du script. S'il manque quelque chose, ou si le port 80 ou 8000 est déjà occupé, il s'arrête en disant pourquoi.
+Le script ne déploie rien : il vérifie que l'installation est complète (venv, `.env`, `database.ini`, `frontend/build`, `documents/maps`), lance le bot Discord dans une autre fenêtre s'il est configuré (`DISCORD_BOT_TOKEN` et `AIDE_BOT_API_KEY`), puis le backend dans la fenêtre du script. S'il manque quelque chose, ou si le port du backend est déjà occupé, il s'arrête en disant pourquoi.
 
-Pour arrêter le site : `Ctrl+C` dans la fenêtre du backend, puis fermez celles du bot Discord et de Caddy (ou `sc.exe stop caddy`). Pour un déploiement, arrêtez le backend **et le bot**, qui utilisent le même venv (Windows refuse à `pip install` de remplacer un module chargé par un programme en marche) ; Caddy peut continuer de tourner.
+- **Par défaut, HTTP simple** : le backend écoute directement sur le port 80 (`0.0.0.0:80`), sans Caddy. Le bot le joint sur `http://127.0.0.1:80`, sauf si `AIDE_API_URL` est donné dans ses réglages.
+- **Avec `AIDE_CADDY=1`** (ligne dans `backend/app/config/.env`, ou variable d'environnement) : le script vérifie `scripts/Caddyfile`, démarre Caddy s'il ne tourne pas encore (le service Windows `caddy` s'il existe, sinon `caddy.exe` dans une fenêtre à part), puis lance le backend sur `127.0.0.1:8000`, derrière Caddy. Voir [HTTPS](#https).
+
+Pour arrêter le site : `Ctrl+C` dans la fenêtre du backend, puis fermez celle du bot Discord (et celle de Caddy, ou `sc.exe stop caddy`, en mode HTTPS). Pour un déploiement, arrêtez le backend **et le bot**, qui utilisent le même venv (Windows refuse à `pip install` de remplacer un module chargé par un programme en marche) ; Caddy peut continuer de tourner.
+
+> **Passer du HTTPS au HTTP simple** : si Caddy est installé comme service Windows, il démarre avec la machine et occupe le port 80. Arrêtez-le et désactivez son démarrage automatique (PowerShell administrateur : `sc.exe stop caddy`, puis `sc.exe config caddy start= demand`). Les navigateurs qui ont déjà visité le site en HTTPS gardent la consigne HSTS de Caddy (un an) et refusent le HTTP sur ce domaine jusqu'à son expiration.
 
 Sur Linux sans Docker, depuis `backend/`, venv activé (et le bot, s'il est configuré : `python -m bot` dans un autre terminal) :
 
@@ -423,7 +431,9 @@ docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
 
 ## HTTPS
 
-Le site est servi en HTTPS par [Caddy](https://caddyserver.com/), placé devant le backend. Caddy obtient le certificat tout seul (Let's Encrypt, ou ZeroSSL en secours), le renouvelle avant son expiration et redirige `http://` vers `https://`. La configuration est dans [`scripts/Caddyfile`](scripts/Caddyfile).
+Sous Windows, le HTTPS est **facultatif** : l'installation actuelle tourne en HTTP simple (voir [Lancer le site en production](#lancer-le-site-en-production)). Cette section décrit le mode `AIDE_CADDY=1`. Avec Docker, Caddy est toujours là (voir [Docker (production, Linux)](#docker-production-linux)).
+
+Dans ce mode, le site est servi en HTTPS par [Caddy](https://caddyserver.com/), placé devant le backend. Caddy obtient le certificat tout seul (Let's Encrypt, ou ZeroSSL en secours), le renouvelle avant son expiration et redirige `http://` vers `https://`. La configuration est dans [`scripts/Caddyfile`](scripts/Caddyfile).
 
 ```
 Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fastapi run)
@@ -441,7 +451,7 @@ Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fasta
    ```
 
 3. **Caddy** : téléchargez `caddy_windows_amd64.exe` depuis [la page de téléchargement](https://caddyserver.com/download) ou les [releases GitHub](https://github.com/caddyserver/caddy/releases), renommez-le `caddy.exe` et placez-le dans `C:\caddy\`.
-4. **Premier essai** : lancez `scripts\start.bat`, qui démarre Caddy dans une fenêtre à part puis le backend. Pour lancer Caddy seul, depuis la racine du dépôt :
+4. **Premier essai** : ajoutez `AIDE_CADDY=1` et `AIDE_SITE_URL=https://cubecrusader.serveminecraft.net` dans `backend/app/config/.env`, puis lancez `scripts\start.bat`, qui démarre Caddy dans une fenêtre à part puis le backend. Pour lancer Caddy seul, depuis la racine du dépôt :
 
    ```powershell
    C:\caddy\caddy.exe run --config scripts\Caddyfile
@@ -586,7 +596,7 @@ La création par Discord compte dans la même limite que l'inscription classique
 
 ## Sécurité
 
-- Le site n'est servi qu'en HTTPS (Caddy, voir [HTTPS](#https)).
+- HTTPS par Caddy avec Docker, et sous Windows en mode `AIDE_CADDY=1` (voir [HTTPS](#https)). En HTTP simple, mots de passe et jetons de session circulent en clair.
 - Le backend envoie avec chaque page une politique de sécurité du contenu (CSP) stricte (`backend/app/core/csp.py`), quelle que soit l'installation : seuls le site, Google Fonts, `data:` et `blob:` sont autorisés, et les scripts en ligne du build par leur empreinte. Si une page est cassée, `CSP_MODE=report-only` (dans `backend/app/config/.env` ou l'environnement) fait seulement signaler les blocages dans la console du navigateur, `CSP_MODE=off` retire la politique. Les cartes archivées (`/maps`) n'en reçoivent pas.
 - L'API interne du bot Discord (`/internal/...`) n'est jamais joignable d'Internet (voir [Bot Discord](#bot-discord)).
 - Les mots de passe sont hachés ; les sessions utilisent des JWT signés avec `SECRET_KEY`.
