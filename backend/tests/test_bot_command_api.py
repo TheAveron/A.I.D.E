@@ -170,10 +170,6 @@ def test_the_bot_does_not_import_the_site():
                 continue
             for name in names:
                 root = name.split(".")[0]
-                # store.py: unused since this change, kept until its removal
-                # is agreed
-                if path.name == "store.py":
-                    continue
                 assert root not in ("app", "sqlalchemy", "psycopg"), (path, name)
 
 
