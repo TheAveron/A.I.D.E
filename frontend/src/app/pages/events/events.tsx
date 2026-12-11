@@ -35,7 +35,7 @@ export default function Events() {
     const older = events.filter((e) => !coming.includes(e)).reverse();
 
     return (
-        <div className="events-page">
+        <div className="information-container events-page">
             <PageHeader
                 title="Événements"
                 description="Les rendez-vous du serveur et des factions. Ils sont aussi annoncés sur Discord."

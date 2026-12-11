@@ -138,3 +138,48 @@ form > .toolbar {
     gap: 1rem;
     margin-top: 1rem;
 }
+
+/* Settings (pages/users/settings.tsx): current values, edited in a dialog */
+.settings-summary dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.5rem 1.25rem;
+    margin: 0;
+}
+
+.settings-summary dt {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.settings-summary dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.settings-summary dd em {
+    color: var(--muted);
+}
+
+/* The presentation keeps its line breaks */
+.settings-summary .settings-bio {
+    white-space: pre-line;
+}
+
+.settings-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+@media only screen and (max-width: 600px) {
+    .settings-summary dl {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+    }
+
+    .settings-summary dd + dt {
+        margin-top: 0.5rem;
+    }
+}

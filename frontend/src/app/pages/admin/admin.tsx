@@ -177,7 +177,9 @@ export default function AdminPage() {
                 {tab === "annonces" && isAdmin && (
                     <ServerAnnouncements manage />
                 )}
-                {tab === "discord" && isDiscordAdmin && <AdminDiscord />}
+                {tab === "discord" && isDiscordAdmin && (
+                    <AdminDiscord isAdmin={isAdmin} />
+                )}
                 {tab === "journal" && <AdminAudit />}
             </div>
         </div>

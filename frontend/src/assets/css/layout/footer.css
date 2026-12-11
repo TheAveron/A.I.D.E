@@ -1,0 +1,79 @@
+/* Footer of every page (components/layout/footer.tsx) */
+.site-footer {
+    width: 100%;
+    margin-top: 3rem;
+    padding: 1.25rem var(--page-gutter) 1.5rem;
+    border-top: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.site-footer-inner {
+    width: min(100%, var(--content-width));
+    margin-inline: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+}
+
+.site-footer p {
+    margin: 0;
+    font-size: inherit;
+}
+
+.site-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.site-footer-links a {
+    color: var(--text-800);
+    text-decoration: none;
+}
+
+.site-footer-links a:hover,
+.site-footer-links a:focus-visible {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.site-footer-bottom {
+    width: min(100%, var(--content-width));
+    margin: 0.75rem auto 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+    font-size: 0.8125rem;
+}
+
+.site-footer-version {
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+    .site-footer-inner {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .site-footer-links {
+        justify-content: center;
+    }
+
+    .site-footer-bottom {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+}

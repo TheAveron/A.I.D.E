@@ -8,7 +8,7 @@ A.I.D.E est une application web full-stack qui gère l'économie virtuelle d'un 
 
 - **Backend** : FastAPI + PostgreSQL (SQLAlchemy 2.1 avec le pilote psycopg 3, Alembic, authentification JWT)
 - **Frontend** : React 19 + TypeScript 6, React Router 8 (mode SPA) et Vite 8
-- **Déploiement** : le backend sert lui-même le frontend compilé, les cartes et la documentation ; chaque release GitHub fournit le build du frontend, installé par `scripts/deploy.bat` / `scripts/deploy.sh`
+- **Déploiement** : le backend sert lui-même le frontend compilé, les cartes et la documentation. Deux façons de l'installer : sous Windows, la release GitHub installée par `scripts/deploy.bat`, en HTTP simple (installation actuelle, Caddy en option) ; sous Linux, Docker avec `compose.prod.yaml` et Caddy pour le HTTPS (prêt, pas encore utilisé)
 
 ## Sommaire
 
@@ -66,17 +66,18 @@ A.I.D.E/
 ├── scripts/                 # Exploitation du serveur, hors Docker
 │   ├── deploy.bat / deploy.sh   # Mise à jour d'une installation à partir d'une release
 │   ├── backup.bat / backup.sh   # Sauvegarde automatique (base, documents des factions, schematics)
-│   ├── start.bat                # Lancement en production sous Windows (Caddy, bot Discord, backend)
-│   └── Caddyfile                # HTTPS (Caddy)
+│   ├── start.bat                # Lancement en production sous Windows (backend, bot Discord, Caddy en option)
+│   └── Caddyfile                # HTTPS sous Windows (Caddy, facultatif)
 ├── docker/                  # Images et Caddyfile de Docker (compose.yaml, compose.prod.yaml)
 └── .github/                 # CodeQL, Dependabot, build du frontend des releases, code de conduite
 ```
 
 ## Prérequis
 
-- Python 3.11 ou plus récent
+- Python 3.11 ou plus récent (la CI teste en 3.13, les images Docker utilisent 3.15)
 - Node.js 22.22 ou plus récent et npm (version utilisée pour les releases : `frontend/.nvmrc`, actuellement Node 26 LTS)
-- PostgreSQL
+- PostgreSQL (version 19 dans Docker et dans la CI). Le `pg_dump` des sauvegardes doit être de la même version majeure que le serveur, ou plus récent
+- Facultatif : Docker avec Compose, pour le [développement](#docker-développement) et les [tests](#tests) sans PostgreSQL local
 
 ## Installation
 
@@ -170,7 +171,7 @@ En mode `development`, le CORS n'autorise que `http://localhost:5173` et `http:/
 
 ### Docker (développement)
 
-`compose.yaml` lance PostgreSQL, le backend (`fastapi dev`, migrations Alembic au démarrage) et le serveur de dev Vite, avec rechargement à chaud : le code est monté, pas copié. **Développement et tests uniquement** : la production reste sur `scripts/deploy.bat` / `scripts/start.bat` et Caddy.
+`compose.yaml` lance PostgreSQL, le backend (`fastapi dev`, migrations Alembic au démarrage) et le serveur de dev Vite, avec rechargement à chaud : le code est monté, pas copié. **Développement et tests uniquement** : la production reste sur `scripts/deploy.bat` / `scripts/start.bat`.
 
 ```bash
 cp .env.example .env            # puis renseignez SECRET_KEY (et AIDE_UID/AIDE_GID si id -u ne donne pas 1000)
@@ -235,6 +236,18 @@ npm run lint
 
 ## Déploiement
 
+Deux installations de production sont possibles. Sous Windows, le site est servi en HTTP simple par le backend lui-même, sur le port 80 ; Caddy (HTTPS) y reste possible en option. Avec Docker, Caddy sert toujours le site en HTTPS. Dans les deux cas, le backend envoie la politique de sécurité du contenu (voir [Sécurité](#sécurité)).
+
+| | Windows (installation actuelle) | Docker sous Linux (prêt, pas encore utilisé) |
+|---|---|---|
+| Mise à jour | `scripts\deploy.bat` depuis une release GitHub | `git checkout vX.Y.Z` puis `docker compose ... up -d --build` |
+| Lancement | `scripts\start.bat` (backend sur le port 80, bot Discord ; Caddy avec `AIDE_CADDY=1`) | `compose.prod.yaml` (base, backend, bot, Caddy) |
+| Réglages | `backend/app/config/.env`, `database.ini`, `backend/bot/.env` | `.env.prod` |
+| HTTPS | Aucun par défaut ; en option `scripts/Caddyfile` (voir [HTTPS](#https)) | `docker/Caddyfile` |
+| Sauvegardes | `scripts\backup.bat` (tâche planifiée) | `scripts.backup` dans le conteneur (cron) |
+
+Les sections qui suivent décrivent l'installation Windows (les scripts `.sh` font de même sous Linux, hors Docker) ; Docker a sa propre section, [Docker (production, Linux)](#docker-production-linux).
+
 Une installation de production se met à jour à partir des **releases GitHub** : le code vient du tag de la release, le frontend déjà compilé vient du zip attaché à la release. La machine de déploiement n'a donc besoin ni de Node.js ni de npm.
 
 ### Publier une version
@@ -250,7 +263,25 @@ Suivez l'[installation](#installation) du backend (le frontend n'est pas nécess
 - dans `backend/app/config/.env`, mettez `ENV=production` (la liste CORS est alors vide, le frontend étant servi par le même domaine que l'API) et une `SECRET_KEY` longue et unique, jamais partagée ;
 - installez les outils clients de PostgreSQL : le déploiement sauvegarde la base avec `pg_dump`. Le script utilise, dans l'ordre : la variable d'environnement `PG_DUMP` (chemin complet de l'exécutable), le `PATH`, puis `C:\Program Files\PostgreSQL\*\bin` ;
 - créez `backend/documents/maps` et déposez-y les exports de carte (voir [Cartes](#cartes)) ;
-- installez Caddy, qui fournit le certificat HTTPS (voir [HTTPS](#https)). Les journaux du backend sont écrits dans `backend/logs/aide.log`.
+- ouvrez le port **80** (TCP) : redirection sur la box ou le routeur vers la machine, et règle du pare-feu Windows (PowerShell administrateur : `New-NetFirewallRule -DisplayName "A.I.D.E HTTP" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow`) ;
+- en HTTP simple, mettez `AIDE_SITE_URL=http://cubecrusader.serveminecraft.net` (adresse des liens du site et du bot). La connexion et la création de compte avec Discord sont alors désactivées d'elles-mêmes : elles exigent le HTTPS (voir [Connexion avec Discord](#connexion-avec-discord)) ;
+- Caddy n'est nécessaire que pour le HTTPS (voir [HTTPS](#https)). Les journaux du backend sont écrits dans `backend/logs/aide.log` ;
+- facultatif : le bot Discord (voir [Bot Discord](#bot-discord)), et les réglages ci-dessous dans `backend/app/config/.env`.
+
+| Variable | Rôle |
+|---|---|
+| `SECRET_KEY` | Obligatoire. Signe les sessions : longue, aléatoire, unique |
+| `ENV` | `production` sur le serveur (CORS fermé) ; `development` par défaut |
+| `AIDE_CADDY` | `1` : `scripts\start.bat` lance Caddy (HTTPS) devant le backend. Absent : HTTP simple sur le port 80 |
+| `SCHEMATICS_DIR` | Dossier des schematics envoyés par les joueurs. Par défaut `backend/uploads/schematics` ; de préférence hors du dépôt |
+| `AIDE_BACKUP_DIR` | Dossier des [sauvegardes automatiques](#sauvegardes-automatiques) |
+| `AIDE_SITE_URL` | Adresse publique du site (liens, connexion Discord). Par défaut `https://cubecrusader.serveminecraft.net` : en HTTP simple, mettez `http://cubecrusader.serveminecraft.net` |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID` | [Connexion](#connexion-avec-discord) et [création de compte](#créer-un-compte-avec-discord) avec Discord |
+| `CSP_MODE` | `enforce` par défaut ; `report-only` ou `off` pour diagnostiquer une page cassée (voir [Sécurité](#sécurité)) |
+| `AIDE_INTERNAL_NETWORKS` | Réseaux, en plus de `127.0.0.1`, autorisés sur l'API interne du bot. Inutile sous Windows (réglé par `compose.prod.yaml` avec Docker) |
+| `PG_DUMP` | Chemin complet de `pg_dump`, s'il n'est pas trouvé tout seul |
+
+Les réglages du bot (`DISCORD_BOT_TOKEN`, `AIDE_BOT_API_KEY`, `DISCORD_ALERT_CHANNEL_ID`) vont dans `backend/bot/.env`, pas dans celui du site.
 
 ### Mettre à jour
 
@@ -274,9 +305,9 @@ Les scripts ne modifient rien tant que tout ce qui peut échouer n'a pas été v
 | 7 | `git checkout` du tag, `pip install`, `alembic upgrade head` | le script indique la sauvegarde |
 | 8 | Remplace `frontend/build` par le nouveau build (l'ancien reste dans `frontend/build.old`) | le script dit quoi faire |
 
-> **Scripts déplacés dans `scripts/`** (après la v1.8.0) : `deploy`, `start`, `backup` et le `Caddyfile` ne sont plus à la racine. Le premier déploiement d'une version qui les contient se lance encore avec l'ancien `deploy.bat` de la racine, qui disparaît ensuite. Une fois sur cette version, à faire une seule fois sur le serveur Windows :
+> **Scripts déplacés dans `scripts/`** (à partir de la v1.9.0) : `deploy`, `start`, `backup` et le `Caddyfile` ne sont plus à la racine. Le premier déploiement d'une version qui les contient se lance encore avec l'ancien `deploy.bat` de la racine, qui disparaît ensuite. Une fois sur cette version, à faire une seule fois sur le serveur Windows :
 >
-> - service Caddy (PowerShell administrateur) : `sc.exe config caddy binPath= "C:\caddy\caddy.exe run --config C:\chemin\vers\A.I.D.E\scripts\Caddyfile"`, puis `sc.exe stop caddy` et `sc.exe start caddy` ;
+> - service Caddy, s'il est installé et que vous gardez le HTTPS (PowerShell administrateur) : `sc.exe config caddy binPath= "C:\caddy\caddy.exe run --config C:\chemin\vers\A.I.D.E\scripts\Caddyfile"`, puis `sc.exe stop caddy` et `sc.exe start caddy` ;
 > - tâche planifiée de sauvegarde : remplacer `backup.bat` par `scripts\backup.bat` dans la commande ;
 > - raccourcis éventuels vers `start.bat` : `scripts\start.bat`.
 >
@@ -300,11 +331,16 @@ Sous Windows, depuis la racine du dépôt (ou double-clic sur `scripts\start.bat
 scripts\start.bat
 ```
 
-Le script ne déploie rien : il vérifie que l'installation est complète (venv, `.env`, `database.ini`, `frontend/build`, `documents/maps`, `scripts/Caddyfile`), démarre Caddy s'il ne tourne pas encore (le service Windows `caddy` s'il existe, sinon `caddy.exe` dans une fenêtre à part), puis lance le backend dans la fenêtre du script. S'il manque quelque chose, ou si le port 80 ou 8000 est déjà occupé, il s'arrête en disant pourquoi.
+Le script ne déploie rien : il vérifie que l'installation est complète (venv, `.env`, `database.ini`, `frontend/build`, `documents/maps`), lance le bot Discord dans une autre fenêtre s'il est configuré (`DISCORD_BOT_TOKEN` et `AIDE_BOT_API_KEY`), puis le backend dans la fenêtre du script. S'il manque quelque chose, ou si le port du backend est déjà occupé, il s'arrête en disant pourquoi.
 
-Pour arrêter le site : `Ctrl+C` dans la fenêtre du backend, puis fermez celle de Caddy (ou `sc.exe stop caddy`). Pour un déploiement, seul le backend doit être arrêté : Caddy peut continuer de tourner.
+- **Par défaut, HTTP simple** : le backend écoute directement sur le port 80 (`0.0.0.0:80`), sans Caddy. Le bot le joint sur `http://127.0.0.1:80`, sauf si `AIDE_API_URL` est donné dans ses réglages.
+- **Avec `AIDE_CADDY=1`** (ligne dans `backend/app/config/.env`, ou variable d'environnement) : le script vérifie `scripts/Caddyfile`, démarre Caddy s'il ne tourne pas encore (le service Windows `caddy` s'il existe, sinon `caddy.exe` dans une fenêtre à part), puis lance le backend sur `127.0.0.1:8000`, derrière Caddy. Voir [HTTPS](#https).
 
-Sur Linux, depuis `backend/`, venv activé :
+Pour arrêter le site : `Ctrl+C` dans la fenêtre du backend, puis fermez celle du bot Discord (et celle de Caddy, ou `sc.exe stop caddy`, en mode HTTPS). Pour un déploiement, arrêtez le backend **et le bot**, qui utilisent le même venv (Windows refuse à `pip install` de remplacer un module chargé par un programme en marche) ; Caddy peut continuer de tourner.
+
+> **Passer du HTTPS au HTTP simple** : si Caddy est installé comme service Windows, il démarre avec la machine et occupe le port 80. Arrêtez-le et désactivez son démarrage automatique (PowerShell administrateur : `sc.exe stop caddy`, puis `sc.exe config caddy start= demand`). Les navigateurs qui ont déjà visité le site en HTTPS gardent la consigne HSTS de Caddy (un an) et refusent le HTTP sur ce domaine jusqu'à son expiration.
+
+Sur Linux sans Docker, depuis `backend/`, venv activé (et le bot, s'il est configuré : `python -m bot` dans un autre terminal) :
 
 ```bash
 fastapi run main.py --host 127.0.0.1
@@ -377,7 +413,7 @@ unmined-cli web render --world="chemin/du/monde" --output="backend/documents/map
 
 ### Docker (production, Linux)
 
-Pas encore utilisé : le serveur actuel tourne sous Windows avec `scripts/deploy.bat` et `scripts/start.bat`. `compose.prod.yaml` prépare un futur passage sous Linux : PostgreSQL, le backend (image `docker/Dockerfile`, qui contient le frontend compilé) et Caddy pour le HTTPS. Les migrations Alembic s'appliquent au démarrage du backend.
+Pas encore utilisé : le serveur actuel tourne sous Windows avec `scripts/deploy.bat` et `scripts/start.bat`. `compose.prod.yaml` prépare un futur passage sous Linux : PostgreSQL, le backend (image `docker/Dockerfile`, qui contient le frontend compilé), le bot Discord (même image, voir [Bot Discord](#bot-discord)) et Caddy pour le HTTPS (`docker/Caddyfile`). Les réglages, bot compris, sont tous dans `.env.prod` (modèle commenté : `.env.prod.example`) ; les conteneurs ignorent `backend/app/config/`. Les migrations Alembic s'appliquent au démarrage du backend.
 
 ```bash
 cp .env.prod.example .env.prod      # SECRET_KEY, POSTGRES_PASSWORD, domaine, dossiers
@@ -386,7 +422,7 @@ docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
 ```
 
 - **Ports** : seul Caddy est exposé (80 et 443). La base et le backend ne sont joignables que par le réseau interne du compose. Si la machine fait aussi tourner autre chose sur 80/443 (par exemple le panel d'administration Minecraft servi par Tailscale, qui n'est pas géré par ce dépôt), mettez dans `AIDE_BIND_IP` l'adresse locale de la machine : Caddy n'écoutera que sur celle-ci. Ce compose ne touche ni à Tailscale ni au panel.
-- **Sécurité** : réseau interne isolé pour la base (aucun accès à Internet ni depuis l'extérieur), conteneurs en lecture seule sauf leurs volumes, aucun privilège superflu (`cap_drop`, `no-new-privileges`), backend sous un utilisateur sans droits, limites de mémoire, de CPU et de processus pour ne pas gêner le serveur Minecraft, journaux Docker plafonnés. Caddy ajoute les en-têtes de sécurité et refuse les requêtes de plus de 10 Mo. Le backend envoie avec chaque page une politique de sécurité du contenu (CSP) stricte ; en cas de page cassée, `CSP_MODE=report-only` dans l'environnement (ou `app/config/.env`) la fait seulement signaler dans la console du navigateur, `CSP_MODE=off` la retire. Les images sont épinglées (version et empreinte), Dependabot propose les mises à jour.
+- **Sécurité** : réseau interne isolé pour la base (aucun accès à Internet ni depuis l'extérieur), conteneurs en lecture seule sauf leurs volumes, aucun privilège superflu (`cap_drop`, `no-new-privileges`), backend sous un utilisateur sans droits, limites de mémoire, de CPU et de processus pour ne pas gêner le serveur Minecraft, journaux Docker plafonnés. Caddy ajoute les en-têtes de sécurité et refuse les requêtes de plus de 10 Mo. La politique de sécurité du contenu (CSP) vient du backend, comme sous Windows (voir [Sécurité](#sécurité)) ; `.env.prod` ne transmet pas `CSP_MODE`, ajoutez `CSP_MODE: report-only` à l'`environment` du service `backend` pour la diagnostiquer. Les images sont épinglées (version et empreinte), Dependabot propose les mises à jour.
 - **Données** : la base, les documents des factions, les schematics, les journaux et les certificats de Caddy sont dans des volumes Docker (`docker volume ls`), conservés d'une mise à jour à l'autre. Les cartes (`AIDE_MAPS_DIR`) sont montées en lecture seule, jamais copiées dans l'image.
 - **Mettre à jour** : sauvegarde, `git checkout vX.Y.Z`, puis la même commande `up -d --build`. Pour revenir en arrière, restaurez la sauvegarde avant de relancer l'ancienne version. Si la version majeure de PostgreSQL change, la base doit être restaurée depuis la sauvegarde dans un volume neuf (même principe qu'en développement, voir [Docker (développement)](#docker-développement)) ; le `pg_dump` de l'image du backend suit la version du service `db`.
 - **Sauvegardes** : `docker compose -f compose.prod.yaml --env-file .env.prod exec -T backend python -m scripts.backup` écrit la base et les fichiers dans `AIDE_BACKUP_HOST_DIR`, avec la même rotation que `scripts/backup.sh`. À planifier avec cron.
@@ -395,7 +431,9 @@ docker compose -f compose.prod.yaml --env-file .env.prod up -d --build
 
 ## HTTPS
 
-Le site est servi en HTTPS par [Caddy](https://caddyserver.com/), placé devant le backend. Caddy obtient le certificat tout seul (Let's Encrypt, ou ZeroSSL en secours), le renouvelle avant son expiration et redirige `http://` vers `https://`. La configuration est dans [`scripts/Caddyfile`](scripts/Caddyfile).
+Sous Windows, le HTTPS est **facultatif** : l'installation actuelle tourne en HTTP simple (voir [Lancer le site en production](#lancer-le-site-en-production)). Cette section décrit le mode `AIDE_CADDY=1`. Avec Docker, Caddy est toujours là (voir [Docker (production, Linux)](#docker-production-linux)).
+
+Dans ce mode, le site est servi en HTTPS par [Caddy](https://caddyserver.com/), placé devant le backend. Caddy obtient le certificat tout seul (Let's Encrypt, ou ZeroSSL en secours), le renouvelle avant son expiration et redirige `http://` vers `https://`. La configuration est dans [`scripts/Caddyfile`](scripts/Caddyfile).
 
 ```
 Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fastapi run)
@@ -413,7 +451,7 @@ Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fasta
    ```
 
 3. **Caddy** : téléchargez `caddy_windows_amd64.exe` depuis [la page de téléchargement](https://caddyserver.com/download) ou les [releases GitHub](https://github.com/caddyserver/caddy/releases), renommez-le `caddy.exe` et placez-le dans `C:\caddy\`.
-4. **Premier essai** : lancez `scripts\start.bat`, qui démarre Caddy dans une fenêtre à part puis le backend. Pour lancer Caddy seul, depuis la racine du dépôt :
+4. **Premier essai** : ajoutez `AIDE_CADDY=1` et `AIDE_SITE_URL=https://cubecrusader.serveminecraft.net` dans `backend/app/config/.env`, puis lancez `scripts\start.bat`, qui démarre Caddy dans une fenêtre à part puis le backend. Pour lancer Caddy seul, depuis la racine du dépôt :
 
    ```powershell
    C:\caddy\caddy.exe run --config scripts\Caddyfile
@@ -441,7 +479,9 @@ Joueurs ──https:443──▶ Caddy ──http──▶ 127.0.0.1:8000 (fasta
 
 Le bot relie le site au serveur Discord de Cube Crusader. Il publie dans les salons choisis sur le site les annonces du serveur, les perturbations de lignes (ouverture et fin), les nouvelles offres publiques, les annonces de chaque faction dans son propre salon, et les schematics dans un salon de type forum (un fil par schematic : sa publication, ses nouvelles versions, le badge « conforme aux normes ferroviaires »). Chaque message est signé par son auteur et renvoie vers la page du site. Le bot ne touche pas au serveur Minecraft.
 
-C'est un programme à part (`backend/bot/`), qui partage la base de données avec le site. Le site écrit chaque message dans une file d'attente (`discord_outbox`), en même temps que l'événement : si le bot est arrêté, les messages l'attendent et partent à son redémarrage. Il ouvre lui-même sa connexion vers Discord : aucun port à ouvrir.
+C'est un programme à part (`backend/bot/`). Le site écrit chaque message dans une file d'attente (`discord_outbox`), en même temps que l'événement : si le bot est arrêté, les messages l'attendent et partent à son redémarrage. Le bot n'a **aucun accès à la base de données** ni au code du site : tout passe par l'**API interne du site** (`/internal/bot/...`), avec sa propre clé. Cela couvre la file d'attente, la liste des salons, le tableau du réseau, les événements et les commandes. Pour une commande, le bot envoie l'identifiant Discord de la personne, et le site agit avec les droits du compte lié (voir [Commandes](#commandes)). Il ouvre lui-même sa connexion vers Discord : aucun port à ouvrir.
+
+L'API interne n'est jamais accessible d'Internet : le backend ne la sert qu'aux requêtes venues de la machine elle-même (`127.0.0.1`) ou d'un réseau listé dans `AIDE_INTERNAL_NETWORKS` (le réseau Docker du backend et du bot, réglé dans `compose.prod.yaml`), et Caddy la refuse de son côté. La clé est exigée en plus. Sans elle, ou d'ailleurs, la réponse est la même : refusé.
 
 ### Créer l'application Discord (une seule fois)
 
@@ -452,18 +492,27 @@ C'est un programme à part (`backend/bot/`), qui partage la base de données ave
 
 ### Configurer et lancer
 
-Dans `backend/app/config/.env` (ou `.env.prod` avec Docker) :
+Le bot a son propre fichier de réglages, `backend/bot/.env` (modèle : `backend/bot/.env.example`), séparé de celui du site. Il n'y trouve donc ni la `SECRET_KEY`, ni le mot de passe de la base, ni le secret OAuth. Avec Docker, ses réglages vont dans `.env.prod` : le service `bot` ne reçoit que les siens.
 
 ```ini
 DISCORD_BOT_TOKEN=le-jeton-du-bot
 DISCORD_GUILD_ID=identifiant-du-serveur
+# La clé du bot pour l'API du site (voir ci-dessous)
+AIDE_BOT_API_KEY=la-cle-du-bot
 # Facultatif, pour les liens des messages
 AIDE_SITE_URL=https://cubecrusader.serveminecraft.net
+# Facultatif : adresse du backend vue par le bot (par défaut
+# http://127.0.0.1:8000 ; Docker : http://backend:8000, déjà réglé)
+# AIDE_API_URL=http://127.0.0.1:8000
 ```
 
-- **Windows** : `scripts\start.bat` lance le bot dans une fenêtre à part quand `DISCORD_BOT_TOKEN` est rempli. À la main : `cd backend` puis `.venv\Scripts\python -m bot`.
+Tant que `backend/bot/.env` n'existe pas, le bot lit ses réglages (et seulement ceux-là) dans `backend/app/config/.env`, et le signale dans son journal. Pour séparer : déplacez `DISCORD_BOT_TOKEN`, `AIDE_BOT_API_KEY` et `DISCORD_ALERT_CHANNEL_ID` dans `backend/bot/.env`, copiez-y `DISCORD_GUILD_ID` et `AIDE_SITE_URL` (le site s'en sert aussi), puis relancez le bot.
+
+**La clé du bot** : un admin qui a aussi le rôle Admin Discord la crée dans l'administration, onglet **Discord**, bloc « Clé du bot ». Elle n'est affichée qu'une fois : copiez-la dans `AIDE_BOT_API_KEY` et relancez le bot. Le site n'en garde que l'empreinte. **Changer la clé** invalide aussitôt l'ancienne (le changement est inscrit au journal) : le bot s'arrête jusqu'à ce que la nouvelle soit dans ses réglages. À faire en cas de fuite.
+
+- **Windows** : `scripts\start.bat` lance le bot dans une fenêtre à part quand `DISCORD_BOT_TOKEN` et `AIDE_BOT_API_KEY` sont remplis. À la main : `cd backend` puis `.venv\Scripts\python -m bot`.
 - **Linux** : `cd backend && .venv/bin/python -m bot`.
-- **Docker** : le service `bot` de `compose.prod.yaml` (même image que le backend). Sans jeton, il s'arrête aussitôt et ne redémarre pas.
+- **Docker** : le service `bot` de `compose.prod.yaml` (même image que le backend). Il n'est relié qu'au backend, par un réseau à part (`botlink`), et à Internet pour joindre Discord. Il ne voit pas la base. Sans jeton, il s'arrête aussitôt et ne redémarre pas.
 
 Ensuite, sur le site, un admin donne le rôle **Admin Discord** à qui gérera le bot (onglet **Comptes** de l'administration). Être admin ne suffit pas. L'onglet **Discord** de l'administration montre l'état du bot. Il sert à choisir le salon de chaque publication, à attribuer à chaque faction son salon d'annonces et à envoyer un message de test. La faction active ensuite la publication depuis sa page, sous ses annonces. Qui peut lire chaque salon se règle sur Discord.
 
@@ -472,6 +521,8 @@ Une faction peut aussi publier son **journal d'activité** dans son salon, group
 Le **tableau d'état du réseau** est un seul message que le bot modifie (toutes les 30 secondes au plus) quand l'état d'une ligne change : ouverture ou fin d'un avis, y compris à sa date de fin. Choisissez un salon où personne n'écrit ; un admin Discord peut épingler le message à la main. S'il est supprimé, le bot le publie de nouveau ; si le tableau change de salon ou est désactivé, l'ancien message est supprimé.
 
 Les **événements** de la page `/evenements` (ceux du serveur, créés par les admins, et ceux des factions, créés par leur chef ou un rôle qui écrit les annonces) sont annoncés dans le salon « Événements » : à la création, à l'annulation, et un rappel une heure avant le début. Tant que ce salon est choisi, le bot crée aussi un **événement Discord** pour chacun, que les membres peuvent marquer « intéressé » : il est modifié quand l'événement change sur le site et supprimé s'il est annulé. Sans la permission **Manage Events**, les messages partent quand même et le journal du bot le signale une fois.
+
+**Le site ne répond plus** : le bot dépend du site. S'il ne lui répond plus pendant une minute et demie, le bot le dit dans le salon « Alertes : le site ne répond plus / de nouveau » de l'onglet Discord (ou, s'il n'est pas choisi, dans le salon `DISCORD_ALERT_CHANNEL_ID` de ses réglages), puis il prévient quand le site répond de nouveau, avec la durée de la panne. Pendant la panne, les publications attendent dans la file. Au plus une alerte toutes les 10 minutes, même si le site tombe et revient sans cesse. Choisissez un salon lu par l'équipe.
 
 ### Commandes
 
@@ -499,11 +550,11 @@ Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au 
 
 Chaque joueur choisit, type par type, ce qu'il reçoit sur le site et en message privé du bot (Paramètres > Notifications, ou `/notification`). Les messages privés sont coupés par défaut et demandent un compte lié. Les avis de sécurité (mot de passe réinitialisé, liaison Discord) arrivent toujours sur le site et jamais sur Discord. Si le joueur a fermé ses messages privés, le message est abandonné ; ces échecs n'apparaissent pas dans l'onglet Discord de l'administration.
 
-Les commandes qui modifient le site passent par les mêmes fonctions que le site : mêmes droits (chef ou rôle « annonces » pour une faction, admin pour le serveur, admin trains ou faction responsable pour une ligne), mêmes notifications, même journal d'audit. Ce qui en sort est signé du compte du site et du compte Discord, avec la mention « publié depuis Discord ».
+Les commandes sont exécutées par le site (`backend/app/discord_commands.py`), à la demande du bot. Le bot transmet l'identifiant Discord de la personne. Le site retrouve le compte lié et n'accepte que les commandes de sa liste : jamais de mot de passe, de page d'administration ou de suppression de compte. Les commandes qui modifient le site passent par les mêmes fonctions que le site : mêmes droits (chef ou rôle « annonces » pour une faction, admin pour le serveur, admin trains ou faction responsable pour une ligne), mêmes notifications, même journal d'audit. Ce qui en sort est signé du compte du site et du compte Discord, avec la mention « publié depuis Discord ».
 
 ### Connexion avec Discord
 
-Un joueur peut lier son compte du site à son compte Discord (Paramètres > Compte Discord, avec son mot de passe), puis se connecter avec le bouton « Se connecter avec Discord ». Le site ne reçoit de Discord que l'identifiant et le pseudo (portée `identify`), et ne garde aucun jeton Discord. Les comptes de l'équipe (admin, admin trains, admin monnaies, admin Discord) peuvent lier Discord mais se connectent toujours avec leur mot de passe. Si un joueur perd son compte Discord, un admin le délie depuis l'onglet Comptes et lui donne un nouveau mot de passe.
+Un joueur peut lier son compte du site à son compte Discord (Paramètres > Compte Discord, avec son mot de passe), puis se connecter avec le bouton « Se connecter avec Discord ». Le site ne reçoit de Discord que l'identifiant et le pseudo (portée `identify`, plus `guilds.members.read` si la création de compte par Discord est active, voir plus bas), et ne garde aucun jeton Discord. Les comptes de l'équipe (admin, admin trains, admin monnaies, admin Discord) peuvent lier Discord mais se connectent toujours avec leur mot de passe. Si un joueur perd son compte Discord, un admin le délie depuis l'onglet Comptes et lui donne un nouveau mot de passe.
 
 Pour l'activer :
 
@@ -520,7 +571,7 @@ Pour l'activer :
 
 ### Créer un compte avec Discord
 
-Un membre du serveur Discord de Cube Crusader peut créer son compte du site avec Discord, sans mot de passe : bouton « Créer un compte avec Discord » (page d'inscription) ou « Se connecter avec Discord » avec un compte Discord encore inconnu du site. Il choisit seulement son nom d'utilisateur. Le site vérifie l'appartenance au serveur avec le jeton du bot (`DISCORD_BOT_TOKEN` et `DISCORD_GUILD_ID`, les mêmes que pour le bot) : sans eux, la création par Discord n'est pas proposée. Le bot doit être sur le serveur ; aucun intent privilégié n'est nécessaire.
+Un membre du serveur Discord de Cube Crusader peut créer son compte du site avec Discord, sans mot de passe : bouton « Créer un compte avec Discord » (page d'inscription) ou « Se connecter avec Discord » avec un compte Discord encore inconnu du site. Il choisit seulement son nom d'utilisateur. Le site vérifie l'appartenance au serveur `DISCORD_GUILD_ID` (dans `backend/app/config/.env` ou `.env.prod`) avec le jeton Discord du joueur lui-même : quand la création par Discord est active, la connexion demande en plus la portée `guilds.members.read`, que Discord affiche sur sa page d'autorisation. Le site ne lit que l'appartenance à ce serveur, et ne garde pas le jeton. Le backend n'a donc pas besoin du jeton du bot : `DISCORD_BOT_TOKEN` peut être retiré de sa configuration. Sans `DISCORD_GUILD_ID`, la création par Discord n'est pas proposée.
 
 Un compte créé ainsi :
 
@@ -535,16 +586,19 @@ La création par Discord compte dans la même limite que l'inscription classique
 
 ### Bon à savoir
 
-- **Le jeton et le secret client sont des secrets** : qui les a parle au nom du bot ou de l'application. Ils ne sont jamais en base, ni affichés, ni écrits dans les journaux. En cas de fuite : **Reset Token** (ou **Reset Secret**) sur le portail, puis remplacez-le dans `.env` et relancez le bot et le backend.
+- **Le jeton et le secret client sont des secrets** : qui les a parle au nom du bot ou de l'application. Ils ne sont jamais en base, ni affichés, ni écrits dans les journaux. En cas de fuite : **Reset Token** (ou **Reset Secret**) sur le portail, puis remplacez-le dans `backend/bot/.env` (le jeton) ou `backend/app/config/.env` (le secret client), et relancez le bot ou le backend.
 - Le bot ne travaille que sur le serveur `DISCORD_GUILD_ID` : invité ailleurs, il en part.
 - Les mentions sont désactivées : un `@everyone` dans une annonce ou une offre ne notifie personne.
 - Un message refusé est réessayé avec un délai croissant (30 s, 1 min, 2 min... jusqu'à 1 h), puis abandonné après 8 essais, ou tout de suite si le salon n'existe plus ou si le bot n'a pas le droit d'y écrire. L'onglet Discord liste ces messages et permet de les renvoyer. Les messages publiés sont effacés de la file après 30 jours.
-- Un seul bot à la fois : un second, lancé par erreur, s'arrête aussitôt (verrou dans la base).
+- Un seul bot à la fois : un second, lancé par erreur, s'arrête aussitôt (le site refuse un autre bot tant que le premier a donné signe de vie depuis moins de 3 minutes).
+- **La clé du bot est un secret** au même titre que son jeton, mais elle ne sert que depuis la machine du site.
 - Journal : `backend/logs/bot.log`.
 
 ## Sécurité
 
-- Le site n'est servi qu'en HTTPS (Caddy, voir [HTTPS](#https)).
+- HTTPS par Caddy avec Docker, et sous Windows en mode `AIDE_CADDY=1` (voir [HTTPS](#https)). En HTTP simple, mots de passe et jetons de session circulent en clair.
+- Le backend envoie avec chaque page une politique de sécurité du contenu (CSP) stricte (`backend/app/core/csp.py`), quelle que soit l'installation : seuls le site, Google Fonts, `data:` et `blob:` sont autorisés, et les scripts en ligne du build par leur empreinte. Si une page est cassée, `CSP_MODE=report-only` (dans `backend/app/config/.env` ou l'environnement) fait seulement signaler les blocages dans la console du navigateur, `CSP_MODE=off` retire la politique. Les cartes archivées (`/maps`) n'en reçoivent pas.
+- L'API interne du bot Discord (`/internal/...`) n'est jamais joignable d'Internet (voir [Bot Discord](#bot-discord)).
 - Les mots de passe sont hachés ; les sessions utilisent des JWT signés avec `SECRET_KEY`.
 - Seul un administrateur peut approuver une faction ou créer un compte administrateur (via le script en ligne de commande).
 - Un scan CodeQL et Dependabot tournent sur le dépôt.

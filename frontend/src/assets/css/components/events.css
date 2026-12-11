@@ -1,7 +1,7 @@
 /* ── Events (pages/events/, components/events/) ── */
 
-.events-page {
-    gap: 1.25rem;
+.events-page > * {
+    grid-column: 1 / -1;
 }
 
 .events-list {
@@ -11,7 +11,11 @@
 }
 
 .events-empty {
+    padding: 2rem 1rem;
     color: var(--muted);
+    text-align: center;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
 }
 
 .events-older > summary {

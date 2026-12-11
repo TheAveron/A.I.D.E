@@ -4,16 +4,15 @@ message of the Discord bot (crud/notification_settings.py)."""
 import asyncio
 
 import pytest
-from sqlalchemy.orm import sessionmaker
 from test_bot import SITE, FakeChannel, _row
 from test_hardening import env  # noqa: F401  (pytest fixture)
 
+from app import discord_commands as commands
 from app.api import notifications
 from app.crud import discord as crud_discord
 from app.crud import notification_settings as crud_settings
 from app.crud.notification import notify
 from app.database import DiscordAccount, DiscordOutbox
-from bot import commands
 from bot.client import Courier
 
 ALICE_DISCORD = "100000000000000501"
@@ -166,8 +165,8 @@ def test_failed_private_messages_stay_out_of_the_admin_view(nenv):
 # The bot's side
 
 
-def test_the_courier_sends_a_private_message(nenv, db_engine):
-    make_session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
+def test_the_courier_sends_a_private_message(nenv, bot_api):
+    make_session = bot_api.make_session
     _link(nenv)
     _set(nenv, "alice", "kicked", discord=True)
     _send(nenv, 1, "kicked", "Vous êtes retiré", "/factions")
@@ -183,7 +182,7 @@ def test_the_courier_sends_a_private_message(nenv, db_engine):
         asked.append(user_id)
         return dm
 
-    courier = Courier(make_session, SITE, no_channel, find_user)
+    courier = Courier(bot_api, SITE, no_channel, find_user)
     assert asyncio.run(courier.run_once()) == 1
     assert asked == [int(ALICE_DISCORD)]
     ((sent),) = dm.sent
@@ -193,8 +192,7 @@ def test_the_courier_sends_a_private_message(nenv, db_engine):
     assert _row(make_session, outbox_id).status == "sent"
 
 
-def test_a_private_message_nobody_can_receive_is_given_up(nenv, db_engine):
-    make_session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
+def test_a_private_message_nobody_can_receive_is_given_up(nenv, bot_api):
     _link(nenv)
     _set(nenv, "alice", "kicked", discord=True)
     _send(nenv, 1, "kicked")
@@ -202,7 +200,7 @@ def test_a_private_message_nobody_can_receive_is_given_up(nenv, db_engine):
     async def find_user(user_id):
         return None  # left Discord, or private messages closed
 
-    courier = Courier(make_session, SITE, lambda _: None, find_user)
+    courier = Courier(bot_api, SITE, lambda _: None, find_user)
     assert asyncio.run(courier.run_once()) == 0
     s = nenv.Session()
     assert s.query(DiscordOutbox).one().status == "failed"

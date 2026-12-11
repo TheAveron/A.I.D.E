@@ -1,4 +1,4 @@
-"""The bot's slash commands (bot/commands.py), without Discord."""
+"""The slash commands on the site's side (app/discord_commands.py)."""
 
 from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
@@ -9,12 +9,14 @@ from discord import app_commands
 from test_hardening import env  # noqa: F401  (pytest fixture, used by tenv)
 from test_trains import tenv  # noqa: F401  (pytest fixture)
 
+from app import discord_commands as commands
 from app.api import announcements, line_notices
 from app.database import (Announcement, DiscordAccount, DiscordFeedChannel,
                           DiscordOutbox, Faction, LineNotice, Offer, User)
 from app.database.clock import utcnow
 from app.misc import OfferStatus, OfferType
-from bot import commands, slash
+from bot import commands as bot_commands
+from bot import slash
 
 SITE = "https://aide.example"
 # Discord ids of the players of tenv
@@ -96,7 +98,7 @@ def _outbox(env):
 
 
 def test_a_map_link():
-    reply = commands.map_link(SITE, 120, -340, "nether", "  Ma\n base ")
+    reply = bot_commands.map_link(SITE, 120, -340, "nether", "  Ma\n base ")
     assert reply.public
     url = urlparse(reply.text)
     assert f"{url.scheme}://{url.netloc}{url.path}" == f"{SITE}/actual"
@@ -107,12 +109,12 @@ def test_a_map_link():
         "nom": ["Ma base"],
     }
     # The overworld is the default: no dim
-    assert commands.map_link(SITE, 1, 2).text == f"{SITE}/actual?x=1&z=2"
+    assert bot_commands.map_link(SITE, 1, 2).text == f"{SITE}/actual?x=1&z=2"
 
 
 def test_a_map_link_out_of_the_world():
-    assert not commands.map_link(SITE, 40_000_000, 0).public
-    assert not commands.map_link(SITE, 0, 0, "aether").public
+    assert not bot_commands.map_link(SITE, 40_000_000, 0).public
+    assert not bot_commands.map_link(SITE, 0, 0, "aether").public
 
 
 # /ligne
@@ -215,13 +217,13 @@ def test_route_errors(cenv):
     ],
 )
 def test_coordinates_in_a_message(text, expected):
-    assert commands.coordinates_in(text) == expected
+    assert bot_commands.coordinates_in(text) == expected
 
 
 def test_open_a_message_on_the_map():
-    reply = commands.map_link_in_message(SITE, "base en 120 64 -340")
+    reply = bot_commands.map_link_in_message(SITE, "base en 120 64 -340")
     assert reply.public and reply.text == f"{SITE}/actual?x=120&z=-340"
-    assert not commands.map_link_in_message(SITE, "bonjour").public
+    assert not bot_commands.map_link_in_message(SITE, "bonjour").public
 
 
 # /faction et /profil
@@ -309,6 +311,30 @@ def test_recent_offers_are_public_and_open(cenv):
     reply = cenv.run(commands.recent_offers, SITE)
     assert reply.text == "**Vente** · Fer · 3 × 2.5 Diamant"
     assert not reply.public
+
+
+def test_recent_offers_skip_unapproved_factions(cenv):
+    s = cenv.Session()
+    s.add(Faction(faction_id=9, name="Gelée", is_approved=False))
+    s.commit()
+    base = dict(
+        currency_id=1,
+        price_per_unit=1,
+        quantity=1,
+        init_quantity=1,
+        status=OfferStatus.OPEN,
+        offer_type=OfferType.SELL,
+    )
+    s.add_all(
+        [
+            Offer(item_description="Gelé", faction_id=9, **base),
+            Offer(item_description="Libre", faction_id=1, **base),
+        ]
+    )
+    s.commit()
+    s.close()
+    reply = cenv.run(commands.recent_offers, SITE)
+    assert reply.text == "**Vente** · Libre · 1 × 1 Diamant"
 
 
 # /lier
@@ -464,7 +490,7 @@ def test_a_bad_status_is_refused(cenv):
 def test_the_commands_are_registered_on_the_server_only():
     client = discord.Client(intents=discord.Intents.none())
     tree = app_commands.CommandTree(client)
-    slash.SlashCommands(tree, lambda: None, SITE, 123)
+    slash.SlashCommands(tree, None, SITE, 123)
     names = {c.name for c in tree.get_commands(guild=discord.Object(id=123))}
     assert names == {
         "carte",
@@ -486,12 +512,12 @@ def test_the_commands_are_registered_on_the_server_only():
 
 
 def test_replies_never_ping_anybody():
-    message = slash.to_message(commands.Reply("<@1> @everyone"))
+    message = slash.to_message(bot_commands.Reply("<@1> @everyone"))
     assert message["ephemeral"] is True
     mentions = message["allowed_mentions"]
     assert not (mentions.everyone or mentions.users or mentions.roles)
     message = slash.to_message(
-        commands.Reply(
+        bot_commands.Reply(
             "x", public=True, title="T", color="#ff0000", fields=[("a", "b")]
         )
     )

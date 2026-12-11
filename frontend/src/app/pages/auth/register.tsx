@@ -92,7 +92,7 @@ function Register() {
                                     type="submit"
                                     className="button"
                                     value={
-                                        loading ? "Chargement ..." : "Register"
+                                        loading ? "Chargement ..." : "Créer le compte"
                                     }
                                     disabled={loading}
                                 />

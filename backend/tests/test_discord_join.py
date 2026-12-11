@@ -6,9 +6,10 @@ from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 from test_line_notices import nenv  # noqa: F401  (pytest fixture)
 from test_trains import tenv  # noqa: F401  (pytest fixture)
 
+from app import discord_commands as commands
 from app.api import join_requests
 from app.database import DiscordAccount, Faction, JoinRequest, Role, User
-from bot import commands
+from bot import commands as bot_commands
 from bot.client import build_view
 
 SITE = "https://aide.example"
@@ -115,10 +116,10 @@ def test_only_a_member_handling_members_switches_requests_on(jenv):
 def test_buttons_with_odd_ids_are_left_out():
     assert build_view({"buttons": [{"custom_id": "other:1", "label": "x"}]}) is None
     assert build_view({}) is None
-    assert commands.parse_join_button("aide:join:12:accept") == (12, True)
-    assert commands.parse_join_button("aide:join:12:refuse") == (12, False)
+    assert bot_commands.parse_join_button("aide:join:12:accept") == (12, True)
+    assert bot_commands.parse_join_button("aide:join:12:refuse") == (12, False)
     for bad in ("aide:join:x:accept", "aide:join:12:maybe", "aide:join:12"):
-        assert commands.parse_join_button(bad) is None
+        assert bot_commands.parse_join_button(bad) is None
 
 
 def test_accepting_from_discord(jenv):

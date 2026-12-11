@@ -1,18 +1,21 @@
-"""The slash commands, as Discord sees them (what they do: commands.py).
+"""The slash commands, as Discord sees them. What they do is the site's
+business (app/discord_commands.py): the bot asks the site's internal API,
+with the Discord id of whoever ran the command.
 
 They are registered on the configured server only (no global command), at
 start-up. The bot needs the "applications.commands" scope for that, given
 when it is invited (see the README).
 """
 
-import asyncio
 import logging
+from dataclasses import asdict
 from typing import Any, Callable, Optional
 
 import discord
 from discord import app_commands
 
-from . import commands, store
+from . import commands
+from .api import Api, ApiError, ApiUnavailable
 from .embeds import FOOTER, GREEN, _hex_color
 
 log = logging.getLogger("aide.bot")
@@ -54,14 +57,14 @@ FORM_TEXT_MAX = 4000
 NOT_HERE = "Ces commandes ne fonctionnent que sur le serveur Discord de Cube Crusader."
 
 
-def _with_session(
-    make_session: store.SessionFactory, run: Callable[..., Any], *args: Any
-) -> Any:
-    session = make_session()
-    try:
-        return run(session, *args)
-    finally:
-        session.close()
+def _failure(name: str, exc: ApiError) -> commands.Reply:
+    """What to answer when the site did not."""
+    if isinstance(exc, ApiUnavailable):
+        return commands.Reply(commands.SITE_DOWN)
+    # A refusal of the site is a bug of the bot (the site checks rights itself
+    # and answers them as a reply)
+    log.warning("The site refused the command %s: %s", name, exc)
+    return commands.Reply(commands.SITE_REFUSED)
 
 
 def to_message(reply: commands.Reply) -> dict[str, Any]:
@@ -110,13 +113,12 @@ class AnnouncementForm(discord.ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        reply = await self.bot.run(
-            commands.post_announcement,
-            self.bot.site_url,
+        reply = await self.bot.reply(
+            "post_announcement",
             interaction.user.id,
-            self.scope,
-            self.headline.value,
-            self.body.value,
+            scope=self.scope,
+            title=self.headline.value,
+            content=self.body.value,
         )
         await interaction.followup.send(**to_message(reply))
 
@@ -137,11 +139,8 @@ class OfferConfirm(discord.ui.View):
     ) -> None:
         self.stop()
         await interaction.response.edit_message(view=None)
-        reply = await self.bot.run(
-            commands.publish_offer,
-            self.bot.site_url,
-            interaction.user.id,
-            self.draft,
+        reply = await self.bot.reply(
+            "publish_offer", interaction.user.id, draft=asdict(self.draft)
         )
         await interaction.followup.send(**to_message(reply))
 
@@ -179,13 +178,12 @@ class AcceptQuantity(discord.ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        reply = await self.bot.run(
-            commands.accept_offer,
-            self.bot.site_url,
+        reply = await self.bot.reply(
+            "accept_offer",
             interaction.user.id,
-            self.offer_id,
-            self.for_faction,
-            self.quantity.value,
+            offer_id=self.offer_id,
+            for_faction=self.for_faction,
+            quantity=self.quantity.value,
         )
         await interaction.followup.send(**to_message(reply))
 
@@ -226,20 +224,51 @@ class SlashCommands:
     def __init__(
         self,
         tree: app_commands.CommandTree,
-        make_session: store.SessionFactory,
+        api: Api,
         site_url: str,
         guild_id: int,
     ) -> None:
         self.tree = tree
-        self.make_session = make_session
+        self.api = api
         self.site_url = site_url
         self.guild = discord.Object(id=guild_id)
         self._register()
 
-    async def run(self, function: Callable[..., Any], *args: Any) -> Any:
-        return await asyncio.to_thread(
-            _with_session, self.make_session, function, *args
+    async def ask(
+        self, name: str, discord_id: Optional[int] = None, **args: Any
+    ) -> Any:
+        """What the site answers to the command `name`, run for the Discord
+        account `discord_id` (ApiError when it does not answer)."""
+        data = await self.api.call(
+            "POST",
+            f"/internal/bot/commands/{name}",
+            json={
+                "discord_id": None if discord_id is None else str(discord_id),
+                "args": args,
+            },
         )
+        return data["result"]
+
+    async def reply(
+        self, name: str, discord_id: Optional[int] = None, **args: Any
+    ) -> commands.Reply:
+        try:
+            return commands.Reply.from_api(await self.ask(name, discord_id, **args))
+        except ApiError as exc:
+            return _failure(name, exc)
+
+    async def choices(
+        self, name: str, discord_id: Optional[int] = None, **args: Any
+    ) -> list[app_commands.Choice[str]]:
+        """Suggestions of an autocompleted field (none if the site is down)."""
+        try:
+            found = await self.ask(name, discord_id, **args)
+        except ApiError:
+            return []
+        return [
+            app_commands.Choice(name=str(label)[:100], value=str(value)[:100])
+            for label, value in found
+        ]
 
     def _here(self, interaction: discord.Interaction) -> bool:
         return interaction.guild_id == self.guild.id
@@ -254,12 +283,14 @@ class SlashCommands:
         offer, Accepter / Refuser under a join request."""
         offer_id = commands.parse_offer_button(custom_id)
         if offer_id is not None and self._here(interaction):
-            options = await self.run(
-                commands.offer_to_accept,
-                self.site_url,
-                interaction.user.id,
-                offer_id,
-            )
+            try:
+                options = commands.AcceptOptions.from_api(
+                    await self.ask(
+                        "offer_to_accept", interaction.user.id, offer_id=offer_id
+                    )
+                )
+            except ApiError as exc:
+                options = commands.AcceptOptions(_failure("offer_to_accept", exc))
             message = to_message(options.reply)
             if options.for_me or options.for_faction:
                 message["view"] = AcceptChoice(self, offer_id, options)
@@ -271,13 +302,17 @@ class SlashCommands:
             return
         request_id, accept = parsed
         await interaction.response.defer(ephemeral=True, thinking=True)
-        decision = await self.run(
-            commands.answer_join_request,
-            self.site_url,
-            interaction.user.id,
-            request_id,
-            accept,
-        )
+        try:
+            decision = commands.Decision.from_api(
+                await self.ask(
+                    "answer_join_request",
+                    interaction.user.id,
+                    request_id=request_id,
+                    accept=accept,
+                )
+            )
+        except ApiError as exc:
+            decision = commands.Decision(_failure("answer_join_request", exc))
         if decision.outcome and interaction.message is not None:
             embeds = interaction.message.embeds[:1]
             if embeds:
@@ -329,8 +364,7 @@ class SlashCommands:
         async def line_autocomplete(
             interaction: discord.Interaction, current: str
         ) -> list[app_commands.Choice[str]]:
-            choices = await self.run(commands.line_choices, current)
-            return [app_commands.Choice(name=n, value=c) for n, c in choices]
+            return await self.choices("line_choices", typed=current)
 
         @tree.command(
             name="ligne", description="État d'une ligne du réseau ferré", guild=guild
@@ -340,14 +374,13 @@ class SlashCommands:
         async def ligne(
             interaction: discord.Interaction, ligne: app_commands.Range[str, 1, 20]
         ) -> None:
-            reply = await self.run(commands.line_state, self.site_url, ligne)
+            reply = await self.reply("line_state", code=ligne)
             await self._answer(interaction, reply)
 
         async def station_autocomplete(
             interaction: discord.Interaction, current: str
         ) -> list[app_commands.Choice[str]]:
-            choices = await self.run(commands.station_choices, current)
-            return [app_commands.Choice(name=n, value=v) for n, v in choices]
+            return await self.choices("station_choices", typed=current)
 
         @tree.command(
             name="itineraire",
@@ -363,14 +396,13 @@ class SlashCommands:
             depart: app_commands.Range[str, 1, 60],
             arrivee: app_commands.Range[str, 1, 60],
         ) -> None:
-            reply = await self.run(commands.route_plan, self.site_url, depart, arrivee)
+            reply = await self.reply("route_plan", origin=depart, destination=arrivee)
             await self._answer(interaction, reply)
 
         async def faction_autocomplete(
             interaction: discord.Interaction, current: str
         ) -> list[app_commands.Choice[str]]:
-            choices = await self.run(commands.faction_choices, current)
-            return [app_commands.Choice(name=n, value=v) for n, v in choices]
+            return await self.choices("faction_choices", typed=current)
 
         @tree.command(name="faction", description="Fiche d'une faction", guild=guild)
         @app_commands.describe(faction="Nom de la faction")
@@ -379,14 +411,13 @@ class SlashCommands:
             interaction: discord.Interaction,
             faction: app_commands.Range[str, 1, 100],
         ) -> None:
-            reply = await self.run(commands.faction_card, self.site_url, faction)
+            reply = await self.reply("faction_card", value=faction)
             await self._answer(interaction, reply)
 
         async def user_autocomplete(
             interaction: discord.Interaction, current: str
         ) -> list[app_commands.Choice[str]]:
-            choices = await self.run(commands.user_choices, current)
-            return [app_commands.Choice(name=n, value=v) for n, v in choices]
+            return await self.choices("user_choices", typed=current)
 
         @tree.command(
             name="profil",
@@ -402,12 +433,11 @@ class SlashCommands:
             joueur: Optional[app_commands.Range[str, 1, 50]] = None,
             membre: Optional[discord.User] = None,
         ) -> None:
-            reply = await self.run(
-                commands.profile_card,
-                self.site_url,
+            reply = await self.reply(
+                "profile_card",
                 interaction.user.id,
-                joueur,
-                membre.id if membre else None,
+                name=joueur,
+                member_discord_id=membre.id if membre else None,
             )
             await self._answer(interaction, reply)
 
@@ -426,7 +456,7 @@ class SlashCommands:
             guild=guild,
         )
         async def offres(interaction: discord.Interaction) -> None:
-            reply = await self.run(commands.recent_offers, self.site_url)
+            reply = await self.reply("recent_offers")
             await self._answer(interaction, reply)
 
         @tree.command(
@@ -435,9 +465,7 @@ class SlashCommands:
             guild=guild,
         )
         async def lier(interaction: discord.Interaction) -> None:
-            reply = await self.run(
-                commands.link_info, self.site_url, interaction.user.id
-            )
+            reply = await self.reply("link_info", interaction.user.id)
             await self._answer(interaction, reply)
 
         @tree.command(
@@ -454,12 +482,13 @@ class SlashCommands:
                 await interaction.response.send_message(NOT_HERE, ephemeral=True)
                 return
             # Refused before the form, not after the text is typed
-            refusal = await self.run(
-                commands.check_announcement,
-                self.site_url,
-                interaction.user.id,
-                portee.value,
-            )
+            try:
+                found = await self.ask(
+                    "check_announcement", interaction.user.id, scope=portee.value
+                )
+                refusal = commands.Reply.from_api(found) if found else None
+            except ApiError as exc:
+                refusal = _failure("check_announcement", exc)
             if refusal:
                 await self._answer(interaction, refusal)
                 return
@@ -489,14 +518,13 @@ class SlashCommands:
                 await interaction.response.send_message(NOT_HERE, ephemeral=True)
                 return
             await interaction.response.defer(ephemeral=True, thinking=True)
-            reply = await self.run(
-                commands.post_disruption,
-                self.site_url,
+            reply = await self.reply(
+                "post_disruption",
                 interaction.user.id,
-                ligne,
-                etat.value,
-                message,
-                heures,
+                code=ligne,
+                status=etat.value,
+                message=message,
+                hours=heures,
             )
             await interaction.followup.send(**to_message(reply))
 
@@ -514,18 +542,13 @@ class SlashCommands:
                 await interaction.response.send_message(NOT_HERE, ephemeral=True)
                 return
             await interaction.response.defer(ephemeral=True, thinking=True)
-            reply = await self.run(
-                commands.end_disruption, self.site_url, interaction.user.id, ligne
-            )
+            reply = await self.reply("end_disruption", interaction.user.id, code=ligne)
             await interaction.followup.send(**to_message(reply))
 
         async def kind_autocomplete(
             interaction: discord.Interaction, current: str
         ) -> list[app_commands.Choice[str]]:
-            return [
-                app_commands.Choice(name=n, value=v)
-                for n, v in commands.notification_choices(current)
-            ]
+            return await self.choices("notification_choices", typed=current)
 
         @tree.command(
             name="notification",
@@ -546,17 +569,14 @@ class SlashCommands:
             ou: Optional[app_commands.Choice[str]] = None,
         ) -> None:
             if type is None or etat is None:
-                reply = await self.run(
-                    commands.notification_list, self.site_url, interaction.user.id
-                )
+                reply = await self.reply("notification_list", interaction.user.id)
             else:
-                reply = await self.run(
-                    commands.notification_set,
-                    self.site_url,
+                reply = await self.reply(
+                    "notification_set",
                     interaction.user.id,
-                    type,
-                    etat.value == "on",
-                    ou.value if ou else "discord",
+                    kind=type,
+                    on=etat.value == "on",
+                    where=ou.value if ou else "discord",
                 )
             await self._answer(interaction, reply)
 
@@ -567,20 +587,18 @@ class SlashCommands:
         async def currency_autocomplete(
             interaction: discord.Interaction, current: str
         ) -> list[app_commands.Choice[str]]:
-            found = await self.run(commands.currency_choices, current)
-            return [app_commands.Choice(name=n, value=v) for n, v in found]
+            return await self.choices("currency_choices", typed=current)
 
         async def alert_autocomplete(
             interaction: discord.Interaction, current: str
         ) -> list[app_commands.Choice[str]]:
-            found = await self.run(commands.alert_choices, interaction.user.id, current)
-            return [app_commands.Choice(name=n, value=v) for n, v in found]
+            return await self.choices(
+                "alert_choices", interaction.user.id, typed=current
+            )
 
         @alert_group.command(name="liste", description="Voir vos alertes")
         async def alerte_liste(interaction: discord.Interaction) -> None:
-            reply = await self.run(
-                commands.alert_list, self.site_url, interaction.user.id
-            )
+            reply = await self.reply("alert_list", interaction.user.id)
             await self._answer(interaction, reply)
 
         @alert_group.command(
@@ -600,13 +618,12 @@ class SlashCommands:
             type: Optional[app_commands.Choice[str]] = None,
             monnaie: Optional[app_commands.Range[str, 1, 100]] = None,
         ) -> None:
-            reply = await self.run(
-                commands.alert_add,
-                self.site_url,
+            reply = await self.reply(
+                "alert_add",
                 interaction.user.id,
-                mot_cle,
-                type.value if type else None,
-                monnaie,
+                keyword=mot_cle,
+                offer_type=type.value if type else None,
+                currency=monnaie,
             )
             await self._answer(interaction, reply)
 
@@ -619,8 +636,8 @@ class SlashCommands:
             interaction: discord.Interaction,
             alerte: app_commands.Range[str, 1, 20],
         ) -> None:
-            reply = await self.run(
-                commands.alert_delete, self.site_url, interaction.user.id, alerte
+            reply = await self.reply(
+                "alert_delete", interaction.user.id, watch_id=alerte
             )
             await self._answer(interaction, reply)
 
@@ -664,10 +681,15 @@ class SlashCommands:
                 for_faction=bool(au_nom_de and au_nom_de.value == "faction"),
                 days=jours,
             )
-            check = await self.run(
-                commands.check_offer, self.site_url, interaction.user.id, draft
-            )
+            try:
+                check = commands.OfferCheck.from_api(
+                    await self.ask(
+                        "check_offer", interaction.user.id, draft=asdict(draft)
+                    )
+                )
+            except ApiError as exc:
+                check = commands.OfferCheck(_failure("check_offer", exc))
             message = to_message(check.reply)
-            if check.offer is not None:
+            if check.ok:
                 message["view"] = OfferConfirm(self, draft)
             await interaction.response.send_message(**message)

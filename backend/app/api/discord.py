@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user, require_global_role
+from ..core.bot_auth import new_key
 from ..crud import announcement as announcement_crud
 from ..crud import audit
 from ..crud import discord as crud
@@ -19,7 +20,7 @@ from ..crud import faction as faction_crud
 from ..database import (DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
                         Faction, GlobalRoleName, User, get_db)
 from ..misc import check_faction_approved
-from ..schemas import (DiscordBotOut, DiscordChannelOut,
+from ..schemas import (DiscordBotKeyOut, DiscordBotOut, DiscordChannelOut,
                        DiscordFactionChannelOut, DiscordFactionChannelUpdate,
                        DiscordFactionEnabled, DiscordFactionJournal,
                        DiscordFailureOut, DiscordFeedOut, DiscordFeedUpdate,
@@ -29,6 +30,7 @@ router = APIRouter(prefix="/discord", tags=["Discord"])
 
 DISCORD_ADMIN = GlobalRoleName.DISCORD_ADMIN.value
 _discord_admin = require_global_role(DISCORD_ADMIN)
+_admin = require_global_role(GlobalRoleName.ADMIN.value)
 
 
 def _channel_names(db: Session) -> dict[str, str]:
@@ -105,6 +107,7 @@ def read_settings(db: Session = Depends(get_db), _: User = Depends(_discord_admi
             running=running,
             guild_name=bot.guild_name if bot else None,
             last_seen_at=bot.last_seen_at if bot else None,
+            key_created_at=bot.api_key_created_at if bot else None,
         ),
         feeds=[_feed_out(db, feed, names) for feed in DiscordFeed],
         factions=[
@@ -132,6 +135,27 @@ def read_settings(db: Session = Depends(get_db), _: User = Depends(_discord_admi
             for m in crud.failures(db)
         ],
     )
+
+
+@router.post("/bot-key", response_model=DiscordBotKeyOut)
+def generate_bot_key(
+    db: Session = Depends(get_db), current_user: User = Depends(_admin)
+):
+    """A new key for the bot's settings (shown once); the previous one stops
+    working at once. For admins: the key lets the bot act on the site, from
+    the server itself only."""
+    key = new_key(db)
+    audit.record(
+        db,
+        current_user,
+        audit.AuditAction.DISCORD_BOT_KEY_CHANGED,
+        "discord",
+        None,
+        "Bot Discord",
+        "Nouvelle clé du bot",
+    )
+    db.commit()
+    return DiscordBotKeyOut(key=key)
 
 
 @router.put("/feeds/{feed}", response_model=DiscordFeedOut)

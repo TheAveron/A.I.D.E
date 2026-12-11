@@ -42,6 +42,9 @@ class DiscordFeed(str, Enum):
     # Events of the server and the factions: announced, reminded an hour
     # before, and created as Discord events
     EVENTS = "events"
+    # Posted by the bot itself, not queued: the site stopped answering, and
+    # when it answers again
+    SITE_STATUS = "site_status"
 
 
 # Feeds posted to a forum channel (the others go to text channels)
@@ -167,7 +170,8 @@ class DiscordLiveMessage(Base):
 
 
 class DiscordBotStatus(Base):
-    """One row (id 1), written by the bot: is it running, on which server."""
+    """One row (id 1): is the bot running, on which server, and the key it
+    calls the site's internal API with (only its SHA-256 is kept)."""
 
     __tablename__ = "discord_bot_status"
 
@@ -175,6 +179,12 @@ class DiscordBotStatus(Base):
     guild_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     guild_name: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    # The running bot: a second one (started by mistake) is refused
+    instance_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    api_key_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    api_key_created_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime, nullable=True
+    )
 
 
 class DiscordOutbox(Base):

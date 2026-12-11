@@ -60,6 +60,7 @@ class AuditAction(str, Enum):
     # Discord admins choosing where the site posts
     DISCORD_FEED_CHANGED = "discord_feed_changed"
     DISCORD_FACTION_CHANNEL_CHANGED = "discord_faction_channel_changed"
+    DISCORD_BOT_KEY_CHANGED = "discord_bot_key_changed"
 
 
 # What a train admin (who is not an admin) is allowed to read in the trail

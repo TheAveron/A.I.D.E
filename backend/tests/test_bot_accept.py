@@ -3,8 +3,9 @@
 from test_bot_offer import ALICE, NEWBIE, RORY, SITE, oenv  # noqa: F401
 from test_hardening import env  # noqa: F401  (pytest fixture)
 
+from app import discord_commands as commands
 from app.database import DiscordOutbox, Offer, Transaction
-from bot import commands
+from bot import commands as bot_commands
 from bot.client import build_view
 
 
@@ -39,9 +40,9 @@ def test_public_offers_carry_an_accept_button(oenv):
     s.close()
     (button,) = build_view(payload).children
     assert button.custom_id == f"aide:offer:{offer_id}" and button.label == "Accepter"
-    assert commands.parse_offer_button(button.custom_id) == offer_id
-    assert commands.parse_offer_button("aide:offer:x") is None
-    assert commands.parse_offer_button("aide:join:1:accept") is None
+    assert bot_commands.parse_offer_button(button.custom_id) == offer_id
+    assert bot_commands.parse_offer_button("aide:offer:x") is None
+    assert bot_commands.parse_offer_button("aide:join:1:accept") is None
 
 
 def test_accepting_for_oneself(oenv):

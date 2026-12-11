@@ -3,6 +3,7 @@ Discord server, and giving it a password later (confirmed by Discord)."""
 
 import io
 import urllib.error
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from test_discord_auth import _back  # noqa: F401
@@ -20,13 +21,12 @@ NEW_DISCORD = OTHER_DISCORD  # linked to no site account in these tests
 
 @pytest.fixture
 def senv(denv, monkeypatch):  # noqa: F811
-    """denv + the bot's settings; OTHER_DISCORD is a member of the server,
-    ALICE_DISCORD too, anybody else is not."""
-    monkeypatch.setattr(settings, "DISCORD_BOT_TOKEN", "bot-token")
+    """denv + the Discord server's id; OTHER_DISCORD is a member of the
+    server, ALICE_DISCORD too, anybody else is not."""
     monkeypatch.setattr(settings, "DISCORD_GUILD_ID", "300000000000000001")
     members = {ALICE_DISCORD.discord_id, NEW_DISCORD.discord_id}
     monkeypatch.setattr(
-        discord_oauth, "is_guild_member", lambda discord_id: discord_id in members
+        discord_oauth, "is_guild_member", lambda account: account.discord_id in members
     )
     auth.register_limiter.clear()
     denv.members = members
@@ -59,9 +59,9 @@ def _bearer(r):
 # Creating the account
 
 
-def test_no_signup_without_the_bot_settings(senv, monkeypatch):
+def test_no_signup_without_the_server_id(senv, monkeypatch):
     assert senv.web.get("/auth/discord/enabled").json()["signup"] is True
-    monkeypatch.setattr(settings, "DISCORD_BOT_TOKEN", "")
+    monkeypatch.setattr(settings, "DISCORD_GUILD_ID", "")
     assert senv.web.get("/auth/discord/enabled").json()["signup"] is False
     assert _login(senv, code="other").headers["location"] == "/login?discord=inconnu"
 
@@ -75,7 +75,7 @@ def test_only_members_of_the_server_can_sign_up(senv):
 
 
 def test_discord_unreachable_during_the_membership_check(senv, monkeypatch):
-    def fail(discord_id):
+    def fail(account):
         raise DiscordError("HTTP 500")
 
     monkeypatch.setattr(discord_oauth, "is_guild_member", fail)
@@ -237,8 +237,8 @@ class _Answer(io.BytesIO):
     "status, expected", [(200, True), (404, False), (500, DiscordError)]
 )
 def test_membership_check(monkeypatch, status, expected):
-    monkeypatch.setattr(settings, "DISCORD_BOT_TOKEN", "bot-token")
     monkeypatch.setattr(settings, "DISCORD_GUILD_ID", "300000000000000001")
+    account = discord_oauth.DiscordUser("200000000000000002", "Autre", "user-token")
     seen = []
 
     def urlopen(request, timeout):
@@ -250,12 +250,31 @@ def test_membership_check(monkeypatch, status, expected):
     monkeypatch.setattr(discord_oauth.urllib.request, "urlopen", urlopen)
     if expected is DiscordError:
         with pytest.raises(DiscordError):
-            discord_oauth.is_guild_member("200000000000000002")
+            discord_oauth.is_guild_member(account)
     else:
-        assert discord_oauth.is_guild_member("200000000000000002") is expected
-    assert seen[0].full_url.endswith(
-        "/guilds/300000000000000001/members/200000000000000002"
-    )
-    assert seen[0].get_header("Authorization") == "Bot bot-token"
-    # Never anything but digits in the address
-    assert discord_oauth.is_guild_member("1/../../x") is False
+        assert discord_oauth.is_guild_member(account) is expected
+    assert seen[0].full_url.endswith("/users/@me/guilds/300000000000000001/member")
+    # The player's own token, never a bot's
+    assert seen[0].get_header("Authorization") == "Bearer user-token"
+    assert "user-token" not in repr(account)
+
+
+def test_no_membership_check_without_a_token_or_a_server(monkeypatch):
+    monkeypatch.setattr(settings, "DISCORD_GUILD_ID", "300000000000000001")
+    with pytest.raises(DiscordError):
+        discord_oauth.is_guild_member(discord_oauth.DiscordUser("2", "x"))
+    monkeypatch.setattr(settings, "DISCORD_GUILD_ID", "")
+    with pytest.raises(DiscordError):
+        discord_oauth.is_guild_member(discord_oauth.DiscordUser("2", "x", "t"))
+
+
+def test_logging_in_asks_for_the_membership_scope_only_when_signing_up_is_on(
+    senv, monkeypatch
+):
+    def scope():
+        r = senv.web.get("/auth/discord/login")
+        return parse_qs(urlparse(r.headers["location"]).query)["scope"]
+
+    assert scope() == ["identify guilds.members.read"]
+    monkeypatch.setattr(settings, "DISCORD_GUILD_ID", "")
+    assert scope() == ["identify"]

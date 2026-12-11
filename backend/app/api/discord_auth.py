@@ -1,6 +1,8 @@
 """Linking an account to Discord, and logging in with it.
 
-The flow (OAuth2 "authorization code", scope "identify"):
+The flow (OAuth2 "authorization code", scope "identify", plus
+"guilds.members.read" when logging in may create an account, see
+core/discord_oauth.py):
 
 1. The site sends the browser to Discord with a random `state`, also kept
    in a signed cookie (HttpOnly, Secure, SameSite=Lax, 10 minutes, for
@@ -200,7 +202,10 @@ def _start(
         secure=_secure(),
         samesite="lax",
     )
-    return discord_oauth.authorize_url(state)
+    # Logging in may end in creating an account: ask Discord, then, for the
+    # scope that tells whether the player is on the server
+    member_check = mode == "login" and settings.discord_signup_enabled()
+    return discord_oauth.authorize_url(state, member_check)
 
 
 def _read_cookie(value: Optional[str], state: Optional[str]) -> Optional[dict]:
@@ -572,7 +577,7 @@ def _offer_signup(account: discord_oauth.DiscordUser) -> RedirectResponse:
     if not settings.discord_signup_enabled():
         return _back("/login", "inconnu")
     try:
-        member = discord_oauth.is_guild_member(account.discord_id)
+        member = discord_oauth.is_guild_member(account)
     except discord_oauth.DiscordError as exc:
         logger.warning("Discord membership check failed: %s", exc)
         return _back("/login", "erreur")
