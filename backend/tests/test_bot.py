@@ -163,7 +163,7 @@ def _channel(channel_id, name, category, position, can_post, kind="text"):
 def test_the_status_and_the_channels_reach_the_site(bot_api):
     status = {"instance_id": "a" * 32, "guild_id": GUILD, "guild_name": "Cube"}
     answer = asyncio.run(bot_api.call("POST", "/internal/bot/status", json=status))
-    assert answer == {"site_status_channel_id": None}
+    assert answer == {"site_status_channel_id": None, "schematics_forum_id": None}
     channels = [
         _channel(1000000000000000001, "annonces", None, 0, True),
         _channel(1000000000000000002, "staff", "Équipe", 1, False),

@@ -1,11 +1,13 @@
 """The bot itself: connects to Discord, posts the outbox, reports. All it
 knows of the site comes from the site's internal API (api.py).
 
-It asks Discord for no privileged intent (no message content, no member
-list, no presence) and needs these permissions only: view channels, send
-messages, send messages in threads (the posts of a forum channel), embed
-links. It stays on the configured server: invited anywhere
-else, it leaves.
+It asks Discord for no privileged intent (no member list, no presence),
+except "Message Content" when DISCORD_FORUM_IMPORT=1: then it reads the
+schematics forum, and only it, to copy its posts to the site (forum.py).
+It needs these permissions only: view channels, send messages, send
+messages in threads (the posts of a forum channel), embed links, and read
+message history for the forum import. It stays on the configured server:
+invited anywhere else, it leaves.
 """
 
 import asyncio
@@ -24,6 +26,7 @@ from .board import BOARD_EVERY, Board
 from .config import BotConfig
 from .embeds import build_embed
 from .events import EVENTS_EVERY, EventSync
+from .forum import ForumWatch
 from .slash import SlashCommands
 
 log = logging.getLogger("aide.bot")
@@ -251,6 +254,10 @@ class AideBot(discord.Client):
     def __init__(self, config: BotConfig, api: Api) -> None:
         intents = discord.Intents.none()
         intents.guilds = True  # the server, its channels and roles
+        if config.forum_import:
+            # The messages of the schematics forum, with their text and files
+            intents.guild_messages = True
+            intents.message_content = True
         super().__init__(
             intents=intents, allowed_mentions=discord.AllowedMentions.none()
         )
@@ -266,6 +273,7 @@ class AideBot(discord.Client):
         )
         self.board = Board(api, config.site_url, self._find_channel)
         self.events = EventSync(api, lambda: self.guild)
+        self.forum = ForumWatch(api, config.guild_id)
         self._reports = 0
         self.tree = app_commands.CommandTree(self)
         self.slash = SlashCommands(self.tree, api, config.site_url, config.guild_id)
@@ -350,6 +358,37 @@ class AideBot(discord.Client):
         if custom_id.startswith("aide:"):
             await self.slash.on_button(interaction, custom_id)
 
+    # The schematics forum, copied to the site (forum.py)
+    async def on_message(self, message: discord.Message) -> None:
+        try:
+            await self.forum.on_message(message)
+        except Exception:
+            log.exception("Reading a forum message failed")
+
+    async def on_raw_message_edit(self, payload) -> None:
+        # Only the first message of a post (its id is the post's)
+        if payload.message_id != payload.channel_id or self.forum.forum_id is None:
+            return
+        try:
+            thread = self.get_channel(payload.channel_id)
+            if thread is None:
+                thread = await self.fetch_channel(payload.channel_id)
+            await self.forum.on_starter_edit(thread, dict(payload.data))
+        except Exception:
+            log.exception("Reading a forum post's change failed")
+
+    async def on_thread_update(self, before, after) -> None:
+        try:
+            await self.forum.on_thread_update(before, after)
+        except Exception:
+            log.exception("Reading a forum post's change failed")
+
+    async def on_raw_thread_delete(self, payload) -> None:
+        try:
+            await self.forum.on_thread_delete(payload.thread_id, payload.parent_id)
+        except Exception:
+            log.exception("Reading a forum post's deletion failed")
+
     async def on_guild_join(self, guild: discord.Guild) -> None:
         if guild.id != self.config.guild_id:
             log.warning("Invited to %s (%s): leaving", guild.name, guild.id)
@@ -395,6 +434,8 @@ class AideBot(discord.Client):
                 log.error("The site refuses the bot's status (%s): stopping", exc)
             await self.close()
             return
+        forum = answer.get("schematics_forum_id")
+        self.forum.forum_id = int(forum) if forum and self.config.forum_import else None
         channel = answer.get("site_status_channel_id")
         if channel:
             self.site_status_channel = int(channel)

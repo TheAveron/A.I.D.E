@@ -52,6 +52,16 @@ export default function SchematicPage() {
         }
     };
 
+    const restore = async () => {
+        setActionError("");
+        try {
+            await axios.post(`/schematics/${schematic.schematic_id}/restore`);
+            refresh();
+        } catch (err) {
+            setActionError(getErrorMessage(err));
+        }
+    };
+
     const setCompliance = async (number: number, compliant: boolean) => {
         setActionError("");
         try {
@@ -74,6 +84,21 @@ export default function SchematicPage() {
                         Galerie
                     </Link>
                 </div>
+                {schematic.hidden && (
+                    <div className="schematic-hidden" role="status">
+                        <p>
+                            Masqué : son post a été supprimé sur Discord. Seuls
+                            les administrateurs le voient.
+                        </p>
+                        <button
+                            type="button"
+                            className="button"
+                            onClick={() => void restore()}
+                        >
+                            Rendre visible
+                        </button>
+                    </div>
+                )}
 
                 <div className="schematic-detail">
                     <SchematicPreview
@@ -91,6 +116,10 @@ export default function SchematicPage() {
                                     <Link to={`/user/${schematic.author_user_id}`}>
                                         {schematic.author_name}
                                     </Link>
+                                ) : schematic.author_discord_only ? (
+                                    <span title="Membre du serveur Discord, sans compte sur le site pour l'instant">
+                                        {schematic.author_name} (Discord)
+                                    </span>
                                 ) : (
                                     "un ancien joueur"
                                 )}
@@ -173,7 +202,10 @@ export default function SchematicPage() {
                                 <tr key={v.number}>
                                     <td>v{v.number}</td>
                                     <td>{formatDateTime(v.uploaded_at)}</td>
-                                    <td>{v.uploaded_by_name ?? "-"}</td>
+                                    <td>
+                                        {v.uploaded_by_name ?? "-"}
+                                        {v.uploaded_by_discord_only && " (Discord)"}
+                                    </td>
                                     <td>
                                         {formatSize(v)}
                                         <br />
@@ -341,37 +373,57 @@ function ManagePanel({
             {message && <p className="schematic-success">{message}</p>}
             {error && <p role="alert">{error}</p>}
 
-            <form onSubmit={saveInfo}>
-                <h3>Informations</h3>
-                <div className="modal-field">
-                    <label htmlFor="edit-title">Titre</label>
-                    <input
-                        id="edit-title"
-                        type="text"
-                        required
-                        maxLength={TITLE_MAX}
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                    />
+            {!schematic.can_edit_text ? (
+                <div>
+                    <h3>Informations</h3>
+                    <p>
+                        Publié depuis le forum Discord : le titre, la description
+                        et les tags se modifient sur son post, et le site suit.
+                    </p>
+                    {schematic.discord_thread_url && (
+                        <a
+                            className="button button-quiet"
+                            href={schematic.discord_thread_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            Ouvrir le post sur Discord
+                        </a>
+                    )}
                 </div>
-                <div className="modal-field">
-                    <label htmlFor="edit-description">Description</label>
-                    <textarea
-                        id="edit-description"
-                        rows={4}
-                        maxLength={5000}
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                    />
-                </div>
-                <div className="modal-field">
-                    <label htmlFor="edit-tags">Tags</label>
-                    <TagInput id="edit-tags" value={tags} onChange={setTags} />
-                </div>
-                <button type="submit" className="button" disabled={busy}>
-                    Enregistrer
-                </button>
-            </form>
+            ) : (
+                <form onSubmit={saveInfo}>
+                    <h3>Informations</h3>
+                    <div className="modal-field">
+                        <label htmlFor="edit-title">Titre</label>
+                        <input
+                            id="edit-title"
+                            type="text"
+                            required
+                            maxLength={TITLE_MAX}
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                        />
+                    </div>
+                    <div className="modal-field">
+                        <label htmlFor="edit-description">Description</label>
+                        <textarea
+                            id="edit-description"
+                            rows={4}
+                            maxLength={5000}
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                        />
+                    </div>
+                    <div className="modal-field">
+                        <label htmlFor="edit-tags">Tags</label>
+                        <TagInput id="edit-tags" value={tags} onChange={setTags} />
+                    </div>
+                    <button type="submit" className="button" disabled={busy}>
+                        Enregistrer
+                    </button>
+                </form>
+            )}
 
             <form onSubmit={uploadVersion}>
                 <h3>Nouvelle version</h3>

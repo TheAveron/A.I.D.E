@@ -26,6 +26,20 @@ class Schematic(Base):
     author_user_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
     )
+    # Published from the Discord forum by someone with no account yet
+    author_ghost_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("discord_ghosts.ghost_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    # Where it was published: "site", or "discord" (a post of the forum).
+    # Its title, description and tags are changed where it was published.
+    origin: Mapped[str] = mapped_column(
+        String(10), default="site", server_default="site", nullable=False
+    )
+    # Hidden when its forum post was deleted on Discord (moderation): only
+    # admins see it, and they can show it again
+    hidden_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     # The stored preview image ("<random>.png"), and its media type
     preview_file: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
@@ -39,6 +53,7 @@ class Schematic(Base):
     )
 
     author = relationship("User", lazy="joined")
+    author_ghost = relationship("DiscordGhost", lazy="joined")
     versions = relationship(
         "SchematicVersion",
         back_populates="schematic",
@@ -105,6 +120,15 @@ class SchematicVersion(Base):
     uploaded_by_user_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
     )
+    uploaded_by_ghost_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("discord_ghosts.ghost_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    # The Discord message it came from: a message is imported once
+    discord_message_id: Mapped[Optional[str]] = mapped_column(
+        String(20), unique=True, nullable=True
+    )
     uploaded_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False
     )
@@ -121,6 +145,7 @@ class SchematicVersion(Base):
     uploaded_by = relationship(
         "User", foreign_keys=[uploaded_by_user_id], lazy="joined"
     )
+    uploaded_by_ghost = relationship("DiscordGhost", lazy="joined")
 
     def __repr__(self) -> str:
         return f"<SchematicVersion(schematic={self.schematic_id}, v{self.number})>"
