@@ -478,6 +478,7 @@ def test_the_commands_are_registered_on_the_server_only():
         "perturbation",
         "retour-normal",
         "faction",
+        "adresse",
         "profil",
         "notification",
         "alerte",

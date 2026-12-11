@@ -4,6 +4,7 @@ territory or project, automatic numbering that never reuses a code."""
 import pytest
 from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
+from app import discord_commands
 from app.api import address_codes, admin, map_overlay
 from app.database import (AuditLog, MapMarker, MapTerritory, Notification,
                           Role, User)
@@ -288,3 +289,87 @@ def test_places_for_admins(aenv):
         ("territory", "Ferme", "bob"),
         ("project", "Port", "Alpha"),
     ]
+
+
+# The bot's /adresse
+
+SITE = "https://aide.example"
+
+
+def _lookup(env, value):  # noqa: F811
+    s = env.Session()
+    try:
+        return discord_commands.address_lookup(s, SITE, value)
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("value", ["06", "06-mairie", " 06-* ", "06 - gare"])
+def test_adresse_finds_the_holder_of_a_code(aenv, value):
+    _create(aenv, code="06", territory_id=1, note="Capitale")
+    reply = _lookup(aenv, value)
+    assert reply.public
+    assert reply.title == "Code d'adresse 06 · Alpha"
+    assert ("Lieu", "Territoire Arla") in reply.fields
+    [(label, url)] = reply.buttons
+    assert label == "Ouvrir sur la carte"
+    assert url.startswith(f"{SITE}/actual?x=50&z=50")
+
+
+def test_adresse_by_name_accents_and_case_ignored(aenv):
+    _create(aenv, code="06", territory_id=1)
+    _create(aenv, code="07", marker_id=1)
+    _create(aenv, code="12", holder_name="Services publics")
+    reply = _lookup(aenv, "SERVICES PUBLÏCS")
+    assert reply.title.startswith("Code d'adresse 12")
+    assert reply.buttons == []  # no place on the map
+    reply = _lookup(aenv, "alpha")
+    assert reply.title == "Codes d'adresse : « alpha »"
+    assert "**06**" in reply.text and "**07**" in reply.text
+    reply = _lookup(aenv, "Nulle part")
+    assert reply.text.startswith("❌") and not reply.public
+
+
+def test_adresse_on_free_and_retired_codes(aenv):
+    r = _create(aenv, code="06", holder_name="X")
+    assert _lookup(aenv, "08").text == "❌ Le code 08 n'est attribué à personne."
+    aenv.client.put(
+        f"/address-codes/{r.json()['code_id']}",
+        json={"holder_name": "X", "retired": True},
+        headers=aenv.h("root"),
+    )
+    assert "retiré" in _lookup(aenv, "06-x").text
+
+
+def test_adresse_suggestions(aenv):
+    _create(aenv, code="06", territory_id=1)
+    _create(aenv, code="12", holder_name="Services publics")
+    s = aenv.Session()
+    try:
+        assert discord_commands.address_choices(s, "06-") == [
+            ("06 · Alpha (Arla)", "06")
+        ]
+        assert [c for _, c in discord_commands.address_choices(s, "")] == ["06", "12"]
+        assert [c for _, c in discord_commands.address_choices(s, "serv")] == ["12"]
+    finally:
+        s.close()
+
+
+def test_a_reply_with_a_map_button():
+    from bot import commands as bot_commands
+    from bot import slash
+
+    reply = bot_commands.Reply.from_api(
+        {
+            "text": "x",
+            "public": True,
+            "title": "T",
+            "buttons": [
+                ["Ouvrir sur la carte", f"{SITE}/actual?x=1&z=2"],
+                ["Piège", "javascript:alert(1)"],
+            ],
+        }
+    )
+    assert reply.buttons == [("Ouvrir sur la carte", f"{SITE}/actual?x=1&z=2")]
+    [button] = slash.to_message(reply)["view"].children
+    assert button.url == f"{SITE}/actual?x=1&z=2"

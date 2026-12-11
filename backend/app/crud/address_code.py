@@ -11,6 +11,8 @@ of all its addresses ("06-*").
   reserved until an admin frees it).
 """
 
+import re
+import unicodedata
 from typing import Optional, Union
 
 from fastapi import HTTPException, status
@@ -233,6 +235,52 @@ def places(db: Session) -> list[dict]:
         if m.faction is None or m.faction.deleted_at is None
     ]
     return result
+
+
+# ---- reading (the registry page and the bot's /adresse) ----
+
+_ADDRESS = re.compile(r"^\s*(\d{2})(?:\s*-.*)?$")
+_DIMENSIONS = {"OAOS_zoom": "overworld", "NAOS_zoom": "nether", "EAOS_zoom": "end"}
+
+
+def code_of_address(text: str) -> Optional[str]:
+    """The code a search is about: "06", "06-mairie" or "06-*" give "06";
+    anything else is None (a name). Same rule as utils/addresscodes.ts."""
+    found = _ADDRESS.match(text)
+    return found.group(1) if found else None
+
+
+def _fold(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+
+
+def matches(entry: AddressCode, text: str) -> bool:
+    """Part of its holder, place or note (case and accents ignored)."""
+    wanted = _fold(text.strip())
+    if not wanted:
+        return False
+    return any(
+        wanted in _fold(value)
+        for value in (entry.holder, entry.place_label, entry.note)
+        if value
+    )
+
+
+def map_position(entry: AddressCode) -> Optional[tuple[str, int, int]]:
+    """(dimension, x, z) of its territory (the middle of its outline) or
+    project, if it still exists on a current map."""
+    dimension = _DIMENSIONS.get(entry.map_name or "")
+    if dimension is None:
+        return None
+    if entry.marker is not None:
+        return dimension, entry.marker.x, entry.marker.z
+    points = entry.territory.points if entry.territory is not None else []
+    if not points:
+        return None
+    xs = [p[0] for p in points]
+    zs = [p[1] for p in points]
+    return dimension, round((min(xs) + max(xs)) / 2), round((min(zs) + max(zs)) / 2)
 
 
 # ---- requests ----
