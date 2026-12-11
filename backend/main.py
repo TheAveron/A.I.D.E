@@ -188,6 +188,10 @@ async def log_requests(request: Request, call_next):
 
     duration = (time.time() - start_time) * 1000  # ms
 
+    # The uptime monitor asks every minute: only a failure is worth a line
+    if request.url.path == "/health" and response.status_code == 200:
+        return response
+
     logger.info(
         f"{request.method} {log_safe(request.url.path)} - "
         f"Status: {response.status_code} - "
