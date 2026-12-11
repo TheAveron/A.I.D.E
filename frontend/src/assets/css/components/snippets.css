@@ -96,11 +96,66 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* Unread notifications are written in bold inline: mark them */
-.snippet-container li[style*="font-weight: bold"] {
-    padding-left: 0.85rem;
+/* Notifications (pages/users/notifications.tsx): the message, its date under
+   it; an unread one is marked on the left and has its button on the right */
+.notification-list > li.notification {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 0.85rem;
+}
+
+.notification-text {
+    flex: 1;
+    min-width: 0;
+    gap: 0.15rem;
+}
+
+.notification-text small {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.notification-list > li.notification-unread {
     background-color: var(--hover);
     box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.notification-unread .notification-text > :first-child {
+    font-weight: 600;
+}
+
+.notification-list > li.notification > .button {
+    flex-shrink: 0;
+}
+
+/* The list takes the page's width, its lines stay readable */
+.information-container > .notifications-container {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: var(--text-width);
+}
+
+/* On a phone the button goes under the message */
+@media (max-width: 600px) {
+    .notification-list > li.notification {
+        flex-wrap: wrap;
+    }
+
+    .notification-text {
+        flex-basis: 100%;
+    }
+}
+
+/* Read by screen readers only */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 /* Ordered lists: numbered stops */
