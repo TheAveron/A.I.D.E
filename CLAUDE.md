@@ -1,69 +1,100 @@
 # A.I.D.E — notes pour Claude
 
-Site du serveur Minecraft Cube Crusader (saison actuelle : Age of Steam).
-Backend FastAPI + PostgreSQL (`backend/`), frontend React 19 + React Router 8 en mode SPA (`frontend/`).
-Le README décrit l'installation ; ce fichier liste les conventions et les pièges du projet.
+Site d'économie du serveur Minecraft Cube Crusader (saison : Age of Steam), plus un bot Discord.
+Ce fichier est une carte rapide : lire le code seulement là où la tâche l'exige. Installation et déploiement : `README.md`.
 
-## Langues
+## Règles du projet
 
-- **Interface, documentation, descriptions de PR : français.**
-- **Code, commentaires, messages d'erreur de l'API, messages de commit : anglais.** Le frontend affiche le `detail` des erreurs tel quel (`utils/apierror.ts`) : ne pas mélanger les langues côté API.
+- **Langues** : interface, documentation, descriptions de PR en **français** ; code, commentaires, `detail` des erreurs de l'API, commits en **anglais** (le frontend affiche `detail` tel quel, `utils/apierror.ts`).
+- Petites étapes ; discuter avant de coder une nouvelle fonctionnalité ; ne pas changer de paradigme sans demander (**l'argent reste en `float`**).
+- **Ne jamais supprimer un fichier jugé inutilisé** sans accord.
+- **Ne jamais toucher `backend/documents/maps/`** (tuiles de carte, hors git, édition refusée par `.claude/settings.json`).
+- Python : **black puis isort, réglages par défaut** (le hook `.claude/hooks/format_python.sh` le fait après chaque édition, lancé depuis `backend/`). Jamais `isort --profile black`.
+- Git : partir de `main` à jour (protégée, pas de push direct) ; une branche par sujet ; PR fusionnées en *squash* (donc `git branch -D` seulement après vérification de la fusion).
 
-## Vérifier avant de dire « c'est fait »
+## Carte du dépôt
 
-```bash
-docker compose up -d db                                     # PostgreSQL des tests (base aide_test)
-cd backend && .venv/bin/python -m pytest -q -p no:warnings   # ~3 min
-cd frontend && npx tsc --noEmit -p . && npx eslint .
+```
+backend/
+  main.py                 app FastAPI : routeurs (include_router), middleware SPA + CSP, sert frontend/build/client
+  app/api/<sujet>.py      routes (un routeur par sujet ; bot_internal.py = API réservée au bot)
+  app/crud/<sujet>.py     logique métier et accès base ; audit.py = journal des actions d'équipe
+  app/database/models/    modèles SQLAlchemy 2 (un fichier par table) ; database.py = moteur, lit app/config/database.ini
+  app/schemas/            schémas Pydantic
+  app/core/               settings (SECRET_KEY, .env), security (JWT), csp, ratelimit, nbt, discord_oauth, share_preview…
+  app/discord_commands.py ce que font les commandes slash et boutons du bot (COMMANDS), appelé via /internal/bot/commands/<nom>
+  app/previews/           aperçus Discord / Open Graph des pages et de la carte
+  alembic/versions/       migrations 00NN_nom.py (dernière : 0042_discord_forum_import.py)
+  bot/                    bot discord.py (python -m bot) : AUCUN accès base, tout passe par l'API (bot/api.py)
+  documents/              documents Markdown servis par le site (normes ferroviaires : AgeOfSteam/normes_ferroviaires.md)
+  scripts/                backup, create_admin, deploy_helper
+  tests/                  pytest, un fichier par sujet (test_<sujet>.py, test_bot_*.py)
+frontend/src/
+  routes.ts               toutes les adresses des pages (React Router 8, SPA)
+  app/pages/<section>/    pages ; app/components/<section>/ composants ; app/hooks/<section>/ appels API
+  app/types/              types TS des réponses API ; app/utils/ fonctions (navigation.ts, useapiget.ts…)
+  assets/css/             base/, layout/, components/, pages/, themes/
+scripts/                  deploy/start/backup .bat et .sh (prod Windows), Caddyfile
+docker/, compose.yaml     dev et tests ; compose.prod.yaml = prod Docker (Linux, futur)
+.github/workflows/        tests.yml (CI), codeql.yml, release-build.yml
 ```
 
-Pour voir le site réel : `npm run build` dans `frontend/`, puis le backend sert `frontend/build/client`. Le serveur de dev Vite (`npm run dev`, ou `docker compose up`, développement seulement) transmet au backend tout ce qui n'est ni une page, ni un module, ni un fichier de `public/` (`vite.config.ts`). Un changement du frontend ou de `public/` n'est visible qu'après un nouveau build.
+Ajouter une fonctionnalité backend = modèle + migration + schéma + crud + routeur (+ `include_router` dans `main.py`) + tests. Frontend = type + hook + page + ligne dans `routes.ts` et `utils/navigation.ts`.
 
-Pour un test connecté, créer un compte temporaire directement en base (mot de passe aléatoire jamais affiché, jeton via `create_access_token`), puis **le supprimer** à la fin, avec ses données. La base locale est celle de l'utilisateur.
+## Vérifier (seulement ce qui est touché ; la CI lance tout)
 
-## Backend
+Clone neuf : `cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`, un `app/config/database.ini` factice avec une section `[postgresql]` (ou `AIDE_DATABASE_INI=chemin`), et `SECRET_KEY` (≥ 32 caractères) dans l'environnement.
 
-- **Tests** : fixture `env` de `tests/test_hardening.py` (PostgreSQL, base `aide_test` vidée après chaque test, voir `tests/conftest.py` ; `env.client`, `env.h("alice")` pour les en-têtes). Ajouter les routeurs nécessaires dans une fixture dérivée (voir `tests/test_trains.py`, `tests/test_schematics.py`).
-- **CodeQL refuse les effets de bord dans un `assert`** (`py/side-effect-in-assert`) : jamais `assert client.put(...).status_code == 200`. Écrire `r = client.put(...)` puis `assert r.status_code == 200`.
-- **Fichiers gzip dans les tests** : `gzip.compress(data, mtime=0)`, sinon deux appels donnent des octets différents.
-- **Migrations** : numérotées `00NN_nom.py` dans `alembic/versions/`, `down_revision` = la précédente.
-- **Rôles globaux** (`admin`, `train_admin`, `money_admin`) indépendants : être admin ne fait pas de quelqu'un un admin trains. Une action d'un membre de l'équipe sur ce qui appartient à un autre joueur s'inscrit au journal (`crud/audit.py`).
-- **Noms de documents** : le nom de fichier passe par `normalize()` (minuscules, sans accents, chiffres ni ponctuation, `_` conservé). `Normes-2.md` serait introuvable.
-- **Fichiers envoyés par les joueurs** : jamais confiance au nom ni au contenu. Stockage sous un nom aléatoire, vérification par le contenu (voir `core/nbt.py`, `crud/schematic.py`).
+```bash
+docker compose up -d db          # PostgreSQL de compose.yaml, port 5433 ; base aide_test vidée après chaque test
+cd backend
+.venv/bin/python -m pytest -q -p no:warnings tests/test_trains.py      # un fichier
+.venv/bin/python -m pytest -q -p no:warnings -k "notice or watch"       # par nom
+.venv/bin/black --check . && .venv/bin/isort --check-only .
+cd ../frontend && npx tsc --noEmit -p . && npx eslint . && npm run build
+```
 
-## Frontend : pièges CSS récurrents
+Autre base : `AIDE_TEST_DATABASE_URL` (nom finissant par `_test`). Dans Docker : `docker compose run --rm backend python -m pytest -q`. Suite complète ≈ 3 min : la laisser à la CI (workflow Tests) et attendre qu'elle soit verte.
 
-Plusieurs règles globales visent des **balises** et s'appliquent partout :
+Test connecté sur la base locale (celle de l'utilisateur) : compte temporaire créé en base (mot de passe aléatoire, jeton via `create_access_token`), **supprimé** à la fin avec ses données.
 
-- `header { position: fixed; height: … }` (barre du haut) et `nav { flex: 1; justify-content: space-between; … }` dans `layout/header.css` : **ne pas utiliser `<header>` ni `<nav>` pour autre chose** sans neutraliser ces règles (`PageHeader` est une `<div>`, `.section-tabs` annule celles de `nav`).
-- `section { min-height: calc(100dvh - …) }` dans `components/sections.css` : une `<section>` prend toute la hauteur de l'écran.
-- `div` est en `flex-direction: column` (`base/layout.css`) : préciser `flex-direction: row` quand il le faut.
-- `.snippet-container ul/li` transforme les listes des cartes en lignes bordées : surcharger avec un sélecteur plus précis (`.snippet-container .ma-liste`).
-- `layout/grid.css` est chargé après les composants : à spécificité égale, ses règles (dont « carte seule centrée sur 2 colonnes ») l'emportent.
-- Un élément placé dans un composant hérite de ses sélecteurs descendants. Exemple : un `<dialog>` dans `.page-header` recevait la taille de `.page-header h1`. Cibler précisément (`.page-header-text h1`).
+## Backend : pièges
+
+- **Tests** : fixture `env` de `tests/test_hardening.py` (`env.client`, `env.h("alice")` pour les en-têtes) ; ajouter les routeurs nécessaires dans une fixture dérivée (exemples : `test_trains.py`, `test_schematics.py`).
+- **CodeQL** refuse les effets de bord dans un `assert` : `r = client.put(...)` puis `assert r.status_code == 200` (un hook le bloque).
+- gzip dans les tests : `gzip.compress(data, mtime=0)`.
+- Migrations : `down_revision` = la précédente ; vérifier le numéro sur `main` à jour (plusieurs PR en parallèle).
+- **Rôles globaux** `admin`, `train_admin`, `money_admin` indépendants. Action d'un membre de l'équipe sur ce qui appartient à un autre joueur → journal (`crud/audit.py`).
+- Noms de documents passés par `normalize()` (minuscules, sans accents, chiffres ni ponctuation, `_` gardé).
+- Fichiers envoyés par les joueurs : stockage sous un nom aléatoire, vérification par le contenu (`core/nbt.py`, `crud/schematic.py`).
+- Commande Discord : la logique va dans `app/discord_commands.py` en réutilisant les fonctions de l'API (mêmes contrôles, notifications, journal) ; le bot ne fait qu'afficher.
+- Nouvelle donnée personnelle collectée → mettre à jour les pages `/confidentialite` et `/mentions-legales` (`pages/legal/`).
+
+## Frontend : pièges CSS
+
+Règles globales sur des **balises** :
+- `header` (fixe, `layout/header.css`) et `nav` (`flex: 1; space-between`) : ne pas les réutiliser sans neutraliser (`PageHeader` est une `<div>`, `.section-tabs` annule `nav`).
+- `section` prend toute la hauteur d'écran (`components/sections.css`) ; `div` est en `flex-direction: column` (`base/layout.css`).
+- `.snippet-container ul/li` transforme les listes en lignes bordées : surcharger par un sélecteur plus précis.
+- `layout/grid.css` est chargé après les composants et gagne à spécificité égale.
+- Les sélecteurs descendants d'un composant atteignent ce qu'on y place (ex. `<dialog>` dans `.page-header`) : cibler précisément.
 
 ## Frontend : conventions
 
-- **Thèmes** : attribut `data-theme` sur `<html>`, couleurs en variables CSS. En thème clair, `--primary` (vert) et `--secondary` (jaune) sont pâles : pour du texte coloré, utiliser `--success-fg` ou une couleur assombrie avec `color-mix`. Une image chargée par `<img>` (SVG compris) ne voit pas ces variables : lui donner son propre fond clair.
-- **Lint `react-refresh/only-export-components`** : un fichier de composant ou de page n'exporte que des composants. Les fonctions utilitaires vont dans `utils/`.
-- **Adresses** : le site et l'API partagent l'origine, sans préfixe `/api`. Le middleware de `main.py` renvoie `index.html` aux navigateurs, mais une nouvelle page doit quand même avoir une adresse distincte des routes d'API (ex. pages `/schematiques`, API `/schematics`).
-- **Navigation** : toutes les sections et leurs pages sont décrites dans `utils/navigation.ts` (`NAV_SECTIONS`). Le menu, les onglets de section et la page d'accueil le lisent : ajouter une page = ajouter une ligne là.
-- **Composants communs à réutiliser** :
-  - `components/common/page_header.tsx` : en-tête de page (icône et couleur de la section, `h1`, description, actions).
-  - `components/common/form_dialog.tsx` : formulaire de création dans un `<dialog>` natif, derrière un bouton. Ne pas laisser un formulaire de création ouvert en permanence sous une liste.
-  - `components/common/markdown_table.tsx` : tableaux Markdown pleine largeur qui défilent sur mobile.
-- **Requêtes authentifiées** : `useApiGet` (`utils/useapiget.ts`). Une image ou un fichier réservé aux comptes connectés ne peut pas être une simple URL dans `<img>` ou `<a>` (pas d'en-tête `Authorization`) : passer par axios en `blob` (voir `hooks/schematics/schematics.ts`).
-- **Content-Security-Policy** (`backend/app/core/csp.py`, sur les pages servies par le backend) : seuls le site, Google Fonts, `data:` et `blob:` sont autorisés, et les scripts en ligne de `index.html` par leur empreinte. Pas de script ni de `<style>` en ligne ajouté à la main, pas de ressource d'un autre domaine sans l'ajouter à la politique. `CSP_MODE=report-only` pour diagnostiquer.
-- **Animations** : seulement dans `@media (prefers-reduced-motion: no-preference)`, sur `opacity` et `transform`/`translate`. Rien ne doit bouger en continu.
+- **Thèmes** : `data-theme` sur `<html>`, couleurs en variables CSS. En clair, `--primary`/`--secondary` sont pâles : texte coloré en `--success-fg` ou `color-mix`. Un `<img>` (SVG compris) ne voit pas les variables : lui donner un fond clair.
+- Lint `react-refresh/only-export-components` : un fichier de page/composant n'exporte que des composants ; utilitaires dans `utils/`.
+- Site et API sur la même origine, sans `/api` : une page a une adresse distincte des routes d'API (pages `/schematiques`, API `/schematics`).
+- Navigation : `utils/navigation.ts` (`NAV_SECTIONS`) alimente menu, onglets et accueil.
+- Composants communs : `components/common/page_header.tsx`, `form_dialog.tsx` (création dans un `<dialog>` derrière un bouton, jamais un formulaire ouvert en permanence), `markdown_table.tsx`.
+- Requêtes authentifiées : `useApiGet` ; fichier ou image réservé aux connectés → axios en `blob` (`hooks/schematics/schematics.ts`).
+- **CSP** (`backend/app/core/csp.py`) : site, Google Fonts, `data:`, `blob:` seulement ; pas de script ni `<style>` en ligne ajouté à la main. `CSP_MODE=report-only` pour diagnostiquer.
+- Animations : seulement sous `prefers-reduced-motion: no-preference`, sur `opacity`/`transform`, rien en continu.
+- **UX** : penser l'organisation de la page et le parcours ; ne pas entasser les éléments.
+- Un changement du frontend ou de `public/` n'est visible côté backend qu'après `npm run build`.
 
 ## Domaine
 
-- **Les schematics sont indépendants du réseau ferré.** Le seul lien est le badge « conforme aux normes ferroviaires », attribué par un admin trains. Ne pas les ranger avec les trains, lignes et gares : ni dans les menus, ni dans l'administration, ni dans ce que voit un admin trains dans le journal.
-- Les normes ferroviaires sont dans `backend/documents/AgeOfSteam/normes_ferroviaires.md`, leurs schémas dans `frontend/public/images/docs/ferroviaire/`.
-- « Projets » = marqueurs de carte de type `city` (« Ville / Projet »).
+- Les **schematics sont indépendants du réseau ferré** (seul lien : badge « conforme aux normes ferroviaires » donné par un admin trains). Ne pas les ranger avec trains, lignes et gares.
+- « Projets » = marqueurs de carte de type `city`.
 - Le nombre de joueurs inscrits exclut les comptes `admin`.
-
-## Git
-
-- Partir de `main` à jour ; une branche par sujet ; messages de commit en anglais, avec un titre court et un corps qui explique le pourquoi.
-- Les PR sont fusionnées sur GitHub en un seul commit (*squash*) : `git branch -d` refuse alors de supprimer la branche locale. Vérifier que la PR est fusionnée (`gh pr list --state merged --head <branche>`) avant de faire `git branch -D`.
+- Factions : approbation par un admin avant toute action économique.
