@@ -1,7 +1,7 @@
 {
     "name": "aide",
     "private": true,
-    "version": "2.0.0-alpha",
+    "version": "2.0.0-beta",
     "type": "module",
     "engines": {
         "node": ">=22.22.0"
