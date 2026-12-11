@@ -44,24 +44,32 @@ export const NAV_SECTIONS: NavSection[] = [
         ],
     },
     {
-        id: "ressources",
-        label: "Ressources",
+        // What the players make and share
+        id: "communaute",
+        label: "Communauté",
         items: [
             { to: "/evenements", label: "Événements", public: true },
-            { to: "/documentation", label: "Documentation", public: true },
-            {
-                to: "/documentation/AgeOfSteam/normes_ferroviaires",
-                label: "Normes ferroviaires",
-                public: true,
-            },
             {
                 to: "/schematiques",
                 label: "Schematics",
                 match: ["/schematique/"],
             },
             { to: "/codes-adresse", label: "Codes d'adresse", public: true },
-            { to: "/archives", label: "Archives", public: true },
             { to: "/contribuer", label: "Contribuer" },
+        ],
+    },
+    {
+        // What there is to read: the rules and guides, and the former servers
+        id: "ressources",
+        label: "Guides",
+        items: [
+            { to: "/documentation", label: "Documentation", public: true },
+            {
+                to: "/documentation/AgeOfSteam/normes_ferroviaires",
+                label: "Normes ferroviaires",
+                public: true,
+            },
+            { to: "/archives", label: "Archives", public: true },
         ],
     },
 ];

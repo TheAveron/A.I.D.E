@@ -58,6 +58,10 @@
     --section-color: var(--accent);
 }
 
+.page-header-communaute {
+    --section-color: #b99bff;
+}
+
 .page-header-admin {
     --section-color: var(--danger);
 }
@@ -73,6 +77,10 @@
 
 :root[data-theme="light"] .page-header-ressources {
     --section-color: color-mix(in srgb, var(--accent) 55%, #000);
+}
+
+:root[data-theme="light"] .page-header-communaute {
+    --section-color: #6a42c2;
 }
 
 :root[data-theme="light"] .page-header-admin {
