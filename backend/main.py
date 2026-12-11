@@ -5,15 +5,14 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
-                               PlainTextResponse)
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from app.api import (address_codes, admin, admin_market, announcements, auth,
                      bot_internal, currencies, dashboard, discord,
                      discord_auth, documentation, events, faction,
-                     global_roles, join_requests, line_notices, lines,
+                     global_roles, health, join_requests, line_notices, lines,
                      map_overlay, network, notifications, offer, offer_history,
                      offer_watches, preferences, previews, role, schematics,
                      search, stations, stats, trains, transactions, user)
@@ -91,6 +90,8 @@ _NOT_SPA_PREFIXES = tuple(
         "/apercus",
         # Opened by the browser (to and back from Discord), answered by the API
         "/auth/discord",
+        # Asked by the uptime monitor, which may accept HTML
+        "/health",
     )
     if p
 )
@@ -159,8 +160,10 @@ async def serve_spa_pages(request: Request, call_next):
     "application/json, text/plain, */*"), so the Accept header tells them apart.
     """
     path = request.url.path
+    # HEAD as GET: a monitor or a link checker gets the page's real status
+    # and headers (the server sends no body for HEAD)
     if (
-        request.method == "GET"
+        request.method in ("GET", "HEAD")
         and not _is_spa_excluded(path)
         and _built_file(path.lstrip("/")) is None
         and _is_page_request(request, path)
@@ -185,6 +188,10 @@ async def log_requests(request: Request, call_next):
         raise
 
     duration = (time.time() - start_time) * 1000  # ms
+
+    # The uptime monitor asks every minute: only a failure is worth a line
+    if request.url.path == "/health" and response.status_code == 200:
+        return response
 
     logger.info(
         f"{request.method} {log_safe(request.url.path)} - "
@@ -211,6 +218,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
+app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(discord_auth.router)
 app.include_router(user.router)
@@ -266,11 +274,6 @@ app.mount(
 )
 
 
-@app.head("/{full_path:path}")
-async def head():
-    return PlainTextResponse(f"Version {version}", status_code=200)
-
-
 def _built_file(relative_path: str) -> Path | None:
     """A file of the frontend build (images/, scripts/, favicon...), or None.
 
@@ -311,7 +314,7 @@ def _is_page_request(request: Request, full_path: str) -> bool:
     return "text/html" in request.headers.get("accept", "")
 
 
-@app.get("/{full_path:path}")
+@app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
 async def root(full_path: str, request: Request):
     built_file = _built_file(full_path)
     if built_file is not None:
