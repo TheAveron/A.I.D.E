@@ -24,7 +24,7 @@ backend/
   app/core/               settings (SECRET_KEY, .env), security (JWT), csp, ratelimit, nbt, discord_oauth, share_preview…
   app/discord_commands.py ce que font les commandes slash et boutons du bot (COMMANDS), appelé via /internal/bot/commands/<nom>
   app/previews/           aperçus Discord / Open Graph des pages et de la carte
-  alembic/versions/       migrations 00NN_nom.py (dernière : 0042_discord_forum_import.py)
+  alembic/versions/       migrations 00NN_nom.py (la plus haute = la dernière : `ls alembic/versions | tail -2`)
   bot/                    bot discord.py (python -m bot) : AUCUN accès base, tout passe par l'API (bot/api.py)
   documents/              documents Markdown servis par le site (normes ferroviaires : AgeOfSteam/normes_ferroviaires.md)
   scripts/                backup, create_admin, deploy_helper
