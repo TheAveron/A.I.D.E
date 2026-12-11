@@ -7,6 +7,7 @@
     --home-economie: var(--secondary);
     --home-reseau: var(--primary);
     --home-ressources: var(--accent);
+    --home-communaute: #b99bff;
 
     width: min(100%, var(--content-width));
     display: flex;
@@ -22,6 +23,7 @@
     --home-economie: color-mix(in srgb, var(--secondary) 45%, #6b5b00);
     --home-reseau: var(--success-fg);
     --home-ressources: color-mix(in srgb, var(--accent) 55%, #000);
+    --home-communaute: #6a42c2;
 }
 
 /* ── Hero ── */
@@ -316,6 +318,10 @@
 
 .home-card-ressources {
     --card-color: var(--home-ressources);
+}
+
+.home-card-communaute {
+    --card-color: var(--home-communaute);
 }
 
 .home-card:hover,

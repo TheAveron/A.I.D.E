@@ -14,7 +14,8 @@ import type { LineType } from "../types/trains";
 const SECTION_INTROS: Record<string, string> = {
     economie: "Les factions, leurs monnaies et les échanges entre joueurs.",
     reseau: "Le chemin de fer : plan, lignes, gares et trains.",
-    ressources: "Les événements, la documentation du serveur, les schematics et les archives.",
+    communaute: "Les événements, les schematics et les codes d'adresse des joueurs.",
+    ressources: "La documentation du serveur, les normes ferroviaires et les archives.",
 };
 
 // Used when the network has no line yet: the drawing still has its colors
