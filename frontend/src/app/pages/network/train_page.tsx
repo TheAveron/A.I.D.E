@@ -7,6 +7,7 @@ import TrainEditor from "../../components/network/train_editor";
 import TrainOwner from "../../components/network/train_owner";
 import Username from "../../components/users/username";
 import { formatDate, formatDateTime } from "../../utils/dates";
+import { usePageTitle } from "../../utils/pagetitle";
 
 const ACTIONS = {
     CREATED: "Enregistré",
@@ -18,6 +19,7 @@ const ACTIONS = {
 export default function TrainPage() {
     const { trainid } = useParams();
     const { train, loading, error, refresh } = useTrain(trainid);
+    usePageTitle(train?.display_name);
     const { history, refresh: refreshHistory } = useTrainHistory(trainid);
     const rights = useTrainRights();
 

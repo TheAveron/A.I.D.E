@@ -3,12 +3,14 @@ import Header from "./components/layout/header";
 import Footer from "./components/layout/footer";
 import SectionTabs from "./components/layout/section_tabs";
 import AuthProvider from "./utils/authprovider";
+import { useDefaultTitle } from "./utils/pagetitle";
 import ErrorPage from "./components/layout/error_page";
 import Error404 from "./pages/404";
 
 import "../assets/css/styles.css";
 
 function App() {
+    useDefaultTitle();
     return (
         <AuthProvider>
             <Header />

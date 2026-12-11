@@ -3,6 +3,7 @@ import { useLocation } from "react-router";
 
 import SectionIcon from "./section_icon";
 import { findActive } from "../../utils/navigation";
+import { usePageTitle } from "../../utils/pagetitle";
 
 /**
  * The top of a page: the icon and color of its section, the section's name
@@ -25,6 +26,8 @@ export default function PageHeader({
     icon?: ReactNode;
 }) {
     const { pathname } = useLocation();
+    // A text title names the tab too (a faction's name, a line...)
+    usePageTitle(typeof title === "string" ? title : null);
     const current = section ?? findActive(pathname).section;
     const id = current?.id ?? "ressources";
 
