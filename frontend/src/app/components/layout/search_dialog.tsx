@@ -191,7 +191,7 @@ export default function SearchDialog() {
                                         ref={inputRef}
                                         type="search"
                                         aria-label="Rechercher sur le site"
-                                        placeholder="Faction, joueur, gare, ligne, train, document..."
+                                        placeholder="Faction, joueur, gare, lieu, ligne, train, document..."
                                         autoComplete="off"
                                         maxLength={50}
                                         value={query}
@@ -245,6 +245,19 @@ export default function SearchDialog() {
                                                                 </small>
                                                             )}
                                                         </Link>
+                                                        {hit.map_link &&
+                                                            hit.map_link !==
+                                                                hit.link && (
+                                                                <Link
+                                                                    className="search-map-link"
+                                                                    to={
+                                                                        hit.map_link
+                                                                    }
+                                                                    aria-label={`Voir ${hit.title} sur la carte`}
+                                                                >
+                                                                    Carte
+                                                                </Link>
+                                                            )}
                                                     </li>
                                                 ))}
                                             </ul>

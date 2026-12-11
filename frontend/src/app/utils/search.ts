@@ -6,6 +6,7 @@ export const SEARCH_GROUPS: [keyof Omit<SearchResults, "query">, string][] = [
     ["factions", "Factions"],
     ["players", "Joueurs"],
     ["stations", "Gares"],
+    ["places", "Sur la carte"],
     ["lines", "Lignes"],
     ["trains", "Trains"],
     ["schematics", "Schematics"],

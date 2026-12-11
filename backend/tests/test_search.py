@@ -4,8 +4,9 @@ import pytest
 from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app.api import documentation, search
-from app.database import (Faction, Line, Offer, OfferStatus, OfferType,
-                          Schematic, Station, Train, User)
+from app.database import (Faction, Line, MapMarker, MapTerritory, Offer,
+                          OfferStatus, OfferType, Schematic, Station, Train,
+                          User)
 from app.database.clock import utcnow
 
 
@@ -139,3 +140,58 @@ def test_at_most_five_per_group(senv):
 
 def test_an_overlong_query_is_refused(senv):
     assert senv.client.get("/search", params={"q": "x" * 51}).status_code == 422
+
+
+def test_places_of_the_current_map_open_the_map(senv):
+    s = senv.Session()
+    s.add_all(
+        [
+            MapMarker(
+                faction_id=1,
+                map_name="OAOS_zoom",
+                label="Alpha ville",
+                kind="city",
+                x=120,
+                z=-340,
+            ),
+            MapMarker(
+                faction_id=1,
+                map_name="NAOS_zoom",
+                label="Alpha forteresse",
+                kind="nether_fortress",
+                x=5,
+                z=6,
+            ),
+            # A map of the archives: not the current server
+            MapMarker(
+                faction_id=1,
+                map_name="OCC_zoom",
+                label="Alpha ancienne",
+                kind="city",
+                x=0,
+                z=0,
+            ),
+            MapTerritory(
+                faction_id=1,
+                map_name="OAOS_zoom",
+                name="Alpha land",
+                points=[[0, 0], [10, 0], [10, 20], [0, 20]],
+            ),
+        ]
+    )
+    s.commit()
+    s.close()
+    places = find(senv, "alpha")["places"]
+    assert [(h["title"], h["subtitle"]) for h in places] == [
+        ("Alpha forteresse", "Point d'intérêt · Nether"),
+        ("Alpha ville", "Projet"),
+        ("Alpha land", "Territoire"),
+    ]
+    assert places[0]["link"] == "/actual?dim=nether&x=5&z=6&nom=Alpha+forteresse"
+    assert places[1]["map_link"] == "/actual?x=120&z=-340&nom=Alpha+ville"
+    assert places[2]["link"] == "/actual?x=5&z=10&nom=Alpha+land"
+
+
+def test_a_station_also_links_to_its_place_on_the_map(senv):
+    out = find(senv, "gare")
+    assert out["stations"][0]["map_link"] == "/actual?x=0&z=0&nom=Gare+Alpha"

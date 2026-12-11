@@ -19,6 +19,7 @@ import {
     Text,
 } from "ol/style";
 import type { FeatureLike } from "ol/Feature";
+import { containsCoordinate } from "ol/extent";
 
 import { MARKER_KINDS, toNetherCoords } from "../../types/map";
 import type { MarkerKind } from "../../types/map";
@@ -29,10 +30,18 @@ import { buildGeometry } from "../../utils/unmined";
 import type { MapGeometry, UnminedData } from "../../utils/unmined";
 import { useMapOverlay, useUnminedData } from "../../hooks/network/map";
 import { useSavedMapDisplay } from "../../hooks/network/mapdisplay";
-import { cleanName, dimensionOfFolder, formatBlocks, pathLength } from "../../utils/maplink";
+import {
+    cleanName,
+    dimensionOfFolder,
+    distance,
+    formatBlocks,
+    pathLength,
+} from "../../utils/maplink";
 import type { SharedPosition } from "../../utils/maplink";
 import MapEditor, { type EntityRef } from "./map_editor";
 import { MeasureCard, ShareActions } from "./map_share";
+import MapSearch, { type MapSearchHit } from "./map_search";
+import { rankByName } from "../../utils/mapsearch";
 
 export interface Selection {
     entity: EntityRef | null;
@@ -121,6 +130,24 @@ function positionSelection(block: Block): Selection {
         lines: [],
         position: [x, z],
         pin: true,
+        shared: false,
+    };
+}
+
+/** The card of a thing of the map (clicked or found), at `where`. */
+function featureSelection(feature: FeatureLike, where: Block): Selection {
+    const entity = feature.get("entity") as EntityRef["type"] | undefined;
+    return {
+        entity: entity
+            ? { type: entity, id: feature.get("entityId") as number }
+            : null,
+        stationId: (feature.get("stationId") as number) ?? null,
+        iconKind: (feature.get("markerKind") as MarkerKind) ?? null,
+        title: feature.get("title") as string,
+        kind: feature.get("kindLabel") as string,
+        lines: (feature.get("details") as string[]) ?? [],
+        position: [Math.round(where[0]), Math.round(where[1])],
+        pin: false,
         shared: false,
     };
 }
@@ -525,21 +552,7 @@ function MapCanvas({
                 geom instanceof Point
                     ? geometry.toBlocks(geom.getCoordinates())
                     : block;
-            const entity = feature.get("entity") as
-                EntityRef["type"] | undefined;
-            setSelection({
-                entity: entity
-                    ? { type: entity, id: feature.get("entityId") as number }
-                    : null,
-                stationId: (feature.get("stationId") as number) ?? null,
-                iconKind: (feature.get("markerKind") as MarkerKind) ?? null,
-                title: feature.get("title") as string,
-                kind: feature.get("kindLabel") as string,
-                lines: (feature.get("details") as string[]) ?? [],
-                position: [Math.round(where[0]), Math.round(where[1])],
-                pin: false,
-                shared: false,
-            });
+            setSelection(featureSelection(feature, where));
         });
 
         mapRef.current = map;
@@ -821,6 +834,53 @@ function MapCanvas({
         );
     }, [unmined, folder]);
 
+    // A link to a thing of the map (the site's search, "Carte" on a
+    // station): once the overlay is drawn, the thing's own card replaces the
+    // pin, which would only repeat its name over it
+    const sharedMatched = useRef(false);
+    useEffect(() => {
+        const vectors = layers.current;
+        const geometry = geometryRef.current;
+        if (sharedMatched.current || !sharedPin?.name || !vectors || !geometry) {
+            return;
+        }
+        const at = geometry.toView([sharedPin.x, sharedPin.z]);
+        for (const key of ["stations", "markers", "territories"] as const) {
+            for (const feature of vectors[key].getSource()?.getFeatures() ??
+                []) {
+                if (feature.get("title") !== sharedPin.name) continue;
+                const geom = feature.getGeometry();
+                let where: Block | null = null;
+                if (geom instanceof Point) {
+                    const block = geometry.toBlocks(geom.getCoordinates());
+                    if (distance(block, [sharedPin.x, sharedPin.z]) <= 2) {
+                        where = block;
+                    }
+                } else if (
+                    geom instanceof Polygon &&
+                    containsCoordinate(geom.getExtent(), at)
+                ) {
+                    where = [sharedPin.x, sharedPin.z];
+                }
+                if (!where) continue;
+                sharedMatched.current = true;
+                setSharedPin(null);
+                setSelection(featureSelection(feature, where));
+                onSharedClosed?.();
+                return;
+            }
+        }
+    }, [
+        sharedPin,
+        onSharedClosed,
+        overlay.territories,
+        overlay.stations,
+        overlay.markers,
+        overlay.overworldProjects,
+        unmined,
+        folder,
+    ]);
+
     useEffect(() => {
         if (!layers.current) return;
         for (const key of Object.keys(visible) as LayerKey[]) {
@@ -900,6 +960,53 @@ function MapCanvas({
             center: geometry.toView([x, z]),
             duration: 400,
         });
+    }
+
+    // The search of the map: what its layers hold, whether shown or not
+    function findOnMap(text: string): MapSearchHit[] {
+        const vectors = layers.current;
+        const geometry = geometryRef.current;
+        const map = mapRef.current;
+        if (!vectors || !geometry || !map) return [];
+        const found: (MapSearchHit & { title: string })[] = [];
+        for (const key of Object.keys(vectors) as LayerKey[]) {
+            for (const feature of vectors[key].getSource()?.getFeatures() ??
+                []) {
+                const title = feature.get("title") as string | undefined;
+                if (!title) continue;
+                found.push({
+                    key: `${key}:${feature.getId() ?? ""}:${found.length}`,
+                    title,
+                    kind: (feature.get("kindLabel") as string) ?? "",
+                    pick: () => goToFeature(key, feature),
+                });
+            }
+        }
+        return rankByName(found, text);
+    }
+
+    function goToFeature(key: LayerKey, feature: Feature) {
+        const geometry = geometryRef.current;
+        const map = mapRef.current;
+        const geom = feature.getGeometry();
+        if (!geometry || !map || !geom) return;
+        const view = map.getView();
+        const target =
+            geom instanceof Polygon
+                ? geom.getInteriorPoint().getCoordinates().slice(0, 2)
+                : geom instanceof Point
+                  ? geom.getCoordinates()
+                  : null;
+        if (!target) return;
+        // Its layer may be hidden: what was asked for is shown
+        setVisible((v) => (v[key] ? v : { ...v, [key]: true }));
+        setMeasure(null);
+        setSelection(featureSelection(feature, geometry.toBlocks(target)));
+        const zoom = Math.max(
+            view.getZoom() ?? 0,
+            Math.max(geometry.zoomLevels - 3, 0),
+        );
+        view.animate({ center: target, zoom, duration: 400 });
     }
 
     function toggleKind(kind: MarkerKind) {
@@ -1040,6 +1147,7 @@ function MapCanvas({
                         }}
                         leading={
                             <>
+                                <MapSearch find={findOnMap} />
                                 {gotoControl}
                                 {measureButton}
                             </>
