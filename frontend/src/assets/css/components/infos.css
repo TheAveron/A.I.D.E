@@ -112,3 +112,8 @@ form.info-row [role="alert"] {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+/* A table's title is a real heading (h2), sized like the other card titles */
+.info-header > h2.info-title {
+    margin: 0;
+}
