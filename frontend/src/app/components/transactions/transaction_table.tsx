@@ -69,7 +69,8 @@ export default function TransactionsTable({
     userId?: string | null;
     offerId?: string | null;
     perPage?: number;
-    title?: string;
+    /** null: the page names the table already (a tab). */
+    title?: string | null;
     // On another player's page the server returns only what the viewer took
     // part in, usually nothing: no empty table then
     hideWhenEmpty?: boolean;
@@ -97,15 +98,17 @@ export default function TransactionsTable({
 
     return (
         <div className="snippet-container transactions-container">
-            <div className="info-header">
-                <div className="info-title">{title}</div>
-                {!!transactions?.length && (
-                    <ExportCsvButton
-                        url={`/transactions/export?${exportParams.toString()}`}
-                        fallbackName="transactions.csv"
-                    />
-                )}
-            </div>
+            {(title || !!transactions?.length) && (
+                <div className="info-header">
+                    {title ? <h2 className="info-title">{title}</h2> : <span />}
+                    {!!transactions?.length && (
+                        <ExportCsvButton
+                            url={`/transactions/export?${exportParams.toString()}`}
+                            fallbackName="transactions.csv"
+                        />
+                    )}
+                </div>
+            )}
             <div className="info-values table-container">
                 <table>
                     <thead>
@@ -130,7 +133,7 @@ export default function TransactionsTable({
                                 ) : (
                                     <tr>
                                         <td colSpan={5}>
-                                            Aucune Transaction trouvée.
+                                            Aucune transaction pour le moment.
                                         </td>
                                     </tr>
                                 )

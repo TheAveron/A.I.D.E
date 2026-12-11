@@ -16,10 +16,13 @@ export default function HistoryTable({
     factionId,
     userId,
     HistoriesPerPage = 10,
+    title = "Historique des offres",
 }: {
     factionId?: string;
     userId?: string;
     HistoriesPerPage?: number;
+    /** null: the page names the table already (a tab). */
+    title?: string | null;
 }) {
     const { offerHistories, loading, error } = useOfferHistoriesByActor({
         actorFactionId: factionId ?? null,
@@ -54,15 +57,17 @@ export default function HistoryTable({
 
     return (
         <div className="snippet-container history-container">
-            <div className="info-header">
-                <h2>Historique des offres</h2>
-                {!!offerHistories?.length && (
-                    <ExportCsvButton
-                        url={`/history/export?${exportParams.toString()}`}
-                        fallbackName="historique_offres.csv"
-                    />
-                )}
-            </div>
+            {(title || !!offerHistories?.length) && (
+                <div className="info-header">
+                    {title ? <h2 className="info-title">{title}</h2> : <span />}
+                    {!!offerHistories?.length && (
+                        <ExportCsvButton
+                            url={`/history/export?${exportParams.toString()}`}
+                            fallbackName="historique_offres.csv"
+                        />
+                    )}
+                </div>
+            )}
             <div className="table-container">
                 <table>
                     <thead>
@@ -113,7 +118,7 @@ export default function HistoryTable({
                                 ) : (
                                     <tr>
                                         <td colSpan={5}>
-                                            Aucun historique trouvé.
+                                            Aucune offre publiée pour le moment.
                                         </td>
                                     </tr>
                                 )
