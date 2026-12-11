@@ -17,10 +17,11 @@ from ..core import hash_password, require_global_role
 from ..crud import audit
 from ..crud import faction as faction_crud
 from ..crud.notification import notify
-from ..database import (AuditLog, DiscordAccount, Faction, GlobalRole,
-                        GlobalRoleName, Offer, Role, Schematic, User, get_db)
+from ..database import (AddressCodeRequest, AuditLog, DiscordAccount, Faction,
+                        GlobalRole, GlobalRoleName, Offer, Role, Schematic,
+                        User, get_db)
 from ..database.clock import utcnow
-from ..misc import OfferStatus
+from ..misc import JoinRequestStatus, OfferStatus
 from ..schemas import (AdminFactionOut, AdminPasswordReset, AdminUserOut,
                        AuditLogOut)
 from .user import LEADER_ROLE_NAME, _in_a_real_faction, _send_to_no_faction
@@ -327,6 +328,7 @@ class AdminOverview(BaseModel):
     staff: int
     factions: int
     factions_pending: int
+    address_requests_pending: int
     offers_open: int
     schematics: int
     audit_last_week: int
@@ -352,6 +354,10 @@ def overview(
         ),
         factions_pending=count(
             Faction.faction_id, Faction.is_approved.is_(False), *real_faction
+        ),
+        address_requests_pending=count(
+            AddressCodeRequest.request_id,
+            AddressCodeRequest.status == JoinRequestStatus.PENDING.value,
         ),
         offers_open=count(Offer.offer_id, Offer.status == OfferStatus.OPEN),
         schematics=count(Schematic.schematic_id),

@@ -556,6 +556,7 @@ Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au 
 | `/ligne <ligne>` | tout le monde | État de la ligne et perturbations en cours |
 | `/itineraire <départ> <arrivée>` | tout le monde | Trajet en train entre deux gares, avec les perturbations sur le chemin |
 | `/faction <faction>` | tout le monde | Fiche publique d'une faction (emblème, chef, membres) |
+| `/adresse <recherche>` | tout le monde | Registre des codes d'adresse de colis : `06` ou `06-mairie` donne le titulaire et le lieu du code (avec un bouton vers la carte), `Arla` donne les codes de ce nom |
 | `/profil [joueur] [membre]` | tout le monde | Profil public d'un joueur, par son nom sur le site ou son compte Discord lié (le vôtre par défaut) |
 | Clic droit sur un message > Applications > « Ouvrir sur la carte » | tout le monde | Lien de la carte vers les coordonnées écrites dans le message (« 120 64 -340 », « x: 120 z: -340 ») |
 | `/offres` | tout le monde | Les 5 dernières offres publiques ouvertes (réponse visible de vous seul) |

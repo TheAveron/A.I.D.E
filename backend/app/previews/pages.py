@@ -71,6 +71,11 @@ STATIC_PAGES: dict[str, tuple[str, str]] = {
         "Documentation Age of Steam",
         "Les règles et les guides de la saison Age of Steam.",
     ),
+    "codes-adresse": (
+        "Codes d'adresse",
+        "Le registre des codes d'adresse de colis : à qui est chaque code "
+        "(06-…) sur le serveur Cube Crusader.",
+    ),
     "archives": ("Archives", "Les cartes et les documents des anciens serveurs."),
     "archives/documentation/CubeCrusaders": (
         "Archives : documentation",

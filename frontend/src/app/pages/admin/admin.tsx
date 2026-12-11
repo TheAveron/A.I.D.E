@@ -211,7 +211,7 @@ function AdminOverview({
 
     return (
         <div className="admin-overview">
-            {isAdmin && overview.factions_pending > 0 ? (
+            {isAdmin && overview.factions_pending > 0 && (
                 <div className="admin-todo" role="status">
                     <p>
                         <strong>
@@ -230,7 +230,27 @@ function AdminOverview({
                         Voir les factions en attente
                     </button>
                 </div>
-            ) : (
+            )}
+            {isAdmin && overview.address_requests_pending > 0 && (
+                <div className="admin-todo" role="status">
+                    <p>
+                        <strong>
+                            {overview.address_requests_pending} demande
+                            {overview.address_requests_pending > 1 ? "s" : ""} de
+                            code d&apos;adresse en attente.
+                        </strong>{" "}
+                        Accepter une demande attribue le prochain code libre.
+                    </p>
+                    <Link className="button" to="/codes-adresse">
+                        Voir les demandes
+                    </Link>
+                </div>
+            )}
+            {!(
+                isAdmin &&
+                (overview.factions_pending > 0 ||
+                    overview.address_requests_pending > 0)
+            ) && (
                 <p className="admin-all-clear">✓ Rien n&apos;attend votre intervention.</p>
             )}
 
@@ -257,6 +277,11 @@ function AdminOverview({
                     {canTrains && (
                         <li>
                             <Link to="/lines">Lignes, gares et trains</Link>
+                        </li>
+                    )}
+                    {isAdmin && (
+                        <li>
+                            <Link to="/codes-adresse">Registre des codes d&apos;adresse</Link>
                         </li>
                     )}
                     <li>
