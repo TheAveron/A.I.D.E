@@ -88,6 +88,7 @@ const aideRoutes = [
     route("actual", "./app/pages/archives/maps/currentmap.tsx"),
     route("network", "./app/pages/network/network.tsx"),
     route("evenements", "./app/pages/events/events.tsx"),
+    route("codes-adresse", "./app/pages/addresscodes/registry.tsx"),
 
     route("documentation", "./app/pages/documentation/documentation.tsx"),
 

@@ -88,6 +88,11 @@ def to_message(reply: commands.Reply) -> dict[str, Any]:
         embed.set_thumbnail(url=reply.thumbnail)
     embed.set_footer(text=FOOTER)
     message["embed"] = embed
+    if reply.buttons:
+        view = discord.ui.View(timeout=None)
+        for label, url in reply.buttons[:5]:
+            view.add_item(discord.ui.Button(label=label[:80], url=url))
+        message["view"] = view
     return message
 
 
@@ -412,6 +417,27 @@ class SlashCommands:
             faction: app_commands.Range[str, 1, 100],
         ) -> None:
             reply = await self.reply("faction_card", value=faction)
+            await self._answer(interaction, reply)
+
+        async def address_autocomplete(
+            interaction: discord.Interaction, current: str
+        ) -> list[app_commands.Choice[str]]:
+            return await self.choices("address_choices", typed=current)
+
+        @tree.command(
+            name="adresse",
+            description="À qui est un code d'adresse de colis, ou le code d'un lieu",
+            guild=guild,
+        )
+        @app_commands.describe(
+            recherche="Un code (06), une adresse (06-mairie) ou un nom (Arla)"
+        )
+        @app_commands.autocomplete(recherche=address_autocomplete)
+        async def adresse(
+            interaction: discord.Interaction,
+            recherche: app_commands.Range[str, 1, 100],
+        ) -> None:
+            reply = await self.reply("address_lookup", value=recherche)
             await self._answer(interaction, reply)
 
         async def user_autocomplete(

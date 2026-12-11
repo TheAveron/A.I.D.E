@@ -2,6 +2,7 @@ import { useMe } from "../../hooks/users/me";
 import { useRole } from "../../hooks/factions/role";
 import type { FactionType } from "../../types/factions";
 import { ApprovalToggle } from "./approvaltoggle";
+import FactionAddressCodes from "../addresscodes/faction_address_codes";
 
 /**
  * What a faction is about: its description and how it takes new members.
@@ -51,6 +52,7 @@ export default function FactionInfo({
                         {faction.is_approved ? "Oui" : "Non"}
                     </span>
                 </div>
+                <FactionAddressCodes factionId={faction.faction_id} />
             </div>
         </div>
     );

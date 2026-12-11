@@ -34,6 +34,8 @@ class Reply:
     color: Optional[str] = None  # "#rrggbb"
     thumbnail: Optional[str] = None
     fields: list[tuple[str, str]] = field(default_factory=list)
+    # Link buttons under the message: (label, url)
+    buttons: list[tuple[str, str]] = field(default_factory=list)
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> "Reply":
@@ -45,6 +47,11 @@ class Reply:
             color=data.get("color"),
             thumbnail=data.get("thumbnail"),
             fields=[(str(n), str(v)) for n, v in data.get("fields") or []],
+            buttons=[
+                (str(label), str(url))
+                for label, url in data.get("buttons") or []
+                if str(url).startswith(("https://", "http://"))
+            ],
         )
 
 

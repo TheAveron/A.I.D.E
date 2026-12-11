@@ -32,14 +32,15 @@ from .api import offer as offer_api
 from .api import offer_watches as offer_watches_api
 from .core import settings
 from .core.discord_text import plain as _plain
+from .crud import address_code as crud_address
 from .crud import discord as crud_discord
 from .crud import line_notice as crud_notice
 from .crud import notification_settings as crud_settings
 from .crud import offer_watch as crud_watch
 from .crud.announcement import check_can_manage
 from .crud.train import can_manage_line
-from .database import (Currency, DiscordAccount, Faction, Line, Offer,
-                       OfferWatch, Role, Station, User)
+from .database import (AddressCode, Currency, DiscordAccount, Faction, Line,
+                       Offer, OfferWatch, Role, Station, User)
 from .database.clock import utcnow
 from .misc import (LEADER_ROLE_NAME, FactionPermission, LineStatus,
                    OfferStatus, OfferType)
@@ -79,6 +80,8 @@ class Reply:
     color: Optional[str] = None  # "#rrggbb"
     thumbnail: Optional[str] = None
     fields: list[tuple[str, str]] = field(default_factory=list)
+    # Link buttons under the message: (label, url)
+    buttons: list[tuple[str, str]] = field(default_factory=list)
 
 
 def linked_user(db: Session, discord_id: int) -> Optional[User]:
@@ -340,6 +343,83 @@ def faction_card(db: Session, site_url: str, value: str) -> Reply:
     if not faction.is_approved:
         reply.fields.append(("Statut", "En attente d'approbation"))
     return reply
+
+
+def address_choices(db: Session, typed: str) -> list[tuple[str, str]]:
+    """(label, code) of the codes in use whose code, holder or place
+    matches `typed`."""
+    code = crud_address.code_of_address(typed)
+    entries = crud_address.list_codes(db)
+    if code is not None:
+        found = [e for e in entries if e.code == code]
+    elif not typed.strip():
+        found = entries  # the field just opened: the first codes
+    else:
+        found = [e for e in entries if crud_address.matches(e, typed)]
+    return [
+        (f"{e.code} · {crud_address.describe(e)}"[:100], e.code)
+        for e in found[:LINES_SUGGESTED]
+    ]
+
+
+def _address_card(site_url: str, entry: AddressCode) -> Reply:
+    reply = Reply(
+        f"Les adresses de colis commencent par **{entry.code}-**.",
+        public=True,
+        title=f"Code d'adresse {entry.code} · {entry.holder or '?'}"[:256],
+        url=f"{site_url}/codes-adresse?q={entry.code}",
+    )
+    reply.fields.append(("Titulaire", entry.holder or "?"))
+    if entry.place_label:
+        kind = "Projet" if entry.place_kind == "project" else "Territoire"
+        place = f"{kind} {entry.place_label}"
+        if entry.place_lost:
+            place += " (supprimé de la carte)"
+        reply.fields.append(("Lieu", place))
+    if entry.note:
+        reply.fields.append(("Note", entry.note))
+    position = crud_address.map_position(entry)
+    if position is not None:
+        dimension, x, z = position
+        params = {"x": x, "z": z, "zoom": 4, "nom": entry.place_label or entry.code}
+        if dimension != "overworld":
+            params = {"dim": dimension, **params}
+        query = urllib.parse.urlencode(params)
+        reply.buttons.append(("Ouvrir sur la carte", f"{site_url}/actual?{query}"))
+    return reply
+
+
+def address_lookup(db: Session, site_url: str, value: str) -> Reply:
+    """/adresse: a code or an address ("06", "06-mairie") gives whose it is;
+    a name gives the codes of that holder or place."""
+    value = value.strip()
+    code = crud_address.code_of_address(value)
+    if code is not None:
+        entry = next(
+            (e for e in crud_address.list_codes(db, True) if e.code == code), None
+        )
+        if entry is None:
+            return Reply(f"❌ Le code {code} n'est attribué à personne.")
+        if entry.retired_at is not None:
+            return Reply(
+                f"Le code {code} est retiré : il n'est plus utilisé, "
+                "mais reste réservé."
+            )
+        return _address_card(site_url, entry)
+    found = [e for e in crud_address.list_codes(db) if crud_address.matches(e, value)]
+    if not found:
+        return Reply(f"❌ Aucun code d'adresse pour « {value[:60]} ».")
+    if len(found) == 1:
+        return _address_card(site_url, found[0])
+    lines = [f"**{e.code}** · {crud_address.describe(e)}" for e in found[:15]]
+    if len(found) > 15:
+        lines.append(f"… et {len(found) - 15} autres")
+    return Reply(
+        "\n".join(lines),
+        public=True,
+        title=f"Codes d'adresse : « {value[:60]} »",
+        url=f"{site_url}/codes-adresse?q={urllib.parse.quote(value[:60])}",
+    )
 
 
 def user_choices(db: Session, typed: str) -> list[tuple[str, str]]:
@@ -1047,6 +1127,8 @@ COMMANDS: dict[str, Callable[..., Any]] = {
         route_plan,
         faction_choices,
         faction_card,
+        address_choices,
+        address_lookup,
         user_choices,
         profile_card,
         check_announcement,

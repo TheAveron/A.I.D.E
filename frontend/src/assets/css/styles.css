@@ -32,6 +32,7 @@
 @import "./components/factions.css";
 @import "./components/documents.css";
 @import "./components/events.css";
+@import "./components/addresscodes.css";
 
 /* layout */
 @import "./layout/header.css";

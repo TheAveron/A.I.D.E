@@ -106,6 +106,7 @@ export interface AdminOverviewType {
     staff: number;
     factions: number;
     factions_pending: number;
+    address_requests_pending: number;
     offers_open: number;
     schematics: number;
     audit_last_week: number;
