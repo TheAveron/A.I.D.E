@@ -19,7 +19,7 @@ import type { TrainService, TrainType } from "../../types/trains";
 export default function TrainNewPage() {
     const navigate = useNavigate();
     const { lines } = useLines();
-    const { user, factionId } = useTrainRights();
+    const { user, ownerFactionId: factionId } = useTrainRights();
 
     const [line, setLine] = useState("");
     const [service, setService] = useState<TrainService | "">("");

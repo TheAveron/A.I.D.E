@@ -13,12 +13,12 @@ from ..crud import faction_event
 from ..crud import faction_role as faction_role_crud
 from ..crud import normalize
 from ..crud.faction_event import FactionEventKind
-from ..crud.notification import notify
-from ..database import User, get_db
+from ..crud.notification import members_with_permission, notify, notify_many
+from ..database import FactionEvent, GlobalRole, GlobalRoleName, User, get_db
 from ..misc import (DEPUTY_ROLE_NAME, LEADER_ROLE_NAME, FactionPermission,
                     check_faction_permission)
-from ..schemas import (FactionCreate, FactionEventOut, FactionOut,
-                       FactionUpdate, LeadershipTransfer)
+from ..schemas import (FactionApprovalOut, FactionCreate, FactionEventOut,
+                       FactionOut, FactionUpdate, LeadershipTransfer)
 from .documentation import archive_faction_folder, move_faction_folder
 
 logger = logging.getLogger("aide")
@@ -91,6 +91,18 @@ def create_faction(
     faction_event.record(
         db, faction.faction_id, FactionEventKind.FACTION_CREATED, actor=user
     )
+    # A new faction waits for the staff's approval before it may act on the
+    # economy: the admins hear of it at once.
+    admins = db.query(GlobalRole.user_id).filter(
+        GlobalRole.role == GlobalRoleName.ADMIN.value
+    )
+    notify_many(
+        db,
+        [user_id for (user_id,) in admins],
+        "faction_pending",
+        f"Nouvelle faction à approuver : {faction.name}",
+        "/admin?onglet=factions",
+    )
     db.commit()
     db.refresh(faction)
     return faction
@@ -119,6 +131,47 @@ def get_faction(faction_id: int, db: Session = Depends(get_db)):
     if not faction:
         raise HTTPException(status_code=404, detail="Faction not found")
     return faction
+
+
+@router.get("/{faction_id}/approval", response_model=FactionApprovalOut)
+def faction_approval(
+    faction_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> FactionApprovalOut:
+    """Where the faction stands with the staff, and why it lost its approval
+    (members and admins only)."""
+    faction = faction_crud.get_faction(db, faction_id)
+    if not faction:
+        raise HTTPException(status_code=404, detail="Faction not found")
+    if current_user.faction_id != faction_id and not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the faction's members can read its approval",
+        )
+    last = (
+        db.query(FactionEvent)
+        .filter(
+            FactionEvent.faction_id == faction_id,
+            FactionEvent.kind.in_(
+                (
+                    FactionEventKind.FACTION_APPROVED.value,
+                    FactionEventKind.FACTION_UNAPPROVED.value,
+                )
+            ),
+        )
+        .order_by(FactionEvent.event_id.desc())
+        .first()
+    )
+    if faction.is_approved:
+        return FactionApprovalOut(
+            state="approved", since=last.created_at if last else None
+        )
+    if last is not None and last.kind == FactionEventKind.FACTION_UNAPPROVED.value:
+        return FactionApprovalOut(
+            state="suspended", note=last.detail, since=last.created_at
+        )
+    return FactionApprovalOut(state="pending", since=faction.created_at)
 
 
 @router.get("/{faction_id}/activity", response_model=list[FactionEventOut])
@@ -173,7 +226,9 @@ def update_faction(
     # it must only ever be set by a real admin, never by a faction's own
     # leadership (manage_roles is a faction-internal permission, not a
     # staff one).
-    if "is_approved" in provided_fields and not current_user.is_admin:
+    if (
+        "is_approved" in provided_fields or "approval_note" in provided_fields
+    ) and not current_user.is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only a server admin can approve or unapprove a faction",
@@ -181,7 +236,8 @@ def update_faction(
 
     # Any other field (name, description, ...) still goes through the
     # normal faction-scoped permission check.
-    other_fields = {k: v for k, v in provided_fields.items() if k != "is_approved"}
+    staff_fields = ("is_approved", "approval_note")
+    other_fields = {k: v for k, v in provided_fields.items() if k not in staff_fields}
     if other_fields:
         check_faction_permission(
             current_user,
@@ -203,6 +259,7 @@ def update_faction(
         and new_name != old_name
         and move_faction_folder(old_name, new_name)
     )
+    approval_note = (faction_update.approval_note or "").strip() or None
     try:
         updated_faction = faction_crud.update_faction_validation(
             db, faction, faction_update
@@ -221,8 +278,10 @@ def update_faction(
         description_before=description_before,
         admission_before=admission_before,
         approval_before=approval_before,
+        approval_note=approval_note,
     )
     if bool(updated_faction.is_approved) != approval_before:
+        _notify_approval(db, updated_faction, approval_note)
         audit.record(
             db,
             current_user,
@@ -234,6 +293,7 @@ def update_faction(
             "faction",
             updated_faction.faction_id,
             updated_faction.name,
+            None if updated_faction.is_approved else approval_note,
         )
     db.commit()
     db.refresh(updated_faction)
@@ -248,6 +308,7 @@ def _record_settings_changes(
     description_before: str | None,
     admission_before: bool,
     approval_before: bool,
+    approval_note: str | None = None,
 ) -> None:
     """Put what an update changed in the faction's activity feed."""
     fid = faction.faction_id
@@ -282,7 +343,29 @@ def _record_settings_changes(
                 if faction.is_approved
                 else FactionEventKind.FACTION_UNAPPROVED
             ),
+            detail=None if faction.is_approved else approval_note,
         )
+
+
+def _notify_approval(db: Session, faction, note: str | None) -> None:
+    """Tell the faction's leadership (manage_roles) that the staff approved
+    it, or withdrew its approval."""
+    if faction.is_approved:
+        message = (
+            f"{faction.name} est approuvée par l'équipe : monnaie, marché, "
+            "carte, Discord et trains sont débloqués"
+        )
+    else:
+        message = f"L'équipe a retiré l'approbation de {faction.name}" + (
+            f" : {note}" if note else ""
+        )
+    notify_many(
+        db,
+        members_with_permission(db, faction.faction_id, FactionPermission.MANAGE_ROLES),
+        "faction_approval",
+        message,
+        f"/faction/{faction.faction_id}",
+    )
 
 
 @router.post("/transfer/{faction_id}", response_model=FactionOut)

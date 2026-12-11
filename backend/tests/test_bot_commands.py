@@ -313,6 +313,30 @@ def test_recent_offers_are_public_and_open(cenv):
     assert not reply.public
 
 
+def test_recent_offers_skip_unapproved_factions(cenv):
+    s = cenv.Session()
+    s.add(Faction(faction_id=9, name="Gelée", is_approved=False))
+    s.commit()
+    base = dict(
+        currency_id=1,
+        price_per_unit=1,
+        quantity=1,
+        init_quantity=1,
+        status=OfferStatus.OPEN,
+        offer_type=OfferType.SELL,
+    )
+    s.add_all(
+        [
+            Offer(item_description="Gelé", faction_id=9, **base),
+            Offer(item_description="Libre", faction_id=1, **base),
+        ]
+    )
+    s.commit()
+    s.close()
+    reply = cenv.run(commands.recent_offers, SITE)
+    assert reply.text == "**Vente** · Libre · 1 × 1 Diamant"
+
+
 # /lier
 
 

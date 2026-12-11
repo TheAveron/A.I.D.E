@@ -14,7 +14,12 @@ from app.schemas import CurrencyCreate, CurrencyUpdate
 @pytest.fixture
 def db(db_engine):
     s = sessionmaker(bind=db_engine)()
-    s.add_all([Faction(faction_id=1, name="A"), Faction(faction_id=2, name="B")])
+    s.add_all(
+        [
+            Faction(faction_id=1, name="A", is_approved=True),
+            Faction(faction_id=2, name="B", is_approved=True),
+        ]
+    )
     s.add(Role(role_id=1, name="Tresorier", faction_id=1, manage_funds=True))
     s.add(Role(role_id=2, name="Membre", faction_id=1))
     s.add(

@@ -108,7 +108,11 @@ def update_faction_validation(
     db: Session, faction: Faction, faction_update: FactionUpdate
 ):
     try:
-        for key, value in faction_update.model_dump(exclude_unset=True).items():
+        # approval_note is not a column: it goes to the activity feed
+        changes = faction_update.model_dump(
+            exclude_unset=True, exclude={"approval_note"}
+        )
+        for key, value in changes.items():
             setattr(faction, key, value)
         db.commit()
         db.refresh(faction)

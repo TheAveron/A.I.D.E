@@ -19,6 +19,15 @@ export interface FactionType extends FactionFormData {
     emblem_url: string | null;
 }
 
+/** GET /factions/{id}/approval (members and admins) */
+export interface FactionApprovalType {
+    // "pending": never approved yet; "suspended": the staff withdrew it
+    state: "approved" | "pending" | "suspended";
+    /** Why the staff withdrew its approval, if it said */
+    note: string | null;
+    since: string | null;
+}
+
 export interface FactionHook extends HookResult {
     faction: FactionType | null;
     refresh: () => void;

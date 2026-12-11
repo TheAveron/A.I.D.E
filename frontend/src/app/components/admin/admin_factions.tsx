@@ -3,6 +3,7 @@ import { Fragment, useState } from "react";
 import { Link } from "react-router";
 
 import { FactionState as FactionStatePanel } from "./admin_state";
+import FormDialog from "../common/form_dialog";
 import ToolbarPanels from "../network/toolbar_panels";
 import { useAdminFactions } from "../../hooks/admin/admin";
 import { getErrorMessage } from "../../utils/apierror";
@@ -42,11 +43,14 @@ export default function AdminFactions() {
         }
     };
 
-    const setApproved = (f: AdminFactionType, value: boolean) =>
+    // Withdrawing it freezes the faction (offers off the market, no currency,
+    // map, Discord or trains); the note is shown to its members.
+    const setApproved = (f: AdminFactionType, value: boolean, note = "") =>
         run(
             () =>
                 axios.put(`/factions/update/${f.faction_id}`, {
                     is_approved: value,
+                    ...(value ? {} : { approval_note: note.trim() || null }),
                 }),
             `✅ ${f.name} ${value ? "approuvée" : "n'est plus approuvée"}`,
         );
@@ -182,20 +186,33 @@ export default function AdminFactions() {
                                             {!f.deleted_at &&
                                                 f.name !== NO_FACTION && (
                                                     <>
-                                                        <button
-                                                            type="button"
-                                                            className="button"
-                                                            onClick={() =>
-                                                                setApproved(
-                                                                    f,
-                                                                    !f.is_approved,
-                                                                )
-                                                            }
-                                                        >
-                                                            {f.is_approved
-                                                                ? "Retirer l'approbation"
-                                                                : "Approuver"}
-                                                        </button>{" "}
+                                                        {f.is_approved ? (
+                                                            <UnapproveDialog
+                                                                faction={f}
+                                                                onConfirm={(
+                                                                    note,
+                                                                ) =>
+                                                                    setApproved(
+                                                                        f,
+                                                                        false,
+                                                                        note,
+                                                                    )
+                                                                }
+                                                            />
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                className="button"
+                                                                onClick={() =>
+                                                                    setApproved(
+                                                                        f,
+                                                                        true,
+                                                                    )
+                                                                }
+                                                            >
+                                                                Approuver
+                                                            </button>
+                                                        )}{" "}
                                                         <button
                                                             type="button"
                                                             className="button button-quiet button-danger"
@@ -242,5 +259,64 @@ export default function AdminFactions() {
                 </table>
             </div>
         </div>
+    );
+}
+
+/** Withdraw a faction's approval, with an optional note for its members. */
+function UnapproveDialog({
+    faction,
+    onConfirm,
+}: {
+    faction: AdminFactionType;
+    onConfirm: (note: string) => Promise<unknown>;
+}) {
+    const [note, setNote] = useState("");
+    const [busy, setBusy] = useState(false);
+    return (
+        <FormDialog
+            label="Retirer l'approbation"
+            title={`Retirer l'approbation de ${faction.name}`}
+            buttonClassName="button button-quiet button-danger"
+        >
+            {(close) => (
+                <form
+                    onSubmit={async (e) => {
+                        e.preventDefault();
+                        setBusy(true);
+                        await onConfirm(note);
+                        setBusy(false);
+                        setNote("");
+                        close();
+                    }}
+                >
+                    <p>
+                        La faction est gelée : ses offres ouvertes quittent le
+                        marché (sans être annulées), elle ne gère plus sa
+                        monnaie, ni la carte, ni Discord, et ne reçoit plus de
+                        trains ou de lignes. Rien n&apos;est supprimé : tout
+                        revient si vous l&apos;approuvez de nouveau.
+                    </p>
+                    <div className="modal-field">
+                        <label htmlFor={`unapprove-note-${faction.faction_id}`}>
+                            Motif (facultatif, montré aux membres)
+                        </label>
+                        <textarea
+                            id={`unapprove-note-${faction.faction_id}`}
+                            maxLength={300}
+                            rows={3}
+                            value={note}
+                            onChange={(e) => setNote(e.target.value)}
+                        />
+                    </div>
+                    <button
+                        type="submit"
+                        className="button"
+                        disabled={busy}
+                    >
+                        Retirer l&apos;approbation
+                    </button>
+                </form>
+            )}
+        </FormDialog>
     );
 }

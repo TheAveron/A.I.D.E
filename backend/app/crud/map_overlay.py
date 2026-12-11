@@ -19,7 +19,8 @@ from sqlalchemy.orm import Session
 from ..database import Faction, MapMarker, MapTerritory, User
 from ..database.clock import utcnow
 from ..misc import (CURRENT_MAPS, STRUCTURE_KINDS, FactionPermission,
-                    MarkerKind, check_faction_permission)
+                    MarkerKind, check_faction_approved,
+                    check_faction_permission)
 from ..schemas import (MarkerCreate, MarkerUpdate, TerritoryCreate,
                        TerritoryUpdate)
 
@@ -51,6 +52,14 @@ def holds_manage_territory(user: User, faction_id: Optional[int]) -> bool:
     except HTTPException:
         return False
     return True
+
+
+def check_faction_may_draw(db: Session, user: User, faction_id: Optional[int]) -> None:
+    """A faction draws on the map once the staff has approved it (admins
+    still draw for any faction)."""
+    if faction_id is None or user.is_admin:
+        return
+    check_faction_approved(db.get(Faction, faction_id))
 
 
 def _live_faction(db: Session, faction_id: int) -> Faction:
@@ -130,6 +139,7 @@ def create_territory(
     fields = data.model_dump(exclude={"faction_id", "user_id"})
     if data.faction_id is not None:
         _live_faction(db, data.faction_id)
+        check_faction_may_draw(db, user, data.faction_id)
         holds = holds_manage_territory(user, data.faction_id)
         if not user.is_admin and not holds:
             raise _error(
@@ -303,6 +313,7 @@ def create_marker(
         override = True
     if data.faction_id is not None:
         _live_faction(db, data.faction_id)
+        check_faction_may_draw(db, user, data.faction_id)
         holds = holds_manage_territory(user, data.faction_id)
         if not user.is_admin and not holds:
             raise _error(

@@ -5,9 +5,10 @@ from sqlalchemy.orm import Session
 
 from ..core import get_current_user, get_optional_user
 from ..crud import offer as offer_crud
+from ..crud.faction import get_faction
 from ..database import Offer, User, get_db
 from ..misc import (FactionPermission, OfferStatus, OfferType,
-                    check_faction_permission)
+                    check_faction_approved, check_faction_permission)
 from ..schemas import (OfferAccept, OfferAcceptOut, OfferCreate, OfferOut,
                        OfferUpdate)
 
@@ -91,6 +92,7 @@ def create_offer(
             FactionPermission.CREATE_OFFERS,
             target_faction_id=offer_in.faction_id,
         )
+        check_faction_approved(get_faction(db, offer_in.faction_id))
     elif offer_in.user_id != current_user.user_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -125,6 +127,10 @@ def modify_offer(
     offer = offer_crud.get_offer(db, offer_id)
     if not offer:
         raise HTTPException(status_code=404, detail="Offer not found")
+    manager = _offer_manager(current_user, offer)
+    if offer.faction_id is not None and update_data.status != OfferStatus.CANCELLED:
+        # A frozen faction may withdraw its offers, not change them
+        check_faction_approved(offer.faction)
 
     return offer_crud.update_offer(
         db,
@@ -132,7 +138,7 @@ def modify_offer(
         update_data,
         actor_name=current_user.username,
         actor=current_user,
-        **_offer_manager(current_user, offer),
+        **manager,
     )
 
 

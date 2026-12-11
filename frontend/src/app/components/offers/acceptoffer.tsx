@@ -40,6 +40,8 @@ export function AcceptOfferButton({
     const cantBuyFaction =
         !user?.faction_id ||
         !role?.accept_offers ||
+        // A faction waiting for the staff's approval buys nothing (API rule)
+        user.faction_approved === false ||
         (offerFactionId && offerFactionId === user.faction_id);
     // Only show the "Acheter pour" section if there is a *choice* (both available)
     const hasChoice = !cantBuySelf && !cantBuyFaction;
@@ -86,11 +88,7 @@ export function AcceptOfferButton({
 
     return (
         <div>
-            <button
-                type="button"
-                className="button"
-                onClick={openModal}
-            >
+            <button type="button" className="button" onClick={openModal}>
                 Accepter
             </button>
 

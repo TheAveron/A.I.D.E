@@ -25,9 +25,20 @@ export default function CurrencyInfo() {
         !!role?.manage_funds &&
         role.faction_id === user?.faction_id &&
         user?.faction_id?.toString() === factionid;
+    // A faction waiting for the staff's approval neither runs nor joins a
+    // currency; money admins act for any faction (API: currencies._check_approved)
+    const frozen =
+        user?.faction_approved === false &&
+        !user?.global_roles?.includes("money_admin");
+    const pendingHint = (
+        <p className="pending-hint">
+            Votre faction attend l'approbation de l'équipe : la monnaie se gère
+            une fois la faction approuvée.
+        </p>
+    );
     // Changing the currency itself: issuer managers and money admins (the
     // server says which, since a faction may use a currency it doesn't issue)
-    const canManage = !!currency?.can_manage;
+    const canManage = !!currency?.can_manage && !frozen;
     // The declared total's history: any faction using it, and money admins
     const canSeeHistory = canManage || ownFundsManager;
 
@@ -88,7 +99,9 @@ export default function CurrencyInfo() {
                                             )}
                                             <CurrencySettings
                                                 key={`${currency.name}/${currency.symbol}`}
-                                                currencyId={currency.currency_id}
+                                                currencyId={
+                                                    currency.currency_id
+                                                }
                                                 name={currency.name}
                                                 symbol={currency.symbol}
                                                 onChanged={refresh}
@@ -108,7 +121,8 @@ export default function CurrencyInfo() {
                                     viewerHoldsFunds={ownFundsManager}
                                     onChanged={refresh}
                                 />
-                                {ownFundsManager && factionid && (
+                                {ownFundsManager && frozen && pendingHint}
+                                {ownFundsManager && factionid && !frozen && (
                                     <FactionCurrencyRequests
                                         factionId={factionid}
                                         hasCurrency
@@ -116,6 +130,11 @@ export default function CurrencyInfo() {
                                     />
                                 )}
                             </div>
+                        ) : ownFundsManager && frozen ? (
+                            <>
+                                <p>Pas de monnaie.</p>
+                                {pendingHint}
+                            </>
                         ) : ownFundsManager && factionid ? (
                             <>
                                 <NewCurrency onCreated={refresh} />
