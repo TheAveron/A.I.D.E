@@ -155,6 +155,9 @@ services:
       # Said when the site stops answering, if no channel is chosen for it in
       # Administration > Discord
       DISCORD_ALERT_CHANNEL_ID: ${DISCORD_ALERT_CHANNEL_ID:-}
+      # Copy the posts of the schematics forum to the site (needs the
+      # "Message Content" intent, see the README)
+      DISCORD_FORUM_IMPORT: ${DISCORD_FORUM_IMPORT:-0}
       AIDE_SITE_URL: https://${AIDE_DOMAIN:-cubecrusader.serveminecraft.net}
     volumes:
       - logs:/srv/backend/logs

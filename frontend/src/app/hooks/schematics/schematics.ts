@@ -17,6 +17,7 @@ export function schematicsUrl(filters: SchematicFilters = {}): string {
     if (filters.q?.trim()) params.set("q", filters.q.trim());
     for (const tag of filters.tags ?? []) params.append("tag", tag);
     if (filters.compliantOnly) params.set("compliant", "true");
+    if (filters.hidden) params.set("hidden", "true");
     if (filters.authorUserId) {
         params.set("author_user_id", String(filters.authorUserId));
     }

@@ -9,6 +9,7 @@ from .discord import (FACTION_ANNOUNCEMENTS, FORUM_FEEDS, ChannelKind,
                       DiscordLiveMessage, DiscordOutbox, DiscordThread,
                       OutboxStatus)
 from .discord_account import DiscordAccount, DiscordAuthCode
+from .discord_ghost import DiscordGhost
 from .faction import Faction, FactionEmblem
 from .faction_document import FactionDocument, FactionDocumentVersion
 from .faction_event import FactionEvent

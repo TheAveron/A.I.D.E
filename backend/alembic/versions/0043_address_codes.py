@@ -1,7 +1,7 @@
 """address codes: the registry of package address prefixes
 
-Revision ID: 0042
-Revises: 0041
+Revision ID: 0043
+Revises: 0042
 Create Date: 2026-12-09 16:00:00.000000
 """
 
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0042"
-down_revision: Union[str, Sequence[str], None] = "0041"
+revision: str = "0043"
+down_revision: Union[str, Sequence[str], None] = "0042"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -9,6 +9,7 @@ import SchematicPreview from "../../components/schematics/schematic_preview";
 import { formatSize } from "../../utils/schematics";
 import type { SchematicSummaryType } from "../../types/schematics";
 import PageHeader from "../../components/common/page_header";
+import { useMe } from "../../hooks/users/me";
 
 /** The schematics gallery. Filters live in the URL, so a view can be shared. */
 export default function SchematicsGallery() {
@@ -16,11 +17,15 @@ export default function SchematicsGallery() {
     const q = params.get("q") ?? "";
     const selected = params.getAll("tag");
     const compliantOnly = params.get("conforme") === "1";
+    const { user } = useMe();
+    const isAdmin = !!user?.is_admin;
+    const hidden = isAdmin && params.get("masques") === "1";
 
     const { schematics, loading, error } = useSchematics({
         q,
         tags: selected,
         compliantOnly,
+        hidden,
     });
     const { tags } = useSchematicTags();
 
@@ -44,7 +49,7 @@ export default function SchematicsGallery() {
         <div className="information-container">
             <PageHeader
                 title="Schematics"
-                description="Les constructions partagées par les joueurs, à coller en jeu avec la Schematicannon de Create ou un bloc de structure."
+                description="Les constructions partagées par les joueurs, à coller en jeu avec la Schematicannon de Create ou un bloc de structure. Un post du forum Discord des schematics avec son fichier .nbt arrive ici tout seul."
                 actions={
                     <Link className="button" to="/schematiques/nouveau">
                         Déposer un schematic
@@ -86,6 +91,24 @@ export default function SchematicsGallery() {
                         />
                         Conformes aux normes uniquement
                     </label>
+                    {isAdmin && (
+                        <label>
+                            <input
+                                type="checkbox"
+                                checked={hidden}
+                                onChange={(e) =>
+                                    update((next) => {
+                                        if (e.target.checked) {
+                                            next.set("masques", "1");
+                                        } else {
+                                            next.delete("masques");
+                                        }
+                                    })
+                                }
+                            />
+                            Masqués (post supprimé sur Discord)
+                        </label>
+                    )}
                 </div>
 
                 {(tags.length > 0 || selected.length > 0) && (
@@ -130,7 +153,9 @@ export default function SchematicsGallery() {
                     <p>Chargement…</p>
                 ) : schematics.length === 0 ? (
                     <p className="empty-state">
-                        {q || selected.length || compliantOnly
+                        {hidden
+                            ? "Aucun schematic masqué."
+                            : q || selected.length || compliantOnly
                             ? "Aucun schematic ne correspond à ces filtres."
                             : "Aucun schematic n'a encore été déposé."}
                     </p>
@@ -173,6 +198,7 @@ function SchematicCard({ schematic }: { schematic: SchematicSummaryType }) {
                     )}
                     <p className="schematic-meta">
                         par {schematic.author_name ?? "un ancien joueur"}
+                        {schematic.author_discord_only && " (Discord)"}
                     </p>
                     {schematic.tags.length > 0 && (
                         <ul className="tag-list">

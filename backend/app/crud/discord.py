@@ -281,10 +281,15 @@ def offer_published(
     )
 
 
+def schematic_thread_key(schematic: Schematic) -> str:
+    return f"schematic:{schematic.schematic_id}"
+
+
 def _schematic_thread(schematic: Schematic) -> dict[str, Any]:
-    """The forum post of a schematic: opened by its first news, then reused."""
+    """The forum post of a schematic: opened by its first news, then reused
+    (for a schematic published on Discord: its own post)."""
     return {
-        "key": f"schematic:{schematic.schematic_id}",
+        "key": schematic_thread_key(schematic),
         "name": _cut(schematic.title, 100),
     }
 

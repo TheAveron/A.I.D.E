@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 
 from ..core import get_current_user
 from ..crud import audit
-from ..crud import discord as discord_crud
 from ..crud import schematic as crud
 from ..database import User, get_db
 from ..schemas import (ComplianceUpdate, MaterialCount, SchematicOut,
@@ -51,6 +50,7 @@ def list_schematics(
     q: Optional[str] = Query(None, max_length=MAX_TITLE_LENGTH),
     author_user_id: Optional[int] = None,
     compliant: Optional[bool] = None,
+    hidden: bool = False,
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 60,
     db: Session = Depends(get_db),
@@ -68,6 +68,8 @@ def list_schematics(
         compliant=compliant,
         skip=skip,
         limit=limit,
+        # The hidden ones (forum post deleted on Discord): admins only
+        hidden=hidden and current_user.is_admin,
     )
     return [crud.summary(s) for s in schematics]
 
@@ -86,9 +88,9 @@ def read_schematic(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    out = crud.detail(crud.get_schematic(db, schematic_id), current_user)
-    out.discord_thread_url = discord_crud.thread_url(db, f"schematic:{schematic_id}")
-    return out
+    return crud.detail(
+        db, crud.get_schematic(db, schematic_id, current_user), current_user
+    )
 
 
 @router.post("", response_model=SchematicOut, status_code=status.HTTP_201_CREATED)
@@ -112,7 +114,7 @@ async def create_schematic(
         filename=file.filename,
         preview=await _preview(preview),
     )
-    return crud.detail(schematic, current_user)
+    return crud.detail(db, schematic, current_user)
 
 
 @router.put("/{schematic_id}", response_model=SchematicOut)
@@ -122,8 +124,9 @@ def update_schematic(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    schematic = crud.get_schematic(db, schematic_id)
+    schematic = crud.get_schematic(db, schematic_id, current_user)
     crud.check_can_edit(current_user, schematic)
+    crud.check_can_edit_text(schematic)
     if crud.is_override(current_user, schematic):
         audit.record(
             db,
@@ -141,7 +144,7 @@ def update_schematic(
         description_set="description" in body.model_fields_set,
         tags=body.tags,
     )
-    return crud.detail(schematic, current_user)
+    return crud.detail(db, schematic, current_user)
 
 
 @router.post(
@@ -157,7 +160,7 @@ async def upload_version(
     current_user: User = Depends(get_current_user),
 ):
     """A new file for a schematic; the earlier ones stay downloadable."""
-    schematic = crud.get_schematic(db, schematic_id)
+    schematic = crud.get_schematic(db, schematic_id, current_user)
     crud.check_can_edit(current_user, schematic)
     data = await crud.read_upload(file, crud.MAX_NBT_BYTES, "schematic")
     if crud.is_override(current_user, schematic):
@@ -173,7 +176,7 @@ async def upload_version(
     crud.add_version(
         db, current_user, schematic, data=data, filename=file.filename, comment=comment
     )
-    return crud.detail(schematic, current_user)
+    return crud.detail(db, schematic, current_user)
 
 
 @router.put("/{schematic_id}/preview", response_model=SchematicOut)
@@ -183,12 +186,12 @@ async def replace_preview(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    schematic = crud.get_schematic(db, schematic_id)
+    schematic = crud.get_schematic(db, schematic_id, current_user)
     crud.check_can_edit(current_user, schematic)
     image = await _preview(preview)
     if image is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No image was sent")
-    return crud.detail(crud.set_preview(db, schematic, image), current_user)
+    return crud.detail(db, crud.set_preview(db, schematic, image), current_user)
 
 
 @router.delete("/{schematic_id}/preview", response_model=SchematicOut)
@@ -197,9 +200,9 @@ def delete_preview(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    schematic = crud.get_schematic(db, schematic_id)
+    schematic = crud.get_schematic(db, schematic_id, current_user)
     crud.check_can_edit(current_user, schematic)
-    return crud.detail(crud.set_preview(db, schematic, None), current_user)
+    return crud.detail(db, crud.set_preview(db, schematic, None), current_user)
 
 
 @router.get("/{schematic_id}/preview")
@@ -208,7 +211,7 @@ def read_preview(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    schematic = crud.get_schematic(db, schematic_id)
+    schematic = crud.get_schematic(db, schematic_id, current_user)
     if not schematic.preview_file:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This schematic has no preview")
     path = crud.stored_path(schematic.preview_file)
@@ -224,7 +227,7 @@ def download_version(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    schematic = crud.get_schematic(db, schematic_id)
+    schematic = crud.get_schematic(db, schematic_id, current_user)
     version = crud.get_version(schematic, number)
     path = crud.stored_path(version.file_name)
     if not path.is_file():
@@ -248,7 +251,7 @@ def read_materials(
     current_user: User = Depends(get_current_user),
 ):
     """The blocks needed to build a version, the most used first."""
-    schematic = crud.get_schematic(db, schematic_id)
+    schematic = crud.get_schematic(db, schematic_id, current_user)
     return crud.materials(db, crud.get_version(schematic, number))
 
 
@@ -266,7 +269,7 @@ def set_compliance(
             status.HTTP_403_FORBIDDEN,
             "Only a train admin (or an admin) can review a schematic",
         )
-    schematic = crud.get_schematic(db, schematic_id)
+    schematic = crud.get_schematic(db, schematic_id, current_user)
     version = crud.get_version(schematic, number)
     if version.compliant != body.compliant:
         crud.set_compliant(db, current_user, version, body.compliant)
@@ -281,7 +284,36 @@ def set_compliance(
         )
         db.commit()
         db.refresh(schematic)
-    return crud.detail(schematic, current_user)
+    return crud.detail(db, schematic, current_user)
+
+
+@router.post("/{schematic_id}/restore", response_model=SchematicOut)
+def restore_schematic(
+    schematic_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Show again a schematic hidden because its forum post was deleted on
+    Discord (admins only)."""
+    if not current_user.is_admin:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Only an admin can show a hidden schematic"
+        )
+    schematic = crud.get_schematic(db, schematic_id, current_user)
+    if schematic.hidden_at is not None:
+        crud.set_hidden(db, schematic, False)
+        audit.record(
+            db,
+            current_user,
+            audit.AuditAction.SCHEMATIC_CHANGED,
+            "schematic",
+            schematic.schematic_id,
+            schematic.title,
+            "shown again",
+        )
+        db.commit()
+        db.refresh(schematic)
+    return crud.detail(db, schematic, current_user)
 
 
 @router.delete("/{schematic_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -291,7 +323,7 @@ def delete_schematic(
     current_user: User = Depends(get_current_user),
 ):
     """Delete a schematic with all its versions and files."""
-    schematic = crud.get_schematic(db, schematic_id)
+    schematic = crud.get_schematic(db, schematic_id, current_user)
     crud.check_can_edit(current_user, schematic)
     if crud.is_override(current_user, schematic):
         audit.record(

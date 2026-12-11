@@ -5,6 +5,8 @@ import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+import discord
+
 from .api import HttpApi, SiteWatch
 from .client import AideBot
 from .config import ConfigError, NotConfigured, load_config
@@ -46,7 +48,16 @@ def main() -> int:
     # A second bot is refused by the site (it reports which bot it is)
     log.info("Starting the bot for %s (site API %s)", config.site_url, config.api_url)
     api = HttpApi(config.api_url, config.api_key, SiteWatch())
-    AideBot(config, api).run(config.token, log_handler=None)
+    if config.forum_import:
+        log.info("Copying the schematics forum to the site (Message Content intent)")
+    try:
+        AideBot(config, api).run(config.token, log_handler=None)
+    except discord.PrivilegedIntentsRequired:
+        log.error(
+            "Discord refuses the Message Content intent: tick it in the developer "
+            "portal (Bot tab), or set DISCORD_FORUM_IMPORT=0 (see the README)"
+        )
+        return 2
     return 0
 
 
