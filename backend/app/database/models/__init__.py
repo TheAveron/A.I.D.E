@@ -1,3 +1,4 @@
+from .address_code import AddressCode, AddressCodeRequest
 from .announcement import Announcement
 from .audit_log import AuditLog
 from .currency import Currency, CurrencyFaction, CurrencyLinkRequest

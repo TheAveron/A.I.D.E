@@ -36,6 +36,9 @@ export const AUDIT_LABELS: Record<string, string> = {
     schematic_deleted: "Schematic supprimé",
     discord_feed_changed: "Publication Discord modifiée",
     discord_faction_channel_changed: "Salon Discord de faction modifié",
+    address_code_changed: "Code d'adresse attribué ou modifié",
+    address_code_freed: "Code d'adresse libéré",
+    address_code_refused: "Demande de code d'adresse refusée",
 };
 
 export const GLOBAL_ROLE_LABELS: Record<string, string> = {
@@ -67,6 +70,7 @@ export const TARGET_LABELS: Record<string, string> = {
     schematic: "Schematic",
     announcement: "Annonce",
     discord: "Discord",
+    address_code: "Code d'adresse",
 };
 
 /**
@@ -102,6 +106,8 @@ export function targetLink(type: string, id: number | null): string | null {
         case "territory":
         case "marker":
             return `/actual`;
+        case "address_code":
+            return "/codes-adresse";
         default:
             return null;
     }

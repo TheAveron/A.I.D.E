@@ -26,6 +26,8 @@ import type { MapGeometry } from "../../utils/unmined";
 import { useFactions } from "../../hooks/factions/factions";
 import { useMapRights } from "../../hooks/network/maprights";
 import type { Selection } from "./map_viewer";
+import AddressCodeStatus from "../addresscodes/address_code_status";
+import { CURRENT_MAP_VARIANTS } from "../../utils/maps";
 
 export interface EntityRef {
     type: "territory" | "marker";
@@ -248,6 +250,18 @@ export default function MapEditor({
         factions?.find((f) => f.faction_id === id)?.color ?? null;
     // One spawn per map, and only an admin sets it
     const spawnExists = markers.some((m) => m.kind === "spawn");
+
+    // Address codes are for the current server's places; asking for one is
+    // for their owner (the admins enter codes in the registry)
+    const isCurrentMap = CURRENT_MAP_VARIANTS.some((v) => v.folder === folder);
+    const ownsPlace = (place: {
+        user_id: number | null;
+        faction_id: number | null;
+    }): boolean =>
+        !!rights.user &&
+        (place.user_id !== null
+            ? place.user_id === rights.user.user_id
+            : place.faction_id !== null && place.faction_id === rights.factionId);
 
     const territory =
         selected?.type === "territory"
@@ -660,6 +674,19 @@ export default function MapEditor({
             {selection.lines.map((line, i) => (
                 <p key={i}>{line}</p>
             ))}
+
+            {isCurrentMap && territory && (
+                <AddressCodeStatus
+                    territoryId={territory.territory_id}
+                    canAsk={ownsPlace(territory)}
+                />
+            )}
+            {isCurrentMap && marker?.kind === "city" && (
+                <AddressCodeStatus
+                    markerId={marker.marker_id}
+                    canAsk={ownsPlace(marker)}
+                />
+            )}
 
             {marker && isStructure(marker.kind) && (
                 <p className={`map-explored${marker.explored ? " done" : ""}`}>
