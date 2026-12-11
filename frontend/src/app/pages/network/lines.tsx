@@ -14,7 +14,7 @@ export default function LinesPage() {
     const { lines, loading, error } = useLines();
     const { notices } = useLineNotices();
     const rights = useTrainRights();
-    const canCreate = rights.isTrainAdmin || rights.factionId !== null;
+    const canCreate = rights.isTrainAdmin || rights.ownerFactionId !== null;
 
     return (
         <div className="information-container">

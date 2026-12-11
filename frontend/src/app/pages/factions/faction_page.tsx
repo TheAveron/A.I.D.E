@@ -4,6 +4,7 @@ import FactionAnnouncements from "../../components/announcements/faction_announc
 import PageTabs from "../../components/common/page_tabs";
 import CurrencyInfo from "../../components/currencies/currency_info";
 import FactionActivity from "../../components/factions/faction_activity";
+import FactionApprovalNotice from "../../components/factions/faction_approval_notice";
 import FactionBanner from "../../components/factions/faction_banner";
 import FactionDocuments from "../../components/factions/faction_documents";
 import FactionInfo from "../../components/factions/faction_infos";
@@ -47,8 +48,7 @@ export default function FactionDashboard() {
     const ownRole = !!role && role.faction_id === id && user?.faction_id === id;
     // Same rule as the API (crud/offer_history): view_transactions in this faction
     const canSeeHistory = ownRole && !!role?.view_transactions;
-    const canHandleRequests =
-        !!role?.handle_members && role.faction_id === id;
+    const canHandleRequests = !!role?.handle_members && role.faction_id === id;
     const canManageRoles =
         !!role &&
         !!role.manage_roles &&
@@ -81,6 +81,12 @@ export default function FactionDashboard() {
     return (
         <div className={`information-container faction-tab-${tab || "apercu"}`}>
             <FactionBanner faction={faction} onChanged={refresh} />
+            {/* Members (and admins) read what waits for the approval */}
+            {!faction.is_approved &&
+                !faction.deleted_at &&
+                (user?.faction_id === id || user?.is_admin) && (
+                    <FactionApprovalNotice factionId={id} />
+                )}
             <PageTabs
                 label="Parties de la faction"
                 current={tab ? `${base}/${tab}` : base}

@@ -13,9 +13,14 @@ export function useMapRights() {
     const { role, loading: roleLoading } = useRole(user?.role_id ?? null);
 
     const isAdmin = !!user?.is_admin;
-    // The faction the user can draw for, if any
+    // The faction the user can draw for, if any (not before the staff
+    // approved it: crud/map_overlay.check_faction_may_draw)
     const factionId =
-        role?.manage_territory && user?.faction_id ? user.faction_id : null;
+        role?.manage_territory &&
+        user?.faction_id &&
+        user.faction_approved !== false
+            ? user.faction_id
+            : null;
 
     const canManageFaction = (id: number): boolean =>
         isAdmin || (factionId !== null && factionId === id);

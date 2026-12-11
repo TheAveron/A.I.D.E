@@ -29,6 +29,16 @@ class FactionOut(FactionBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class FactionApprovalOut(BaseModel):
+    """Body of GET /factions/{faction_id}/approval (members and admins)."""
+
+    # "approved"; "pending": never approved yet; "suspended": the staff
+    # withdrew its approval
+    state: str
+    note: Optional[str] = None
+    since: Optional[UTCDatetime] = None
+
+
 class LeadershipTransfer(BaseModel):
     """Body of POST /factions/transfer/{faction_id}."""
 
@@ -41,6 +51,9 @@ class FactionUpdate(PartialUpdate):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     description: Optional[str] = Field(None, max_length=MAX_DESCRIPTION_LENGTH)
     is_approved: Optional[bool] = None
+    # Admins only, with is_approved=false: why the approval is withdrawn,
+    # shown to the faction's members (not stored on the faction itself)
+    approval_note: Optional[str] = Field(None, max_length=300)
     requires_approval: Optional[bool] = None
     # null or "" clears it
     color: Optional[str] = None

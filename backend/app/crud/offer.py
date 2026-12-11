@@ -10,7 +10,8 @@ from ..crud import get_faction
 from ..database import (Currency, Faction, Offer, OfferHistory, Role,
                         Transaction, User)
 from ..database.clock import utcnow
-from ..misc import FactionPermission, OfferAction, OfferStatus, OfferType
+from ..misc import (FactionPermission, OfferAction, OfferStatus, OfferType,
+                    check_faction_approved)
 from ..schemas import OfferAccept, OfferCreate, OfferUpdate
 from . import discord, faction_event
 from .faction_event import FactionEventKind
@@ -163,6 +164,22 @@ def get_offers(
         ]
         query = query.filter(
             or_(Offer.is_private.is_(False), Offer.offer_id.in_(visible_private))
+        )
+        # The offers of a faction waiting for the staff's approval are off
+        # the market (kept, not cancelled), except for its own members.
+        unapproved = db.query(Faction.faction_id).filter(
+            Faction.is_approved.is_not(True)
+        )
+        query = query.filter(
+            or_(
+                Offer.faction_id.is_(None),
+                Offer.faction_id.not_in(unapproved),
+                *(
+                    [Offer.faction_id == viewer.faction_id]
+                    if viewer is not None and viewer.faction_id is not None
+                    else []
+                ),
+            )
         )
     if status:
         query = query.filter(Offer.status == status)
@@ -380,6 +397,10 @@ def accept_offer(db: Session, current_user: User, offer_id: int, request: OfferA
     if offer.status != OfferStatus.OPEN:
         raise HTTPException(status_code=400, detail="Offer is not available")
 
+    if offer.faction_id is not None:
+        # Off the market while its faction waits for the staff's approval
+        check_faction_approved(offer.faction)
+
     buyer_identity = {}
     buyer = ""
     history_actor = {}
@@ -416,6 +437,7 @@ def accept_offer(db: Session, current_user: User, offer_id: int, request: OfferA
         buyer_identity = {"buyer_faction_id": current_user.faction_id}
 
         faction = get_faction(db, current_user.faction_id)
+        check_faction_approved(faction)
         if faction:
             buyer = f"{faction.name} (via {current_user.username})"
         else:

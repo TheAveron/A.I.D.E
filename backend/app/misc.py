@@ -195,6 +195,23 @@ def check_faction_permission(
         )
 
 
+FACTION_NOT_APPROVED = "This faction is awaiting approval by the server staff"
+
+
+def check_faction_approved(faction) -> None:
+    """Raise 403 unless `faction` is approved by the server staff.
+
+    Until then (or once the staff withdraws its approval) a faction runs
+    itself - members, roles, documents, internal announcements - but does
+    not act on what other players see or use: no currency, no market, no
+    territory, no Discord channel, no trains or lines.
+    """
+    if faction is None or not faction.is_approved:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=FACTION_NOT_APPROVED
+        )
+
+
 def require_faction_permission(permission: FactionPermission):
     """FastAPI dependency factory for the common case where the target
     faction id is directly a `faction_id` path parameter on the route.
