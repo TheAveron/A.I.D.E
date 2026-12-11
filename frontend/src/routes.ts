@@ -91,6 +91,9 @@ const aideRoutes = [
     route("codes-adresse", "./app/pages/addresscodes/registry.tsx"),
 
     route("documentation", "./app/pages/documentation/documentation.tsx"),
+
+    route("mentions-legales", "./app/pages/legal/legal_notice.tsx"),
+    route("confidentialite", "./app/pages/legal/privacy.tsx"),
     ...prefix("documentation/AgeOfSteam", [
         index("./app/pages/documentation/aos_document.tsx", {
             id: "aos-doc-index",
