@@ -161,14 +161,14 @@ export default function SchematicPage() {
                                 Télécharger ({formatBytes(current.size_bytes)})
                             </button>
                         )}
-                        {schematic.discord_url && (
+                        {schematic.discord_thread_url && (
                             <a
-                                className="button button-quiet"
-                                href={schematic.discord_url}
+                                className="button"
+                                href={schematic.discord_thread_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
                             >
-                                Discussion sur Discord
+                                Voir la discussion sur Discord
                             </a>
                         )}
                     </div>
@@ -380,10 +380,10 @@ function ManagePanel({
                         Publié depuis le forum Discord : le titre, la description
                         et les tags se modifient sur son post, et le site suit.
                     </p>
-                    {schematic.discord_url && (
+                    {schematic.discord_thread_url && (
                         <a
                             className="button button-quiet"
-                            href={schematic.discord_url}
+                            href={schematic.discord_thread_url}
                             target="_blank"
                             rel="noopener noreferrer"
                         >

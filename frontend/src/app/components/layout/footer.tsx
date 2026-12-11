@@ -3,7 +3,8 @@ import { Link } from "react-router";
 /**
  * Bottom of every page (hidden on full-screen maps, see
  * hooks/network/fullscreen_map.ts): the legal pages and how to reach the
- * publisher. Kept to one line on a wide screen.
+ * publisher, and the release the site was built from. Kept to one line on a
+ * wide screen.
  */
 function Footer() {
     return (
@@ -24,10 +25,15 @@ function Footer() {
                     </li>
                 </ul>
             </div>
-            <p className="site-footer-note">
-                Site non officiel de Minecraft, ni approuvé par Mojang ni
-                Microsoft, ni associé à eux.
-            </p>
+            <div className="site-footer-bottom">
+                <p className="site-footer-note">
+                    Site non officiel de Minecraft, ni approuvé par Mojang ni
+                    Microsoft, ni associé à eux.
+                </p>
+                <p className="site-footer-version">
+                    Version {__APP_VERSION__}
+                </p>
+            </div>
         </footer>
     );
 }

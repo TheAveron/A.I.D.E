@@ -138,7 +138,7 @@ def test_a_post_with_a_file_becomes_a_schematic_of_a_ghost(fenv):
     assert got["author_discord_only"] is True
     assert got["versions"][0]["uploaded_by_name"] == "Fantôme"
     assert got["versions"][0]["uploaded_by_discord_only"] is True
-    assert got["discord_url"] == f"https://discord.com/channels/{GUILD}/{POST}"
+    assert got["discord_thread_url"] == f"https://discord.com/channels/{GUILD}/{POST}"
     assert got["can_edit_text"] is False
     # Only the name and the id of the ghost are kept
     assert _ghosts(fenv) == {(GHOST, "Fantôme")}
@@ -314,7 +314,7 @@ def test_a_post_deleted_on_discord_hides_the_schematic(fenv):
     assert r.status_code == 403
     r = fenv.client.post(f"/schematics/{sid}/restore", headers=fenv.h("root"))
     assert r.status_code == 200 and r.json()["hidden"] is False
-    assert r.json()["discord_url"] is None  # its post is gone
+    assert r.json()["discord_thread_url"] is None  # its post is gone
     got = _get(fenv, sid).status_code
     assert got == 200
 

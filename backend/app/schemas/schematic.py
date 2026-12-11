@@ -135,8 +135,9 @@ class SchematicOut(SchematicSummary):
     can_edit: bool  # the viewer is the author or an admin
     # Title, description, tags: false when they change on Discord
     can_edit_text: bool = True
-    discord_url: Optional[str] = None  # its forum post
     can_review: bool  # the viewer may grant the "compliant" badge
+    # Its post in the schematics forum of the Discord server, if any
+    discord_thread_url: Optional[str] = None
 
 
 class MaterialCount(BaseModel):

@@ -95,6 +95,12 @@
     border: 0;
 }
 
+/* Settings: two columns of cards, each as long as its content */
+.information-container.settings-page > .settings-column {
+    grid-column: span 2;
+    gap: clamp(1.25rem, 2.5vw, 2rem);
+}
+
 /* The members card sets its own grid-column inline, hence !important below */
 @media only screen and (max-width: 1000px) {
     .information-container {

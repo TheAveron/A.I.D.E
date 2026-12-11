@@ -65,12 +65,32 @@
 
 /* "or log in with Discord", under the form */
 .login-discord {
+    gap: 1rem;
+    margin-top: 1.5rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* "ou" between two rules, the Discord button on the whole width */
+.login-discord > span {
+    display: flex;
     flex-direction: row;
     align-items: center;
-    justify-content: center;
     gap: 0.75rem;
-    margin-top: 1rem;
-    color: var(--muted);
+}
+
+.login-discord > span::before,
+.login-discord > span::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--border);
+}
+
+.login-discord > .button {
+    width: 100%;
+    max-width: none;
+    justify-content: center;
+    text-align: center;
 }
 
 .discord-signup-title {

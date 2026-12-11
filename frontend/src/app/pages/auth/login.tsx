@@ -86,7 +86,7 @@ function Login() {
                                     type="submit"
                                     className="button"
                                     value={
-                                        loading ? "Chargement ..." : "Log in"
+                                        loading ? "Chargement ..." : "Se connecter"
                                     }
                                     disabled={loading}
                                 />

@@ -320,13 +320,9 @@ def test_the_map_page_carries_its_preview(main_app, monkeypatch, tmp_path):
     assert r.text.endswith("</head><body>spa</body></html>")
     assert r.headers["cache-control"] == "no-cache"
     assert "content-security-policy" in {k.lower() for k in r.headers}
-    # Other pages are the plain index.html
-    assert (
-        client.get(
-            "/factions", headers={"Accept": "text/html,application/xhtml+xml"}
-        ).text
-        == PREVIEW_PAGE
-    )
+    # Every page has its preview
+    r = client.get("/network", headers={"Accept": "text/html,application/xhtml+xml"})
+    assert '<meta property="og:title" content="Plan du réseau ferré" />' in r.text
 
 
 def test_discord_gets_the_map_page_whatever_it_accepts(main_app, monkeypatch, tmp_path):
@@ -334,6 +330,22 @@ def test_discord_gets_the_map_page_whatever_it_accepts(main_app, monkeypatch, tm
     r = client.get("/actual?x=1&z=2", headers=DISCORD)
     assert r.status_code == 200
     assert "og:title" in r.text
-    # ... but only that page: not a way around the 404 of unknown paths
+    # ... and any page of the site: not a way around the 404 of unknown paths
+    r = client.get("/evenements", headers=DISCORD)
+    assert r.status_code == 200 and "og:title" in r.text
     r = client.get("/no-such-route", headers=DISCORD)
     assert r.status_code == 404
+
+
+def test_a_failing_preview_leaves_the_page(main_app, monkeypatch, tmp_path):
+    import main
+
+    client = _preview_client(main_app, monkeypatch, tmp_path)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(main, "page_preview", broken)
+    r = client.get("/line/A", headers=DISCORD)
+    assert r.status_code == 200
+    assert r.text == PREVIEW_PAGE

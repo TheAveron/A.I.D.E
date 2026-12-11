@@ -48,8 +48,8 @@ export interface SchematicType extends SchematicSummaryType {
     // False for a schematic published on Discord: edited on its post
     can_edit_text: boolean;
     can_review: boolean;
-    // Its post in the Discord forum, when there is one
-    discord_url: string | null;
+    /** Its post in the schematics forum of the Discord server */
+    discord_thread_url?: string | null;
 }
 
 /** One kind of block of a version: "minecraft:iron_block" x 64. */

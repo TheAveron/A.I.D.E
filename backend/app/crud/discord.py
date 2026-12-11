@@ -18,12 +18,14 @@ from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from ..core import settings
 from ..database import (FACTION_ANNOUNCEMENTS, FORUM_FEEDS, Announcement,
                         ChannelKind, DiscordAccount, DiscordBotStatus,
                         DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
-                        DiscordGuildChannel, DiscordOutbox, Faction,
-                        FactionEvent, Line, LineNotice, Offer, OutboxStatus,
-                        Schematic, SchematicVersion, ServerEvent, User)
+                        DiscordGuildChannel, DiscordOutbox, DiscordThread,
+                        Faction, FactionEvent, Line, LineNotice, Offer,
+                        OutboxStatus, Schematic, SchematicVersion, ServerEvent,
+                        User)
 from ..database.clock import utcnow
 from ..misc import is_faction_announcer
 
@@ -1007,3 +1009,18 @@ def queue_event_reminders(db: Session) -> int:
         event.reminded_at = now
     db.commit()
     return len(due)
+
+
+def thread_url(db: Session, thread_key: str) -> Optional[str]:
+    """The address of the forum post the bot opened for a thing
+    ("schematic:12"), or None."""
+    thread = db.get(DiscordThread, thread_key)
+    if thread is None:
+        return None
+    guild_id = settings.DISCORD_GUILD_ID
+    if not guild_id:
+        row = db.get(DiscordBotStatus, 1)
+        guild_id = row.guild_id if row is not None and row.guild_id else ""
+    if not guild_id.isdigit() or not thread.thread_id.isdigit():
+        return None
+    return f"https://discord.com/channels/{guild_id}/{thread.thread_id}"

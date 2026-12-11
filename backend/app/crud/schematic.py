@@ -22,9 +22,8 @@ from sqlalchemy.orm import Session
 
 from ..core.nbt import NbtError, StructureInfo, read_structure
 from ..core.settings import SCHEMATICS_DIR
-from ..database import (DiscordBotStatus, DiscordGhost, DiscordThread,
-                        GlobalRoleName, Schematic, SchematicTag,
-                        SchematicVersion, User)
+from ..database import (DiscordGhost, DiscordThread, GlobalRoleName, Schematic,
+                        SchematicTag, SchematicVersion, User)
 from ..database.clock import utcnow
 from ..schemas.schematic import (MaterialCount, SchematicOut, SchematicSummary,
                                  VersionOut, clean_comment, clean_description,
@@ -600,15 +599,6 @@ def summary(schematic: Schematic) -> SchematicSummary:
     return SchematicSummary(**_summary_fields(schematic))
 
 
-def discord_url(db: Session, schematic: Schematic) -> Optional[str]:
-    """The address of its forum post on Discord, when there is one."""
-    thread = db.get(DiscordThread, discord.schematic_thread_key(schematic))
-    status_row = db.get(DiscordBotStatus, 1)
-    if thread is None or status_row is None or not status_row.guild_id:
-        return None
-    return f"https://discord.com/channels/{status_row.guild_id}/{thread.thread_id}"
-
-
 def detail(db: Session, schematic: Schematic, viewer: User) -> SchematicOut:
     return SchematicOut(
         **_summary_fields(schematic),
@@ -617,7 +607,9 @@ def detail(db: Session, schematic: Schematic, viewer: User) -> SchematicOut:
         can_edit=can_edit(viewer, schematic),
         can_edit_text=can_edit_text(schematic),
         can_review=can_review(viewer),
-        discord_url=discord_url(db, schematic),
+        discord_thread_url=discord.thread_url(
+            db, discord.schematic_thread_key(schematic)
+        ),
     )
 
 

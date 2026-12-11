@@ -1,7 +1,7 @@
 """Link previews of the map: what Discord shows for a shared position."""
 
-from app.core.share_preview import (clean_name, map_preview, preview_tags,
-                                    with_tags)
+from app.core.share_preview import (Preview, clean_name, map_preview,
+                                    preview_tags, with_tags)
 
 PAGE = "<html><head><title>Site</title></head><body>spa</body></html>"
 
@@ -36,14 +36,29 @@ def test_names_are_one_short_line_of_text():
 
 
 def test_tags_are_escaped():
-    tags = preview_tags("/actual", {"x": "1", "z": "2", "nom": '"><script>x</script>'})
+    title, description = map_preview(
+        {"x": "1", "z": "2", "nom": '"><script>x</script>'}
+    )
+    tags = preview_tags(Preview(title, description, url="/actual"), "https://a.b")
     assert "<script>" not in tags
     assert "&quot;&gt;&lt;script&gt;" in tags
 
 
-def test_only_the_map_has_a_preview():
-    assert preview_tags("/factions", {"x": "1", "z": "2"}) == ""
-    assert preview_tags("/actual/", {"x": "1", "z": "2"}) != ""
+def test_tags_carry_the_url_image_and_colour():
+    tags = preview_tags(
+        Preview("T", "D", url="/line/A", image="/i.png", color="#ff8800"),
+        "https://a.b",
+    )
+    assert '<meta property="og:url" content="https://a.b/line/A" />' in tags
+    assert '<meta property="og:image" content="https://a.b/i.png" />' in tags
+    assert '<meta name="twitter:card" content="summary" />' in tags
+    assert '<meta name="theme-color" content="#ff8800" />' in tags
+    # A colour that is not one falls back to the site's
+    tags = preview_tags(Preview("T", "D", color='red" onload="x'), "https://a.b")
+    assert '<meta name="theme-color" content="#5cff80" />' in tags
+
+
+def test_tags_go_at_the_end_of_the_head():
     assert with_tags(PAGE, "") == PAGE
     assert with_tags(PAGE, "<meta />").endswith(
         "<meta /></head><body>spa</body></html>"
