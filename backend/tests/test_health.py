@@ -30,3 +30,12 @@ def test_health_503_when_the_database_is_down(henv):
     r = henv.client.get("/health")
     assert r.status_code == 503
     assert r.json() == {"detail": "Database unavailable"}
+    # A monitor asking with HEAD gets the same answer, without a body
+    r = henv.client.head("/health")
+    assert r.status_code == 503
+
+
+def test_health_answers_head_too(henv):
+    r = henv.client.head("/health")
+    assert r.status_code == 200
+    assert r.content == b""

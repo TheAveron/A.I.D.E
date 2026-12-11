@@ -15,7 +15,9 @@ logger = logging.getLogger("aide")
 router = APIRouter(tags=["Health"])
 
 
-@router.get("/health")
+# HEAD too: without it, a HEAD /health fell to main.py's catch-all HEAD
+# route, which answers 200 whatever the state of the database.
+@router.api_route("/health", methods=["GET", "HEAD"])
 def health(db: Session = Depends(get_db)):
     """200 when the database answers, 503 otherwise.
 
