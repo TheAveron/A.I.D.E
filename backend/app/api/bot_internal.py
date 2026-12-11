@@ -9,6 +9,8 @@ Discord id of whoever clicked: the site acts with the rights of the account
 linked to it (discord_commands.py).
 """
 
+import base64
+import binascii
 from typing import Annotated, Any, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -20,6 +22,7 @@ from ..core import settings
 from ..core.bot_auth import require_bot
 from ..crud import discord as crud_discord
 from ..crud import discord_bot as crud
+from ..crud import schematic_discord as forum
 from ..database import get_db
 
 router = APIRouter(
@@ -41,6 +44,8 @@ class StatusIn(BaseModel):
 class StatusOut(BaseModel):
     # Where to say that the site stopped answering
     site_status_channel_id: Optional[str]
+    # The forum whose posts become schematics (None: not set up, or off)
+    schematics_forum_id: Optional[str] = None
 
 
 class StoppedIn(BaseModel):
@@ -97,7 +102,10 @@ def report_status(body: StatusIn, db: Session = Depends(get_db)):
             detail="Another bot is already running",
         )
     db.commit()
-    return StatusOut(site_status_channel_id=crud.site_status_channel(db))
+    return StatusOut(
+        site_status_channel_id=crud.site_status_channel(db),
+        schematics_forum_id=forum.forum_id(db),
+    )
 
 
 @router.post("/stopped", status_code=status.HTTP_204_NO_CONTENT)
@@ -215,3 +223,119 @@ def run_command(
     except (ValidationError, discord_commands.BadArguments):
         raise HTTPException(422, "Invalid command arguments")
     return {"result": result}
+
+
+# The schematics forum (crud/schematic_discord.py): what the bot saw there.
+# Files travel in base64: a .nbt of 5 MB at most, an image of 2 MB.
+_B64_NBT_MAX = 4 * (5 * 1024 * 1024) // 3 + 8
+_B64_IMAGE_MAX = 4 * (2 * 1024 * 1024) // 3 + 8
+
+
+class ForumFileIn(BaseModel):
+    name: str = Field(..., max_length=255)
+    data: str = Field(..., max_length=_B64_NBT_MAX)
+
+
+class ForumImageIn(BaseModel):
+    name: str = Field(..., max_length=255)
+    data: str = Field(..., max_length=_B64_IMAGE_MAX)
+
+
+class ForumMessageIn(BaseModel):
+    forum_id: str = Snowflake
+    thread_id: str = Snowflake
+    message_id: str = Snowflake
+    thread_owner_id: Optional[str] = Field(None, pattern=r"^\d{1,20}$")
+    author_id: str = Snowflake
+    author_name: str = Field(..., max_length=100)
+    thread_title: str = Field(..., max_length=100)
+    thread_tags: list[Annotated[str, StringConstraints(max_length=50)]] = Field(
+        default_factory=list, max_length=20
+    )
+    starter_text: Optional[str] = Field(None, max_length=4000)
+    text: Optional[str] = Field(None, max_length=4000)
+    file: Optional[ForumFileIn] = None
+    file_too_large: bool = False
+    preview: Optional[ForumImageIn] = None
+
+
+class ForumPostIn(BaseModel):
+    """What changed in a post: only the fields sent."""
+
+    forum_id: str = Snowflake
+    title: Optional[str] = Field(None, max_length=100)
+    tags: Optional[list[Annotated[str, StringConstraints(max_length=50)]]] = Field(
+        None, max_length=20
+    )
+    description: Optional[str] = Field(None, max_length=4000)
+
+
+class ForumOut(BaseModel):
+    status: str
+    reply: Optional[str] = None
+    schematic_id: Optional[int] = None
+
+
+def _decode(data: str) -> bytes:
+    try:
+        return base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(422, "Invalid file data")
+
+
+def _forum_file(file) -> Optional[forum.ForumFile]:
+    return forum.ForumFile(file.name, _decode(file.data)) if file else None
+
+
+@router.post("/forum/messages", response_model=ForumOut)
+def forum_message(body: ForumMessageIn, db: Session = Depends(get_db)):
+    """A message of the schematics forum with a .nbt file, or the first
+    message of a post."""
+    message = forum.ForumMessage(
+        forum_id=body.forum_id,
+        thread_id=body.thread_id,
+        message_id=body.message_id,
+        thread_owner_id=body.thread_owner_id,
+        author_id=body.author_id,
+        author_name=body.author_name,
+        thread_title=body.thread_title,
+        thread_tags=list(body.thread_tags),
+        starter_text=body.starter_text,
+        text=body.text,
+        file=_forum_file(body.file),
+        file_too_large=body.file_too_large,
+        preview=_forum_file(body.preview),
+    )
+    outcome = forum.import_message(db, message, settings.SITE_URL)
+    return ForumOut(**outcome.__dict__)
+
+
+@router.patch("/forum/posts/{thread_id}", response_model=ForumOut)
+def forum_post_changed(
+    thread_id: str, body: ForumPostIn, db: Session = Depends(get_db)
+):
+    if not thread_id.isdigit() or len(thread_id) > 20:
+        raise HTTPException(422, "Invalid thread id")
+    fields = body.model_fields_set
+    outcome = forum.update_post(
+        db,
+        body.forum_id,
+        thread_id,
+        title=body.title if "title" in fields else None,
+        tags=list(body.tags) if body.tags is not None else None,
+        description=body.description,
+        description_set="description" in fields,
+    )
+    return ForumOut(**outcome.__dict__)
+
+
+@router.delete("/forum/posts/{thread_id}", response_model=ForumOut)
+def forum_post_deleted(
+    thread_id: str,
+    forum_id: str = Query(..., pattern=r"^\d{1,20}$"),
+    db: Session = Depends(get_db),
+):
+    if not thread_id.isdigit() or len(thread_id) > 20:
+        raise HTTPException(422, "Invalid thread id")
+    outcome = forum.post_deleted(db, forum_id, thread_id)
+    return ForumOut(**outcome.__dict__)

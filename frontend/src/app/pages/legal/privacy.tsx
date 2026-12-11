@@ -69,6 +69,31 @@ export default function Privacy() {
                 </li>
             </ul>
 
+            <h3>Le forum des schematics sur Discord</h3>
+            <p>
+                Le bot du site lit le forum des schematics du serveur Discord,
+                et seulement ce salon. Un post qui contient un fichier .nbt est
+                repris dans la galerie du site : son titre, son premier
+                message, ses tags, sa première image et le fichier. Un
+                nouveau fichier .nbt posté par son auteur devient une nouvelle
+                version, avec le texte de son message. Les autres réponses
+                restent sur Discord : le bot ne les envoie pas au site et
+                rien n&apos;en est enregistré.
+            </p>
+            <ul>
+                <li>
+                    Si vous n&apos;avez pas de compte sur le site, il garde
+                    seulement votre identifiant Discord et votre nom Discord,
+                    pour afficher l&apos;auteur. Rien n&apos;est gardé tant que
+                    vous ne publiez pas de fichier .nbt.
+                </li>
+                <li>
+                    Quand vous créez un compte avec Discord ou que vous liez
+                    Discord à votre compte, ce que vous avez publié lui est
+                    rattaché, et ces deux informations sont effacées.
+                </li>
+            </ul>
+
             <h3>Journal d&apos;administration</h3>
             <p>
                 Quand un membre de l&apos;équipe agit sur ce qui appartient à
@@ -106,6 +131,11 @@ export default function Privacy() {
                     Protéger le site et ses joueurs contre les abus, et garder
                     une trace des actions de modération (intérêt légitime,
                     article 6.1.f du RGPD).
+                </li>
+                <li>
+                    Reprendre dans la galerie ce qui est publié dans le forum
+                    des schematics de Discord, qui lui est dédié (intérêt
+                    légitime, article 6.1.f du RGPD).
                 </li>
                 <li>
                     Vous envoyer des notifications par message privé Discord,
@@ -161,6 +191,16 @@ export default function Privacy() {
                         <td>
                             Jusqu&apos;à ce que vous la retiriez (page
                             Paramètres) ou que le compte soit supprimé
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            Identifiant et nom Discord d&apos;un auteur sans
+                            compte (forum des schematics)
+                        </td>
+                        <td>
+                            Tant qu&apos;un de ses schematics est sur le site,
+                            ou jusqu&apos;à la création de son compte
                         </td>
                     </tr>
                     <tr>
@@ -220,6 +260,11 @@ export default function Privacy() {
                 d&apos;administration peut garder la trace des actions passées,
                 et les sauvegardes s&apos;effacent d&apos;elles-mêmes dans les
                 semaines qui suivent.
+            </p>
+            <p>
+                Supprimer votre post du forum des schematics sur Discord masque
+                le schematic sur le site ; pour l&apos;effacer complètement,
+                écrivez à Averon.
             </p>
             <p>
                 Si vous estimez que vos droits ne sont pas respectés, vous

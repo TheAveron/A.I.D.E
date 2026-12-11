@@ -210,6 +210,23 @@ a.tag:hover {
     color: var(--success-fg);
 }
 
+/* An admin looking at a schematic hidden by a deletion on Discord */
+.schematic-hidden {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--danger);
+    border-radius: 8px;
+    background: var(--danger-bg);
+}
+
+.schematic-hidden p {
+    margin: 0;
+}
+
 
 @media only screen and (max-width: 720px) {
     .schematic-detail {

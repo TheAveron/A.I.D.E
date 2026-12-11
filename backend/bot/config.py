@@ -18,6 +18,9 @@ its log.
   http://127.0.0.1:8000, the backend on the same machine).
 - DISCORD_ALERT_CHANNEL_ID (optional): where to say the site stopped
   answering, until the site has told the bot (feed "site_status").
+- DISCORD_FORUM_IMPORT (optional, 0 by default): 1 to copy the posts of
+  the schematics forum to the site (bot/forum.py). Tick "Message Content
+  Intent" in the developer portal first, or Discord refuses the bot.
 """
 
 import logging
@@ -40,6 +43,7 @@ KEYS = (
     "AIDE_BOT_API_KEY",
     "AIDE_API_URL",
     "DISCORD_ALERT_CHANNEL_ID",
+    "DISCORD_FORUM_IMPORT",
 )
 
 DEFAULT_SITE_URL = "https://cubecrusader.serveminecraft.net"
@@ -64,6 +68,9 @@ class BotConfig:
     api_key: str = ""
     api_url: str = DEFAULT_API_URL
     alert_channel_id: Optional[int] = None
+    # Read the schematics forum (bot/forum.py): needs the privileged
+    # "Message Content" intent, ticked in the developer portal
+    forum_import: bool = False
 
     def __repr__(self) -> str:
         # Never the token nor the key, even in a traceback or a log line
@@ -121,7 +128,11 @@ def load_config(
     alert = (environ.get("DISCORD_ALERT_CHANNEL_ID") or "").strip()
     if alert and not _SNOWFLAKE.match(alert):
         raise ConfigError("DISCORD_ALERT_CHANNEL_ID must be the id of a channel")
+    forum = (environ.get("DISCORD_FORUM_IMPORT") or "").strip().lower()
+    if forum not in ("", "0", "1", "false", "true", "off", "on"):
+        raise ConfigError("DISCORD_FORUM_IMPORT must be 1 (on) or 0 (off)")
     return BotConfig(
+        forum_import=forum in ("1", "true", "on"),
         token=token,
         guild_id=int(guild),
         site_url=site_url,
