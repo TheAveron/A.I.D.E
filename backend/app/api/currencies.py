@@ -25,7 +25,7 @@ from ..crud.notification import members_with_permission, notify_many
 from ..database import Currency, CurrencyLinkRequest, Faction, User, get_db
 from ..database.clock import utcnow
 from ..misc import (CurrencyLinkKind, FactionPermission, JoinRequestStatus,
-                    check_faction_permission)
+                    check_faction_approved, check_faction_permission)
 from ..schemas import (CurrencyCreate, CurrencyFactionOut, CurrencyHistoryOut,
                        CurrencyInvite, CurrencyLinkRequestOut, CurrencyOut,
                        CurrencyPublic, CurrencyUpdate)
@@ -83,6 +83,18 @@ def _live_faction(db: Session, faction_id: int) -> Faction:
     if not faction or faction.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Faction not found")
     return faction
+
+
+def _check_approved(db: Session, user: User, *faction_ids: Optional[int]) -> None:
+    """Raise 403 if one of these factions waits for the staff's approval: an
+    unapproved faction neither runs nor joins a currency. Money admins act
+    for any faction."""
+    if crud.is_money_admin(user):
+        return
+    for faction_id in faction_ids:
+        check_faction_approved(
+            crud_faction.get_faction(db, faction_id) if faction_id else None
+        )
 
 
 def _require_details(user: User, currency: Currency) -> None:
@@ -166,6 +178,7 @@ def create_currency(
             )
         as_admin = True
     faction = _live_faction(db, currency_in.faction_id)
+    _check_approved(db, current_user, faction.faction_id)
     if as_admin:
         audit.record(
             db,
@@ -263,6 +276,7 @@ def update_currency(
     """Rename the currency, change its symbol or its declared total."""
     currency = _currency_or_404(db, currency_id)
     as_admin = crud.require_manager(current_user, currency)
+    _check_approved(db, current_user, current_user.faction_id)
     if as_admin:
         changes = []
         if currency_in.name is not None and currency_in.name != currency.name:
@@ -349,6 +363,7 @@ def _set_issuer(
 ) -> CurrencyOut:
     currency = _currency_or_404(db, currency_id)
     as_admin = crud.require_manager(user, currency)
+    _check_approved(db, user, user.faction_id, *([faction_id] if is_issuer else []))
     link = crud.set_issuer(db, currency, faction_id, is_issuer)
     name = link.faction.name if link.faction else f"#{faction_id}"
     _audit(
@@ -485,6 +500,7 @@ def accept_link_request(
             FactionPermission.MANAGE_FUNDS,
             target_faction_id=request.faction_id,
         )
+    _check_approved(db, current_user, current_user.faction_id, request.faction_id)
     _check_free(db, currency, request.faction_id)
     crud.add_faction(db, currency, request.faction_id)
     _close(request, JoinRequestStatus.ACCEPTED, current_user)
@@ -598,6 +614,7 @@ def request_currency(
     currency = _currency_or_404(db, currency_id)
     check_faction_permission(current_user, FactionPermission.MANAGE_FUNDS)
     faction = _live_faction(db, current_user.faction_id)
+    check_faction_approved(faction)
     _check_free(db, currency, faction.faction_id)
     request = CurrencyLinkRequest(
         currency_id=currency.currency_id,
@@ -631,6 +648,7 @@ def invite_faction(
     currency = _currency_or_404(db, currency_id)
     as_admin = crud.require_manager(current_user, currency)
     faction = _live_faction(db, body.faction_id)
+    _check_approved(db, current_user, current_user.faction_id, faction.faction_id)
     _check_free(db, currency, faction.faction_id)
     request = CurrencyLinkRequest(
         currency_id=currency.currency_id,

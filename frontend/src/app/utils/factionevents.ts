@@ -45,7 +45,9 @@ export function describeFactionEvent(event: FactionEventType): string {
         case "faction_approved":
             return "L'administration a approuvé la faction";
         case "faction_unapproved":
-            return "L'administration a retiré l'approbation de la faction";
+            return detail
+                ? `L'administration a retiré l'approbation de la faction : ${detail}`
+                : "L'administration a retiré l'approbation de la faction";
         case "offer_created":
             return `${actor} a publié l'offre « ${target} » (${detail})`;
         case "offer_updated":

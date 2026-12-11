@@ -122,6 +122,8 @@ class UserFull(UserPublic):
     email: str | None
     # False for an account created with Discord, until a password is set
     has_password: bool = True
+    # False while the user's faction waits for (or lost) the staff's approval
+    faction_approved: bool = True
     global_roles: list[str] = Field(
         default_factory=list, validation_alias="global_role_names"
     )

@@ -107,7 +107,7 @@ export default function TrainPage() {
                     key={`${train.train_id}-${train.updated_at}`}
                     train={train}
                     userId={rights.user.user_id}
-                    factionId={rights.factionId}
+                    factionId={rights.ownerFactionId}
                     isTrainAdmin={rights.isTrainAdmin}
                     onChanged={changed}
                 />

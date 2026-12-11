@@ -61,6 +61,7 @@ def update_territory(
 ):
     territory = crud.get_territory(db, territory_id)
     crud.check_can_manage_territory(current_user, territory)
+    crud.check_faction_may_draw(db, current_user, territory.faction_id)
     override = crud.is_territory_override(current_user, territory)
     old_name = territory.name
     crud.update_territory(db, territory, body)
@@ -138,6 +139,7 @@ def update_marker(
 ):
     marker = crud.get_marker(db, marker_id)
     crud.check_can_manage_marker(current_user, marker)
+    crud.check_faction_may_draw(db, current_user, marker.faction_id)
     override = crud.is_marker_override(current_user, marker) or (
         current_user.is_admin and crud.is_spawn(body.kind)
     )

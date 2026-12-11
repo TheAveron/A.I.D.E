@@ -2,6 +2,7 @@ import axios from "axios";
 import { useState } from "react";
 
 import { useFactionDiscord } from "../../hooks/admin/discord";
+import { useFaction } from "../../hooks/factions/faction";
 import { getErrorMessage } from "../../utils/apierror";
 import FactionJournalDiscord from "./faction_journal_discord";
 
@@ -11,11 +12,22 @@ import FactionJournalDiscord from "./faction_journal_discord";
  */
 export default function FactionDiscord({ factionId }: { factionId: number }) {
     const { channel, error, refresh } = useFactionDiscord(factionId);
+    const { faction } = useFaction(String(factionId));
     const [message, setMessage] = useState("");
     const [busy, setBusy] = useState(false);
 
     if (error) return <p role="alert">{error}</p>;
-    if (!channel) return null;
+    if (!channel || !faction) return null;
+
+    // Nothing goes to Discord before the staff approved the faction (API rule)
+    if (!faction.is_approved) {
+        return (
+            <p className="faction-discord admin-note">
+                Discord : la publication sur Discord sera possible une fois la
+                faction approuvée par l&apos;équipe.
+            </p>
+        );
+    }
 
     if (!channel.channel_id) {
         return (

@@ -76,6 +76,12 @@ class User(Base):
         return self.hashed_password is not None
 
     @property
+    def faction_approved(self) -> bool:
+        """Whether the user's faction is approved by the staff (True without
+        a faction): an unapproved faction can't act on the economy yet."""
+        return self.faction is None or bool(self.faction.is_approved)
+
+    @property
     def global_role_names(self) -> list[str]:
         return sorted(r.role for r in self.global_roles)
 

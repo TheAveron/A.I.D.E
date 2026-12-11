@@ -171,6 +171,11 @@ def recent_offers(db: Session, site_url: str) -> Reply:
             Offer.status == OfferStatus.OPEN,
             Offer.is_private.is_(False),
             (Offer.expires_at.is_(None)) | (Offer.expires_at > now),
+            # Off the market while their faction waits for the staff's approval
+            Offer.faction_id.is_(None)
+            | Offer.faction_id.not_in(
+                db.query(Faction.faction_id).filter(Faction.is_approved.is_not(True))
+            ),
         )
         .order_by(Offer.created_at.desc(), Offer.offer_id.desc())
         .limit(OFFERS_SHOWN)
