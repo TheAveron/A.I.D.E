@@ -31,3 +31,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export default function Root() {
     return <Outlet />;
 }
+
+/**
+ * Last resort, when even the site's frame (header, footer) crashed: a plain
+ * message in French. Pages that crash are caught lower, in App.tsx.
+ */
+export function ErrorBoundary() {
+    return (
+        <main>
+            <h1>Le site n'a pas pu s'afficher</h1>
+            <p>
+                Rechargez la page ; si l'erreur revient, signalez-la sur
+                Discord.
+            </p>
+            <p>
+                <a href="/">Retour à l'accueil</a>
+            </p>
+        </main>
+    );
+}

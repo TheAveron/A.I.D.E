@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api import (address_codes, admin, admin_market, announcements, auth,
                      bot_internal, currencies, dashboard, discord,
                      discord_auth, documentation, events, faction,
-                     global_roles, join_requests, line_notices, lines,
+                     global_roles, health, join_requests, line_notices, lines,
                      map_overlay, network, notifications, offer, offer_history,
                      offer_watches, preferences, previews, role, schematics,
                      search, stations, stats, trains, transactions, user)
@@ -91,6 +91,8 @@ _NOT_SPA_PREFIXES = tuple(
         "/apercus",
         # Opened by the browser (to and back from Discord), answered by the API
         "/auth/discord",
+        # Asked by the uptime monitor, which may accept HTML
+        "/health",
     )
     if p
 )
@@ -211,6 +213,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
+app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(discord_auth.router)
 app.include_router(user.router)
