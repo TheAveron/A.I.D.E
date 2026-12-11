@@ -31,6 +31,9 @@ export interface OfferType extends OfferCreateData {
     status: OfferStatusLiteral;
     created_at: string;
     updated_at: string;
+    /** Who published it (a faction's offer: the faction's name too). */
+    user_name?: string | null;
+    faction_name?: string | null;
 }
 export interface OfferCreate {
     offer_type: OfferTypeLiteral;

@@ -8,7 +8,7 @@ function Offers() {
                 title="Marché"
                 description="Les offres d'achat et de vente des joueurs et des factions. Acceptez-en une ou publiez la vôtre."
             />
-            <OfferList offersPerPage={20} />
+            <OfferList offersPerPage={20} title={null} />
         </div>
     );
 }

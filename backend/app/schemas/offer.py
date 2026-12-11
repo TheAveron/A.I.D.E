@@ -75,6 +75,9 @@ class OfferOut(OfferBase):
     status: OfferStatus
     created_at: UTCDatetime
     updated_at: UTCDatetime
+    # Who published it: shown on the market next to the item
+    user_name: Optional[str] = None
+    faction_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

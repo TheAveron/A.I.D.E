@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..crud import get_faction
 from ..database import (Currency, Faction, Offer, OfferHistory, Role,
@@ -212,7 +212,13 @@ def get_offers(
         query = query.filter(Offer.price_per_unit <= max_price)
 
     return (
-        query.order_by(Offer.created_at.desc(), Offer.offer_id.desc())
+        query.options(
+            # Names shown in the list (OfferOut): one query each, not per offer
+            selectinload(Offer.user),
+            selectinload(Offer.faction),
+            selectinload(Offer.currency),
+        )
+        .order_by(Offer.created_at.desc(), Offer.offer_id.desc())
         .offset(skip)
         .limit(limit)
         .all()

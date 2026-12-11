@@ -414,6 +414,13 @@ class TestOfferListing:
         assert self.ids(offers, "?faction_id=1") == [4, 2]
         assert self.ids(offers, "?user_id=999") == []
 
+    def test_each_offer_names_who_published_it(self, offers):
+        r = offers.client.get("/offers/list")
+        assert r.status_code == 200
+        by_id = {o["offer_id"]: o for o in r.json()}
+        assert (by_id[1]["user_name"], by_id[1]["faction_name"]) == ("alice", None)
+        assert by_id[2]["faction_name"] == "Alpha"
+
     def test_page_size_is_bounded(self, offers):
         assert offers.client.get("/offers/list?limit=0").status_code == 422
         assert offers.client.get("/offers/list?limit=201").status_code == 422
