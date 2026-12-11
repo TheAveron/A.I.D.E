@@ -274,6 +274,8 @@ Suivez l'[installation](#installation) du backend (le frontend n'est pas nécess
 | `ENV` | `production` sur le serveur (CORS fermé) ; `development` par défaut |
 | `AIDE_CADDY` | `1` : `scripts\start.bat` lance Caddy (HTTPS) devant le backend. Absent : HTTP simple sur le port 80 |
 | `SCHEMATICS_DIR` | Dossier des schematics envoyés par les joueurs. Par défaut `backend/uploads/schematics` ; de préférence hors du dépôt |
+| `PREVIEWS_DIR` | Dossier des images d'aperçu des liens de la carte partagés sur Discord. Par défaut `backend/uploads/previews` |
+| `PREVIEWS_MAX_MB`, `PREVIEWS_PER_HOUR` | Plafonds de ces images : place sur le disque (1024 Mo par défaut) et nouvelles images par heure pour tout le site (120 par défaut). Au-delà, les liens restent sans image |
 | `AIDE_BACKUP_DIR` | Dossier des [sauvegardes automatiques](#sauvegardes-automatiques) |
 | `AIDE_SITE_URL` | Adresse publique du site (liens, connexion Discord). Par défaut `https://cubecrusader.serveminecraft.net` : en HTTP simple, mettez `http://cubecrusader.serveminecraft.net` |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID` | [Connexion](#connexion-avec-discord) et [création de compte](#créer-un-compte-avec-discord) avec Discord |
@@ -409,7 +411,8 @@ unmined-cli web render --world="chemin/du/monde" --output="backend/documents/map
 
 - `--background` colore les chunks non générés ; sans lui ils sont noirs, et les tuiles étant en JPEG, cette couleur ne peut pas être changée après coup. Le site reprend la même couleur comme fond de carte.
 - La première lettre du dossier donne la dimension : `O` pour l'Overworld, `N` pour le Nether, `E` pour l'End. Les gares affichées sont celles de cette dimension.
-- Un nouveau dossier se déclare dans `frontend/src/app/utils/maps.ts` : `MAP_LABELS` pour son nom, et `CURRENT_MAP_VARIANTS` pour ajouter une dimension à `/actual` (le sélecteur de dimension apparaît dès qu'il y en a deux).
+- Un nouveau dossier se déclare dans `frontend/src/app/utils/maps.ts` : `MAP_LABELS` pour son nom, et `CURRENT_MAP_VARIANTS` pour ajouter une dimension à `/actual` (le sélecteur de dimension apparaît dès qu'il y en a deux). Pour les aperçus Discord, le backend a la même liste dans `backend/app/previews/map_image.py` (`DIMENSION_FOLDERS`).
+- **Aperçus Discord** : un lien vers une position (`/actual?x=…&z=…&zoom=…`) collé sur Discord montre une image de la carte autour du point. Le backend la fabrique à partir des tuiles (sans jamais les modifier) au premier passage du robot de Discord, puis la garde telle quelle dans `PREVIEWS_DIR` : un message reste illustré par la carte du jour où le lien a été partagé. Après un nouvel export, le même lien partagé à nouveau donne une nouvelle image. Rien n'est supprimé automatiquement ; vider ce dossier ne fait que retirer leur image aux anciens liens.
 
 ### Docker (production, Linux)
 
