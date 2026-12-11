@@ -1,8 +1,10 @@
 import logo from "../../assets/images/Error.png";
 
 import { GoBackButton } from "../components/common/return";
+import { usePageTitle } from "../utils/pagetitle";
 
 function Error404() {
+    usePageTitle("Page introuvable");
     return (
         <div className="content">
             <section id="error">

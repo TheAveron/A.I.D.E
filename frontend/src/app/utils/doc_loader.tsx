@@ -12,6 +12,7 @@ import ReactMarkdown, {
 } from "react-markdown";
 import { GoBackButton } from "../components/common/return";
 import MarkdownTable from "../components/common/markdown_table";
+import { usePageTitle } from "./pagetitle";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 
@@ -60,11 +61,13 @@ function DocuLoader({ url, linkBase, withTitle = false, actions }: DocParams) {
     const [result, setResult] = useState<{
         request: string;
         content: string;
+        title: string;
         error: string;
     } | null>(null);
     const current = result?.request === request ? result : null;
     const content = current?.content ?? "";
     const error = current?.error ?? "";
+    usePageTitle(current?.title);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -73,8 +76,11 @@ function DocuLoader({ url, linkBase, withTitle = false, actions }: DocParams) {
             .then(async (response) => {
                 if (!response.ok) throw new Error("Failed to load markdown");
                 const doc = await response.json();
+                // The tab's title: the document's, or its first heading
+                const heading = /^#\s+(.+)$/m.exec(doc.content ?? "");
                 setResult({
                     request,
+                    title: withTitle ? doc.title : (heading?.[1].trim() ?? ""),
                     content: withTitle
                         ? `# ${doc.title}\n\n${doc.content}`
                         : doc.content,
@@ -89,6 +95,7 @@ function DocuLoader({ url, linkBase, withTitle = false, actions }: DocParams) {
                 setResult({
                     request,
                     content: "",
+                    title: "",
                     error: "Impossible de charger le document.",
                 });
             });

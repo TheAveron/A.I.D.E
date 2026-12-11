@@ -7,11 +7,13 @@ import PlatformsPanel from "../../components/network/platforms_panel";
 import StationEditor from "../../components/network/station_editor";
 import Username from "../../components/users/username";
 import { DIMENSIONS } from "../../types/trains";
+import { usePageTitle } from "../../utils/pagetitle";
 
 /** One station: place, platforms, the lines that serve it. */
 export default function StationPage() {
     const { stationid } = useParams();
     const { station, loading, error, refresh } = useStation(stationid);
+    usePageTitle(station?.name);
     const { lines } = useLines();
     const rights = useTrainRights();
 

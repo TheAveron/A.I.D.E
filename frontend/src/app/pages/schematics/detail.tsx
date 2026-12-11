@@ -20,10 +20,12 @@ import {
 } from "../../utils/schematics";
 import type { SchematicType } from "../../types/schematics";
 import { formatDate, formatDateTime } from "../../utils/dates";
+import { usePageTitle } from "../../utils/pagetitle";
 
 export default function SchematicPage() {
     const { schematicid } = useParams();
     const { schematic, loading, error, refresh } = useSchematic(schematicid);
+    usePageTitle(schematic?.title);
     const [actionError, setActionError] = useState("");
 
     if (error) {

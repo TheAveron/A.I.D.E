@@ -18,6 +18,7 @@ import { useFaction } from "../../hooks/factions/faction";
 import { useRoles } from "../../hooks/factions/factionroles";
 import { useRole } from "../../hooks/factions/role";
 import { useMe } from "../../hooks/users/me";
+import { usePageTitle } from "../../utils/pagetitle";
 
 // The parts of the page, by address segment ("" is the overview)
 const TABS = [
@@ -40,6 +41,7 @@ export default function FactionDashboard() {
     const tab: TabSlug = isTab(slug) ? slug : "";
 
     const { faction, loading, error, refresh } = useFaction(factionid ?? null);
+    usePageTitle(faction?.name);
     const { user } = useMe();
     const { role } = useRole(user?.role_id ?? null);
     const { roles } = useRoles(factionid ?? null);
