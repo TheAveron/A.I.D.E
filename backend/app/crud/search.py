@@ -7,12 +7,14 @@ searched at all (a private offer must never leak into a search box).
 """
 
 from typing import Optional
+from urllib.parse import urlencode
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from ..database import (Faction, GlobalRole, GlobalRoleName, Line, Schematic,
-                        Station, Train, User)
+from ..database import (Faction, GlobalRole, GlobalRoleName, Line, MapMarker,
+                        MapTerritory, Schematic, Station, Train, User)
+from ..misc import CURRENT_MAPS, MarkerKind
 from ..schemas.search import SearchHit, SearchOut
 from .faction import NO_FACTION_NAME
 
@@ -24,6 +26,90 @@ def like_pattern(text: str) -> str:
     """`%text%` where "%" and "_" typed by the user are plain characters."""
     escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
+
+
+# The dimension of each folder of the current map, as the map's links name it
+# (frontend utils/maps.ts and utils/maplink.ts)
+_DIMENSION_OF_MAP = {
+    "OAOS_zoom": "overworld",
+    "NAOS_zoom": "nether",
+    "EAOS_zoom": "end",
+}
+_DIMENSION_LABELS = {"nether": "Nether", "end": "End"}
+NAME_MAX = 60  # same limit as the map's links
+
+
+def map_link(dimension: str, x: float, z: float, name: str) -> str:
+    """The map opened on a place, with a pin named after it."""
+    params: dict[str, str] = {}
+    if dimension in _DIMENSION_LABELS:
+        params["dim"] = dimension
+    params["x"] = str(round(x))
+    params["z"] = str(round(z))
+    params["nom"] = " ".join(name.split())[:NAME_MAX].strip()
+    return "/actual?" + urlencode(params)
+
+
+def _subtitle(kind: str, dimension: str) -> str:
+    where = _DIMENSION_LABELS.get(dimension)
+    return f"{kind} · {where}" if where else kind
+
+
+def _places(db: Session, pattern: str) -> list[SearchHit]:
+    """Points of interest, then territories, of the current map."""
+    hits: list[SearchHit] = []
+    markers = (
+        db.query(MapMarker)
+        .filter(
+            MapMarker.map_name.in_(CURRENT_MAPS),
+            MapMarker.label.ilike(pattern, escape="\\"),
+        )
+        .order_by(func.lower(MapMarker.label), MapMarker.marker_id)
+        .limit(PER_GROUP)
+        .all()
+    )
+    for m in markers:
+        dimension = _DIMENSION_OF_MAP.get(m.map_name, "overworld")
+        link = map_link(dimension, m.x, m.z, m.label)
+        kind = "Projet" if m.kind == MarkerKind.CITY.value else "Point d'intérêt"
+        hits.append(
+            SearchHit(
+                title=m.label,
+                subtitle=_subtitle(kind, dimension),
+                link=link,
+                map_link=link,
+            )
+        )
+    if len(hits) >= PER_GROUP:
+        return hits
+    territories = (
+        db.query(MapTerritory)
+        .filter(
+            MapTerritory.map_name.in_(CURRENT_MAPS),
+            MapTerritory.name.ilike(pattern, escape="\\"),
+        )
+        .order_by(func.lower(MapTerritory.name), MapTerritory.territory_id)
+        .limit(PER_GROUP - len(hits))
+        .all()
+    )
+    for t in territories:
+        points = [p for p in (t.points or []) if isinstance(p, (list, tuple))]
+        if not points:
+            continue
+        # The middle of its corners: enough to bring it on screen
+        x = sum(p[0] for p in points) / len(points)
+        z = sum(p[1] for p in points) / len(points)
+        dimension = _DIMENSION_OF_MAP.get(t.map_name, "overworld")
+        link = map_link(dimension, x, z, t.name)
+        hits.append(
+            SearchHit(
+                title=t.name,
+                subtitle=_subtitle("Territoire", dimension),
+                link=link,
+                map_link=link,
+            )
+        )
+    return hits
 
 
 def search(db: Session, text: str, viewer: Optional[User]) -> SearchOut:
@@ -61,6 +147,7 @@ def search(db: Session, text: str, viewer: Optional[User]) -> SearchOut:
             title=s.name,
             subtitle=s.dimension,
             link=f"/station/{s.station_id}",
+            map_link=map_link(s.dimension, s.x, s.z, s.name),
         )
         for s in db.query(Station)
         .filter(Station.name.ilike(pattern, escape="\\"))
@@ -131,4 +218,5 @@ def search(db: Session, text: str, viewer: Optional[User]) -> SearchOut:
         trains=trains,
         schematics=schematics,
         documents=[],
+        places=_places(db, pattern),
     )

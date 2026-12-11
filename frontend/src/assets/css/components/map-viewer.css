@@ -668,3 +668,63 @@
         display: none;
     }
 }
+
+/* The search of the map: its own line at the top of the toolbar */
+.map-search {
+    position: relative;
+    flex-basis: 100%;
+    gap: 0.25rem;
+}
+
+.map-search input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.35rem 0.5rem;
+}
+
+.map-search-results {
+    display: flex;
+    flex-direction: column;
+    max-height: 16rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.map-search-results li {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.map-search-results button {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.35rem 0.5rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.map-search-results button:hover,
+.map-search-results button:focus-visible {
+    background: var(--surface-2);
+}
+
+.map-search-results small,
+.map-search-empty {
+    color: var(--muted);
+}
+
+.map-search-empty {
+    padding: 0.35rem 0.5rem;
+}

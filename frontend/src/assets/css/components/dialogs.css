@@ -160,9 +160,25 @@ dialog.search-dialog {
 }
 
 .search-results li {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.25rem;
     min-width: 0;
     padding: 0;
     border: 0;
+}
+
+.search-results li a {
+    flex: 1;
+    min-width: 0;
+}
+
+/* A place's second link, to the map: small, after its name */
+.search-results li a.search-map-link {
+    flex: none;
+    color: var(--muted);
+    font-size: 0.85rem;
 }
 
 .search-results li a {
