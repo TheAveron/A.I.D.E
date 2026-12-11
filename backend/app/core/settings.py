@@ -37,6 +37,28 @@ SCHEMATICS_DIR = Path(
     or Path(__file__).resolve().parent.parent.parent / "uploads" / "schematics"
 )
 
+
+def _positive_int(name: str, default: int) -> int:
+    try:
+        value = int(os.getenv(name) or default)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+# The images of the links to the map shared on Discord (see
+# app/previews/map_image.py): made once, then kept as they are. Outside of the
+# repository in production, e.g. PREVIEWS_DIR=/var/lib/aide/previews
+PREVIEWS_DIR = Path(
+    os.getenv("PREVIEWS_DIR")
+    or Path(__file__).resolve().parent.parent.parent / "uploads" / "previews"
+)
+# Beyond this size on disk, no new image is made (none is ever deleted)
+PREVIEWS_MAX_MB = _positive_int("PREVIEWS_MAX_MB", 1024)
+# New images made per hour, for the whole site: one Discord crawler serves
+# every player, so a limit per address would stop Discord itself
+PREVIEWS_PER_HOUR = _positive_int("PREVIEWS_PER_HOUR", 120)
+
 # Logging in with Discord (OAuth2, see the README, "Bot Discord"). The public
 # address of the site gives Discord's redirect address; it must be HTTPS,
 # except on the developer's machine (http://localhost:5173).

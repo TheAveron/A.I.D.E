@@ -13,3 +13,5 @@ alembic==1.20.1
 python-multipart==0.0.34
 python-dotenv==1.2.4
 discord.py==2.7.1
+# Images of the links to the map shared on Discord (app/previews)
+Pillow==13.0.0

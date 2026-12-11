@@ -81,6 +81,7 @@ services:
       # Written by the entrypoint from the variables above.
       AIDE_DATABASE_INI: /tmp/aide/database.ini
       SCHEMATICS_DIR: /srv/data/schematics
+      PREVIEWS_DIR: /srv/data/previews
       AIDE_BACKUP_DIR: /srv/backups
       # Logging in with Discord (optional, see the README)
       AIDE_SITE_URL: https://${AIDE_DOMAIN:-cubecrusader.serveminecraft.net}
@@ -99,6 +100,8 @@ services:
       # Server data, kept across updates of the image.
       - faction-docs:/srv/backend/documents/AgeOfSteam/factions
       - schematics:/srv/data/schematics
+      # Images of the map links shared on Discord, kept as they were made.
+      - previews:/srv/data/previews
       - logs:/srv/backend/logs
       # Map tiles: read-only, never copied into the image.
       - ${AIDE_MAPS_DIR:-./backend/documents/maps}:/srv/backend/documents/maps:ro
@@ -211,6 +214,7 @@ volumes:
   db-data:
   faction-docs:
   schematics:
+  previews:
   logs:
   caddy-data:
   caddy-config:

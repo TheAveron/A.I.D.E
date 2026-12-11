@@ -8,20 +8,22 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
                                PlainTextResponse)
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from app.api import (address_codes, admin, admin_market, announcements, auth,
                      bot_internal, currencies, dashboard, discord,
                      discord_auth, documentation, events, faction,
                      global_roles, join_requests, line_notices, lines,
                      map_overlay, network, notifications, offer, offer_history,
-                     offer_watches, preferences, role, schematics, search,
-                     stations, stats, trains, transactions, user)
+                     offer_watches, preferences, previews, role, schematics,
+                     search, stations, stats, trains, transactions, user)
 from app.core.csp import csp_headers
 from app.core.errors import register_error_handlers
 from app.core.logger import log_safe, setup_logger
-from app.core.settings import ENV, ORIGINS
-from app.core.share_preview import (has_preview, is_preview_bot, preview_tags,
-                                    with_tags)
+from app.core.settings import ENV, ORIGINS, SITE_URL
+from app.core.share_preview import is_preview_bot, preview_tags, with_tags
+from app.database import database
+from app.previews.pages import is_page, page_preview
 
 version = "2.0.0-alpha"
 
@@ -86,6 +88,7 @@ _NOT_SPA_PREFIXES = tuple(
         app.openapi_url,
         "/maps",
         "/assets",
+        "/apercus",
         # Opened by the browser (to and back from Discord), answered by the API
         "/auth/discord",
     )
@@ -97,7 +100,31 @@ def _is_spa_excluded(path: str) -> bool:
     return any(path == p or path.startswith(p + "/") for p in _NOT_SPA_PREFIXES)
 
 
-def _index_response(index_path: Path, request: Request) -> FileResponse | HTMLResponse:
+def _open_db():
+    return database.SessionLocal()
+
+
+def _preview_tags(request: Request) -> str:
+    """The link preview of the page (app/previews/pages.py), or "".
+
+    The map image of a shared position is only made for the crawlers that
+    build previews. A failure leaves the page without a preview, never
+    without the page.
+    """
+    making = is_preview_bot(request.headers.get("user-agent", ""))
+    try:
+        preview = page_preview(
+            request.url.path, request.query_params, _open_db, make_image=making
+        )
+    except Exception:
+        logger.exception("Could not build the link preview of a page")
+        return ""
+    return preview_tags(preview, SITE_URL) if preview is not None else ""
+
+
+async def _index_response(
+    index_path: Path, request: Request
+) -> FileResponse | HTMLResponse:
     """index.html for a page opened by a browser.
 
     Pages such as /lines or /stations share their URL with an API route, told
@@ -111,8 +138,9 @@ def _index_response(index_path: Path, request: Request) -> FileResponse | HTMLRe
         "Vary": "Accept",
         "Cache-Control": "no-cache",
     }
-    # Pages shared on Discord get a preview of what they show
-    tags = preview_tags(request.url.path, request.query_params)
+    # Pages shared on Discord get a preview of what they show (database
+    # queries, maybe an image to make: away from the event loop)
+    tags = await run_in_threadpool(_preview_tags, request)
     if tags:
         page = with_tags(index_path.read_text(encoding="utf-8"), tags)
         return HTMLResponse(page, headers=headers)
@@ -139,7 +167,7 @@ async def serve_spa_pages(request: Request, call_next):
     ):
         index_path = frontend_dist_path / "client" / "index.html"
         if index_path.is_file():  # no frontend build (development): API only
-            return _index_response(index_path, request)
+            return await _index_response(index_path, request)
     return await call_next(request)
 
 
@@ -220,6 +248,7 @@ app.mount("/maps", StaticFiles(directory=maps_path, html=True), name="maps")
 
 app.include_router(documentation.router)
 app.include_router(bot_internal.router)
+app.include_router(previews.router)
 
 # Faction documents moved to documents/AgeOfSteam/factions/: bring the old
 # folders there once. A failure is logged and doesn't stop the server.
@@ -277,7 +306,7 @@ def _is_page_request(request: Request, full_path: str) -> bool:
         return False
     # Discord and the like build their link previews from the page, whatever
     # they accept
-    if has_preview(full_path) and is_preview_bot(request.headers.get("user-agent", "")):
+    if is_page(full_path) and is_preview_bot(request.headers.get("user-agent", "")):
         return True
     return "text/html" in request.headers.get("accept", "")
 
@@ -292,4 +321,4 @@ async def root(full_path: str, request: Request):
         raise HTTPException(status_code=404, detail="Not found")
 
     index_path = frontend_dist_path / "client" / "index.html"
-    return _index_response(index_path, request)
+    return await _index_response(index_path, request)
