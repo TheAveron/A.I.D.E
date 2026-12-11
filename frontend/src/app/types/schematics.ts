@@ -38,6 +38,8 @@ export interface SchematicType extends SchematicSummaryType {
     versions: SchematicVersionType[];
     can_edit: boolean;
     can_review: boolean;
+    /** Its post in the schematics forum of the Discord server */
+    discord_thread_url?: string | null;
 }
 
 /** One kind of block of a version: "minecraft:iron_block" x 64. */
