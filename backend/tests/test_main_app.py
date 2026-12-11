@@ -349,3 +349,25 @@ def test_a_failing_preview_leaves_the_page(main_app, monkeypatch, tmp_path):
     r = client.get("/line/A", headers=DISCORD)
     assert r.status_code == 200
     assert r.text == PREVIEW_PAGE
+
+
+def test_head_gets_the_status_of_get_not_a_blanket_200(main_app, monkeypatch, tmp_path):
+    """The old catch-all HEAD route answered 200 to any path: HEAD now tells
+    a page, a file of the build and an unknown path apart, like GET."""
+    import main
+
+    client_dir = tmp_path / "build" / "client"
+    (client_dir / "images").mkdir(parents=True)
+    (client_dir / "images" / "logo.png").write_bytes(b"PNGDATA")
+    (client_dir / "index.html").write_text("<html>spa</html>")
+    monkeypatch.setattr(main, "frontend_dist_path", tmp_path / "build")
+    client = TestClient(main_app, raise_server_exceptions=False)
+    page = {"Accept": "text/html,application/xhtml+xml"}
+
+    r = client.head("/factions", headers=page)
+    assert r.status_code == 200
+    assert r.content == b""
+    r = client.head("/images/logo.png")
+    assert r.status_code == 200
+    r = client.head("/login.php", headers=page)
+    assert r.status_code == 404
