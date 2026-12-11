@@ -24,7 +24,7 @@ from app.core.share_preview import is_preview_bot, preview_tags, with_tags
 from app.database import database
 from app.previews.pages import is_page, page_preview
 
-version = "2.0.0-alpha"
+version = "2.0.0-beta"
 
 # The interactive API documentation is for development: in production it would
 # hand anybody a map of every route.
