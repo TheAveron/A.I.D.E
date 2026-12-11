@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
+import { Link } from "react-router";
 
 import { NewOffer } from "./newoffer";
 import OfferWatches from "./offer_watches";
@@ -12,6 +13,7 @@ import { useRole } from "../../hooks/factions/role";
 import { ManageOfferButtons } from "./manageoffer";
 import ToolbarPanels from "../network/toolbar_panels";
 import { formatExpiry } from "../../utils/expiry";
+import { formatAmount } from "../../utils/numbers";
 
 import SortControl from "../common/sort_control";
 import { sortSummary, type SortOption } from "../common/sort_utils";
@@ -30,15 +32,37 @@ const STATUS_CLASSES: Record<string, string> = {
 
 const SERVER_OFFER_LIMIT = 200;
 
+/** Who an offer comes from: its faction, or the player who published it. */
+function OfferAuthor({ offer }: { offer: OfferType }) {
+    if (offer.faction_id !== null && offer.faction_id !== undefined) {
+        return (
+            <Link to={`/faction/${offer.faction_id}`}>
+                {offer.faction_name ?? "Faction"}
+            </Link>
+        );
+    }
+    if (offer.user_id !== null && offer.user_id !== undefined) {
+        return (
+            <Link to={`/user/${offer.user_id}`}>
+                {offer.user_name ?? "Joueur"}
+            </Link>
+        );
+    }
+    return <>-</>;
+}
+
 function OfferRow({
     offer,
     user,
     canManage,
+    showAuthor,
     onAccepted,
     onChanged,
 }: {
     offer: OfferType;
     user: UserType | null;
+    /** Not on a player's or a faction's page: they are its author. */
+    showAuthor: boolean;
     // Whether the viewer may change or cancel this offer
     canManage: boolean;
     onAccepted: () => void;
@@ -46,8 +70,10 @@ function OfferRow({
 }) {
     return (
         <tr>
-            <td>{offer.offer_type === "BUY" ? "Achat" : "Vente"}</td>
-            <td>
+            <td data-label="Type">
+                {offer.offer_type === "BUY" ? "Achat" : "Vente"}
+            </td>
+            <td data-label="Statut">
                 <span className={STATUS_CLASSES[offer.status] || "status"}>
                     {STATUS_LABELS[offer.status] || offer.status}
                 </span>
@@ -55,7 +81,7 @@ function OfferRow({
                     <small> jusqu'au {formatExpiry(offer.expires_at)}</small>
                 )}
             </td>
-            <td>
+            <td data-label="Item" className="offer-item">
                 {offer.item_description}
                 {offer.is_private && (
                     <span
@@ -67,20 +93,25 @@ function OfferRow({
                     </span>
                 )}
             </td>
-            <td>
+            {showAuthor && (
+                <td data-label="De">
+                    <OfferAuthor offer={offer} />
+                </td>
+            )}
+            <td data-label="Quantité">
                 {offer.status === "OPEN" ? offer.quantity : offer.init_quantity}
             </td>
-            <td>
-                {offer.price_per_unit} {offer.currency_name}
+            <td data-label="Prix par unité">
+                {formatAmount(offer.price_per_unit)} {offer.currency_name}
             </td>
-            <td>
+            <td data-label="Création">
                 {new Date(offer.created_at).toLocaleDateString("fr-FR", {
                     day: "2-digit",
                     month: "short",
                     year: "numeric",
                 })}
             </td>
-            <td style={{ maxWidth: "fit-content" }}>
+            <td className="offer-actions">
                 {offer.status === "OPEN" &&
                 offer.user_id !== user?.user_id &&
                 (offer.faction_id == null ||
@@ -118,6 +149,7 @@ export default function OfferList({
     factionId,
     offersPerPage = 10,
     canCreate = true,
+    title = "Liste des offres",
 }: {
     userId?: string | null;
     factionId?: string | null;
@@ -125,7 +157,11 @@ export default function OfferList({
     // Whether to offer creating one here: not on another player's or
     // another faction's page, where the new offer wouldn't show up
     canCreate?: boolean;
+    /** null: the page's own header already names the list (the market). */
+    title?: string | null;
 }) {
+    const showAuthor = !userId && !factionId;
+    const columns = showAuthor ? 8 : 7;
     const [search, setSearch] = useState("");
     // The text is sent to the server once typing pauses
     const [searchSent, setSearchSent] = useState("");
@@ -206,10 +242,12 @@ export default function OfferList({
 
     return (
         <div className="snippet-container offers-container">
-            <div className="offers-header">
-                <h2>Liste des offres</h2>
-                {canCreate && <NewOffer onCreated={refresh} />}
-            </div>
+            {(title || canCreate) && (
+                <div className="offers-header">
+                    {title && <h2>{title}</h2>}
+                    {canCreate && <NewOffer onCreated={refresh} />}
+                </div>
+            )}
 
             <ToolbarPanels
                 activeFilters={
@@ -334,12 +372,13 @@ export default function OfferList({
             )}
 
             <div className="table-container">
-                <table>
+                <table className="offers-table">
                     <thead>
                         <tr>
                             <th>Type</th>
                             <th>Statut</th>
                             <th>Item</th>
+                            {showAuthor && <th>De</th>}
                             <th>Quantité</th>
                             <th>Prix par unité</th>
                             <th>Création</th>
@@ -349,7 +388,7 @@ export default function OfferList({
                     <tbody>
                         {error ? (
                             <tr>
-                                <td colSpan={7} style={{ color: "red" }}>
+                                <td colSpan={columns} style={{ color: "red" }}>
                                     Erreur lors du chargement des offres.
                                     <button
                                         type="button"
@@ -362,7 +401,7 @@ export default function OfferList({
                             </tr>
                         ) : loading ? (
                             <tr>
-                                <td colSpan={7}>Chargement des offres...</td>
+                                <td colSpan={columns}>Chargement des offres...</td>
                             </tr>
                         ) : paginatedOffers.length > 0 ? (
                             paginatedOffers.map((offer) => (
@@ -371,13 +410,14 @@ export default function OfferList({
                                     offer={offer}
                                     user={user}
                                     canManage={canManageOffer(offer)}
+                                    showAuthor={showAuthor}
                                     onAccepted={refresh}
                                     onChanged={refresh}
                                 />
                             ))
                         ) : (
                             <tr className="empty-state">
-                                <td colSpan={7}>Aucune offre disponible.</td>
+                                <td colSpan={columns}>Aucune offre disponible.</td>
                             </tr>
                         )}
                     </tbody>

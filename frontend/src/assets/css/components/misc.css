@@ -188,3 +188,96 @@ p.empty-state {
     gap: 0.75rem;
     margin-top: 0.75rem;
 }
+
+/* The market (pages/offers/offers.tsx): its header names the list already,
+   the button to publish one stays on the right */
+.offers-header:not(:has(> h2)) {
+    justify-content: flex-end;
+}
+
+.offers-header:not(:has(> h2)) > :first-child {
+    margin-right: 0;
+}
+
+/* ── Offers on a phone: one card per offer instead of a squeezed table ── */
+@media (max-width: 700px) {
+    /* The page scrolls, not a box inside it */
+    .table-container:has(> .offers-table) {
+        max-height: none;
+    }
+
+    .offers-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .offers-table,
+    .offers-table tbody,
+    .offers-table tr {
+        display: block;
+    }
+
+    .offers-table tr {
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .offers-table tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .offers-table td {
+        display: flex;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+        padding: 0.2rem 0;
+        border: 0;
+        text-align: right;
+    }
+
+    .offers-table td[data-label]::before {
+        content: attr(data-label);
+        color: var(--muted);
+        font-size: 0.85rem;
+        text-align: left;
+    }
+
+    /* The item is the title of the card */
+    .offers-table td.offer-item {
+        order: -1;
+        justify-content: flex-start;
+        padding-bottom: 0.4rem;
+        font-weight: 600;
+        text-align: left;
+    }
+
+    .offers-table td.offer-item::before {
+        display: none;
+    }
+
+    .offers-table tr:not(:has(td[colspan])) {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .offers-table td.offer-actions {
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        padding-top: 0.5rem;
+    }
+
+    .offers-table td.offer-actions:empty {
+        display: none;
+    }
+
+    .offers-table td[colspan] {
+        display: block;
+        text-align: center;
+    }
+}

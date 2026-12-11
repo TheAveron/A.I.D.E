@@ -60,6 +60,16 @@ class Offer(Base):
         """The currency's current name (it may have been renamed since)."""
         return self.currency.name if self.currency else None
 
+    @property
+    def user_name(self) -> Optional[str]:
+        """Who published it, shown on the market."""
+        return self.user.username if self.user else None
+
+    @property
+    def faction_name(self) -> Optional[str]:
+        """The faction it was published for, if any."""
+        return self.faction.name if self.faction else None
+
     price_per_unit: Mapped[float] = mapped_column(Float, nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     init_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
