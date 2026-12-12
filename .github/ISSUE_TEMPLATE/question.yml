@@ -1,0 +1,19 @@
+name: Poser une question
+description: Une question sur le fonctionnement du site ou du bot Discord.
+labels: ["triage", "question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ce formulaire est public : n'y mettez ni mot de passe, ni information personnelle.
+  - type: textarea
+    id: question
+    attributes:
+      label: Votre question
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page ou commande concernée
+      placeholder: ex. /factions, /alerte
