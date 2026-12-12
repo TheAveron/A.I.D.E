@@ -65,8 +65,10 @@ jobs:
           printf '[postgresql]\nhost=localhost\nport=5432\ndatabase=aide\nuser=aide\npassword=aide\n' > "$AIDE_DATABASE_INI"
           echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> "$GITHUB_ENV"
 
+      # One process per CPU (pytest-xdist), each with its own database
+      # (tests/conftest.py).
       - name: Pytest
-        run: python -m pytest -q -p no:warnings
+        run: python -m pytest -q -p no:warnings -n auto
         working-directory: backend
 
   frontend:

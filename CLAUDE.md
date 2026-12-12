@@ -61,7 +61,7 @@ cd backend
 cd ../frontend && npx tsc --noEmit -p . && npx eslint . && npm run build
 ```
 
-Autre base : `AIDE_TEST_DATABASE_URL` (nom finissant par `_test`). Dans Docker : `docker compose run --rm backend python -m pytest -q`. Suite complète ≈ 3 min : la laisser à la CI (workflow Tests) et attendre qu'elle soit verte.
+Autre base : `AIDE_TEST_DATABASE_URL` (nom finissant par `_test`). Dans Docker : `docker compose run --rm backend python -m pytest -q`. Suite complète : `-n auto` (pytest-xdist, une base `aide_gwN_test` par processus), moins d'une minute ; la laisser à la CI (workflow Tests) et attendre qu'elle soit verte.
 
 Test connecté sur la base locale (celle de l'utilisateur) : compte temporaire créé en base (mot de passe aléatoire, jeton via `create_access_token`), **supprimé** à la fin avec ses données.
 

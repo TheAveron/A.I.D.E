@@ -33,6 +33,11 @@ oauth2_optional = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 # bcrypt only looks at the first 72 bytes and recent versions refuse more.
 BCRYPT_MAX_BYTES = 72
 
+# Work factor of new hashes (bcrypt's default). Checking a password uses the
+# factor stored in its hash, so changing this never locks anyone out. The tests
+# lower it (tests/conftest.py): at 12, each hash or check takes ~0.25 s.
+BCRYPT_ROUNDS = 12
+
 
 def hash_password(password: str) -> str:
     """The bcrypt hash of `password` ($2b$, as stored for existing accounts).
@@ -43,7 +48,7 @@ def hash_password(password: str) -> str:
     secret = password.encode("utf-8")
     if len(secret) > BCRYPT_MAX_BYTES:
         raise ValueError(f"Password is longer than {BCRYPT_MAX_BYTES} bytes")
-    return bcrypt.hashpw(secret, bcrypt.gensalt()).decode("ascii")
+    return bcrypt.hashpw(secret, bcrypt.gensalt(BCRYPT_ROUNDS)).decode("ascii")
 
 
 def verify_password(plain_password: str, hashed: str) -> bool:
