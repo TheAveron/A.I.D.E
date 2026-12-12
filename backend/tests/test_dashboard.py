@@ -6,8 +6,8 @@ import pytest
 from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app.api import dashboard
-from app.database import (Currency, JoinRequest, Line, Notification, Offer,
-                          OfferStatus, OfferType, Role, Train, User)
+from app.database import (JoinRequest, Line, Notification, Offer, OfferStatus,
+                          OfferType, Role, Train, User)
 from app.database.clock import utcnow
 
 

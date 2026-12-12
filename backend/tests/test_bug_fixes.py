@@ -6,18 +6,15 @@ app with only the routers under test (no frontend build needed), real JWTs.
 """
 
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from app.api import (documentation, faction, offer, offer_history,
                      transactions, user)
 from app.core.security import create_access_token, hash_password
-from app.crud import faction as faction_crud
 from app.database import (Currency, CurrencyFaction, Faction, Offer,
                           OfferHistory, Role, Transaction, User, get_db)
 from app.misc import FactionPermission, check_faction_permission
