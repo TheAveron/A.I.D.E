@@ -329,6 +329,17 @@ class AideBot(discord.Client):
             return
         await self.api.call("PUT", "/internal/bot/channels", json=seen_channels(guild))
 
+    async def _sync_soon(self) -> None:
+        """_sync from a Discord event: the site may be down or refuse, which
+        must not end in a traceback. The status loop sends the channels again
+        every few minutes, so a missed update is only late."""
+        try:
+            await self._sync()
+        except ApiUnavailable as exc:
+            log.warning("Channels not sent, the site does not answer (%s)", exc)
+        except ApiRefused as exc:
+            log.warning("Channels not sent, the site refused (%s)", exc)
+
     async def on_ready(self) -> None:
         for guild in self.guilds:
             if guild.id != self.config.guild_id:
@@ -347,7 +358,14 @@ class AideBot(discord.Client):
             await self._report()
             await self._sync()
         except ApiUnavailable as exc:
-            log.error("The site does not answer (%s): trying again every minute", exc)
+            log.error(
+                "The site does not answer at %s (%s): trying again every minute. "
+                "Check AIDE_API_URL in backend/bot/.env (the site's port)",
+                self.config.api_url,
+                exc,
+            )
+        except ApiRefused as exc:
+            log.error("The site refused the channels (%s)", exc)
 
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         """Clicks on the buttons of the bot's messages (the slash commands
@@ -394,21 +412,21 @@ class AideBot(discord.Client):
             log.warning("Invited to %s (%s): leaving", guild.name, guild.id)
             await guild.leave()
         else:
-            await self._sync()
+            await self._sync_soon()
 
     # The list of channels follows the server
     async def on_guild_channel_create(self, channel) -> None:
-        await self._sync()
+        await self._sync_soon()
 
     async def on_guild_channel_delete(self, channel) -> None:
-        await self._sync()
+        await self._sync_soon()
 
     async def on_guild_channel_update(self, before, after) -> None:
-        await self._sync()
+        await self._sync_soon()
 
     async def on_guild_role_update(self, before, after) -> None:
         # Permissions may have changed where the bot can post
-        await self._sync()
+        await self._sync_soon()
 
     async def _report(self) -> None:
         guild = self.guild

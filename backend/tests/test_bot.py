@@ -462,3 +462,27 @@ def test_a_test_message_opens_a_post_of_its_own(bot_api):
     assert forum.posts[0]["name"] == "Message de test"
     with make_session() as db:
         assert db.query(DiscordThread).count() == 0
+
+
+@pytest.mark.parametrize("error", ["unavailable", "refused"])
+def test_a_channel_change_while_the_site_is_down_is_only_logged(error, caplog):
+    """A Discord event must not end in a traceback when the site does not
+    answer: the status loop sends the channels again later."""
+    from types import MethodType, SimpleNamespace
+
+    from bot.api import ApiRefused, ApiUnavailable
+    from bot.client import AideBot
+
+    async def failing_sync():
+        if error == "unavailable":
+            raise ApiUnavailable("ClientConnectorError")
+        raise ApiRefused("HTTP 403", 403)
+
+    bot = SimpleNamespace(_sync=failing_sync)
+    bot._sync_soon = MethodType(AideBot._sync_soon, bot)
+    with caplog.at_level("WARNING", logger="aide.bot"):
+        asyncio.run(AideBot.on_guild_channel_create(bot, None))
+        asyncio.run(AideBot.on_guild_channel_update(bot, None, None))
+        asyncio.run(AideBot.on_guild_channel_delete(bot, None))
+        asyncio.run(AideBot.on_guild_role_update(bot, None, None))
+    assert len([r for r in caplog.records if "Channels not sent" in r.message]) == 4
