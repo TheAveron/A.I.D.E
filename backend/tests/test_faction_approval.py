@@ -10,8 +10,7 @@ back with the approval.
 import pytest
 from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
-from app.api import (currencies, faction, lines, map_overlay, notifications,
-                     offer)
+from app.api import lines, map_overlay, notifications
 from app.database import (Currency, CurrencyFaction, Faction, Notification,
                           Offer, Role, User)
 from app.misc import FACTION_NOT_APPROVED, OfferStatus, OfferType

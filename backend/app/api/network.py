@@ -5,7 +5,6 @@ from sqlalchemy.orm import Session
 
 from ..crud import route as crud
 from ..database import get_db
-from ..misc import LineStatus
 from ..schemas import RouteOut, RouteStationOut, RouteStepOut
 
 router = APIRouter(prefix="/network", tags=["Network"])
