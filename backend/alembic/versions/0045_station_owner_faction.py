@@ -1,7 +1,7 @@
 """stations: a faction may own a station
 
-Revision ID: 0044
-Revises: 0043
+Revision ID: 0045
+Revises: 0044
 Create Date: 2026-12-12 18:30:00.000000
 """
 
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0044"
-down_revision: Union[str, Sequence[str], None] = "0043"
+revision: str = "0045"
+down_revision: Union[str, Sequence[str], None] = "0044"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
