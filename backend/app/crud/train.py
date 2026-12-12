@@ -19,14 +19,14 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..database import (Faction, GlobalRoleName, Line, LineStop, Station,
-                        Train, TrainHistory, User)
+from ..database import (Faction, GlobalRoleName, Line, LineStop, Platform,
+                        Station, Train, TrainHistory, User)
 from ..database.clock import utcnow
 from ..database.models.train import MAINTENANCE_LINE
 from ..misc import (FactionPermission, TrainAction, check_faction_approved,
                     check_faction_permission)
-from ..schemas import (LineCreate, LineUpdate, StopsUpdate, TrainCreate,
-                       TrainUpdate)
+from ..schemas import (LineCreate, LineUpdate, StopPlatformsUpdate,
+                       StopsUpdate, TrainCreate, TrainUpdate)
 
 MAX_NUMBER = 99
 # Attempts when two requests grab the same free number at once
@@ -163,14 +163,75 @@ def set_stops(db: Session, line: Line, data: StopsUpdate) -> Line:
     missing = [i for i in data.station_ids if i not in found]
     if missing:
         raise _error(status.HTTP_404_NOT_FOUND, f"Unknown stations: {missing}")
+    # The platforms of the stations that stay are kept. When those stations
+    # now run the other way round (the line was reversed), so do directions.
+    kept = {
+        stop.station_id: (stop.platform_to_last_id, stop.platform_to_first_id)
+        for stop in line.stops
+        if stop.station_id in data.station_ids
+    }
+    old_order = [s.station_id for s in line.stops if s.station_id in kept]
+    new_order = [i for i in data.station_ids if i in kept]
+    reversed_line = len(new_order) > 1 and new_order == old_order[::-1]
     # A bulk delete runs now: the unit of work would insert before deleting and
     # trip over the (line, station) uniqueness for stations that stay.
     db.query(LineStop).filter(LineStop.line_id == line.line_id).delete(
         synchronize_session=False
     )
     db.expire(line, ["stops"])
+    last = len(data.station_ids) - 1
     for position, station_id in enumerate(data.station_ids):
-        db.add(LineStop(line_id=line.line_id, station_id=station_id, position=position))
+        to_last, to_first = kept.get(station_id, (None, None))
+        if reversed_line:
+            to_last, to_first = to_first, to_last
+        db.add(
+            LineStop(
+                line_id=line.line_id,
+                station_id=station_id,
+                position=position,
+                # Nothing leaves an end towards itself
+                platform_to_last_id=to_last if position < last else None,
+                platform_to_first_id=to_first if position > 0 else None,
+            )
+        )
+    db.commit()
+    db.expire(line, ["stops"])
+    db.refresh(line)
+    return line
+
+
+def set_stop_platforms(db: Session, line: Line, data: StopPlatformsUpdate) -> Line:
+    """Name the platform of each direction at the listed stops of the line."""
+    stops = {stop.station_id: stop for stop in line.stops}
+    last = len(line.stops) - 1
+    for entry in data.stops:
+        stop = stops.get(entry.station_id)
+        if stop is None:
+            raise _error(
+                status.HTTP_404_NOT_FOUND,
+                f"Station {entry.station_id} is not on this line",
+            )
+        if entry.platform_to_last_id is not None and stop.position == last:
+            raise _error(
+                status.HTTP_409_CONFLICT,
+                "No train leaves the last stop towards the last stop",
+            )
+        if entry.platform_to_first_id is not None and stop.position == 0:
+            raise _error(
+                status.HTTP_409_CONFLICT,
+                "No train leaves the first stop towards the first stop",
+            )
+        for platform_id in (entry.platform_to_last_id, entry.platform_to_first_id):
+            if platform_id is None:
+                continue
+            platform = db.get(Platform, platform_id)
+            if platform is None or platform.station_id != stop.station_id:
+                raise _error(
+                    status.HTTP_404_NOT_FOUND,
+                    f"Platform {platform_id} is not a platform of this station",
+                )
+        stop.platform_to_last_id = entry.platform_to_last_id
+        stop.platform_to_first_id = entry.platform_to_first_id
     db.commit()
     db.expire(line, ["stops"])
     db.refresh(line)

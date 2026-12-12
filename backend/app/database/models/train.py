@@ -84,6 +84,26 @@ class LineStop(Base):
 
     position: Mapped[int] = mapped_column(Integer, nullable=False)
 
+    # Where to wait at this station, one platform per direction of travel:
+    # towards the last stop of the line, and towards the first one. Platforms
+    # of this stop's station only; a deleted platform leaves the stop unset.
+    platform_to_last_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("platforms.platform_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    platform_to_first_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("platforms.platform_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    platform_to_last = relationship(
+        "Platform", foreign_keys=[platform_to_last_id], lazy="joined"
+    )
+    platform_to_first = relationship(
+        "Platform", foreign_keys=[platform_to_first_id], lazy="joined"
+    )
+
 
 class Train(Base):
     """A train. The name shown in stations is built from its parts."""

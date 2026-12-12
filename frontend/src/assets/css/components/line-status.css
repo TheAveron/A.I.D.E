@@ -131,3 +131,8 @@
     width: auto;
     max-width: 100%;
 }
+
+/* Under a stop of a line: the platform of each direction */
+.line-stop-platforms {
+    opacity: 0.8;
+}
