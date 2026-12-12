@@ -144,10 +144,13 @@ def test_several_palettes_use_the_first():
     [
         b"",
         b"not an nbt file at all",
-        gzip.compress(b"\x0a" + _s("") + _compound_payload(_int("x", 1))),  # no size
+        # no size (mtime=0: the same bytes, so the same test id, in every
+        # pytest-xdist worker)
+        gzip.compress(b"\x0a" + _s("") + _compound_payload(_int("x", 1)), mtime=0),
         structure()[:-12],  # truncated gzip
         gzip.compress(
-            b"\x0a" + _s("") + b"\x09" + _s("size") + b"\x03" + struct.pack(">i", -5)
+            b"\x0a" + _s("") + b"\x09" + _s("size") + b"\x03" + struct.pack(">i", -5),
+            mtime=0,
         ),
         structure(size=(0, 1, 1)),
         structure(size=(1, 1, 99999)),
