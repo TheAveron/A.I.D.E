@@ -12,6 +12,13 @@ Ce fichier est une carte rapide : lire le code seulement là où la tâche l'exi
 - Python : **black puis isort, réglages par défaut** (le hook `.claude/hooks/format_python.sh` le fait après chaque édition, lancé depuis `backend/`). Jamais `isort --profile black`.
 - Git : partir de `main` à jour (protégée, pas de push direct) ; une branche par sujet ; PR fusionnées en *squash* (donc `git branch -D` seulement après vérification de la fusion).
 
+## Feuille de route
+
+- Projet GitHub [A.I.D.E developpement plan](https://github.com/users/TheAveron/projects/2) : issues et PR (sans Dependabot), statuts `Backlog`, `Todo`, `In Progress`, `In review`, `Done`, `Released`, `Rejected`, déplacés par les workflows du projet.
+- Une issue par fonctionnalité ou bug (titre et texte en français), avec les étiquettes `area: …`, `priority: high|medium|low`, `effort: S|M|L` ; `idea` tant que ce n'est pas validé, `rejected` (issue fermée « not planned ») si c'est écarté. Issues ouvertes par des joueurs : `triage` + `bug`, `feature` ou `question` (modèles dans `.github/ISSUE_TEMPLATE/`).
+- Chaque PR : `Closes #N` dans la description quand une issue existe, et le milestone de la version visée (`2.0.0`, `2.1.0`…).
+- Les sessions cloud ne peuvent ni lire ni modifier le projet lui-même (GraphQL refusé) : issues, étiquettes et milestones seulement.
+
 ## Carte du dépôt
 
 ```

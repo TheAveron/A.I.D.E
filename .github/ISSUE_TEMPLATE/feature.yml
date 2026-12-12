@@ -1,0 +1,42 @@
+name: Proposer une idée
+description: Une nouvelle fonctionnalité ou une amélioration pour le site ou le bot Discord.
+labels: ["triage", "feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Chaque idée est lue et discutée avant d'être retenue ou non. Ce formulaire est public : n'y mettez aucune information personnelle.
+  - type: textarea
+    id: need
+    attributes:
+      label: Le besoin
+      description: Qu'est-ce qui vous manque ou vous gêne aujourd'hui ?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: L'idée
+      description: Comment imaginez-vous la solution ?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Partie concernée
+      options:
+        - Économie (marché, offres, transactions)
+        - Réseau ferré (lignes, gares, trains, itinéraires)
+        - Factions
+        - Carte
+        - Schematics
+        - Compte et profil
+        - Bot Discord
+        - Autre
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Autres précisions
+      description: Exemples, captures, liens vers une discussion sur Discord…
