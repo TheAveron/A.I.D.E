@@ -21,7 +21,13 @@ from sqlalchemy.orm import close_all_sessions, sessionmaker
 from sqlalchemy_utils import create_database, database_exists
 
 from app.api.auth import login_limiter, register_limiter
+from app.core import security
 from app.database import Base
+
+# Same bcrypt, cheapest work factor: hashing "pw" for the fixtures and checking
+# the passwords sent to /auth/login would otherwise take ~0.25 s each. Set
+# before the test modules are imported, since some hash a password at import.
+security.BCRYPT_ROUNDS = 4
 
 DEFAULT_TEST_DATABASE_URL = "postgresql+psycopg://aide:aide@localhost:5433/aide_test"
 
@@ -92,16 +98,28 @@ def pg_engine():
     engine.dispose()
 
 
+# Back to the first id, like TRUNCATE ... RESTART IDENTITY: every sequence of
+# the schema, in one statement.
+RESTART_SEQUENCES = """
+SELECT setval(format('%I.%I', schemaname, sequencename)::regclass, start_value, false)
+FROM pg_sequences WHERE schemaname = current_schema()
+"""
+
+
 @pytest.fixture
 def db_engine(pg_engine):
     """The test database, emptied once the test is over."""
     yield pg_engine
-    # A session left open would hold locks that TRUNCATE waits for.
+    # A session left open would hold locks that the deletes wait for.
     close_all_sessions()
-    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    # DELETE, children first, rather than TRUNCATE: a test leaves a few rows,
+    # and TRUNCATE of every table costs ~70 ms whatever they hold (a third of
+    # the suite's time), DELETE about 15 ms.
     with pg_engine.begin() as conn:
         conn.execute(text("SET LOCAL lock_timeout = '10s'"))
-        conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+        for table in reversed(Base.metadata.sorted_tables):
+            conn.execute(table.delete())
+        conn.execute(text(RESTART_SEQUENCES))
 
 
 @pytest.fixture(autouse=True)
