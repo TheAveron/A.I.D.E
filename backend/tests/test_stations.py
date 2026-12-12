@@ -4,7 +4,8 @@ from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app.api import global_roles, stations
 from app.crud import station as crud_station
-from app.database import Platform, Station, User
+from app.database import (AuditLog, Faction, Notification, Platform, Role,
+                          Station, User)
 
 PARIS = {"name": "Paris", "x": 100, "z": -250}
 
@@ -271,4 +272,198 @@ def test_deleting_a_station_deletes_its_platforms(env):  # noqa: F811
     )
     s = env.Session()
     assert s.query(Platform).count() == 0
+    s.close()
+
+
+def _transfer(env, sid, who, username):  # noqa: F811
+    return env.client.post(
+        f"/stations/{sid}/transfer", json={"username": username}, headers=env.h(who)
+    )
+
+
+def _notified(env, user_id):  # noqa: F811
+    s = env.Session()
+    n = (
+        s.query(Notification)
+        .filter_by(user_id=user_id, kind="station_transferred")
+        .count()
+    )
+    s.close()
+    return n
+
+
+def test_the_owner_gives_a_station_away(env):  # noqa: F811
+    _mount(env)
+    sid = _create(env, "alice").json()["station_id"]
+    r = _transfer(env, sid, "alice", "  NEWBIE ")
+    assert r.status_code == 200, r.text
+    assert r.json()["created_by_user_id"] == 2
+    assert _notified(env, 2) == 1
+    assert _notified(env, 1) == 0  # alice did it herself
+    # the station is no longer alice's to change or give
+    assert _transfer(env, sid, "alice", "alice").status_code == 403
+    r = env.client.put(f"/stations/{sid}", json={"x": 3}, headers=env.h("alice"))
+    assert r.status_code == 403
+    r = env.client.put(f"/stations/{sid}", json={"x": 3}, headers=env.h("newbie"))
+    assert r.status_code == 200
+    s = env.Session()
+    assert s.query(AuditLog).filter_by(action="station_transferred").count() == 0
+    s.close()
+
+
+def test_transfer_checks(env):  # noqa: F811
+    _mount(env)
+    sid = _create(env, "alice").json()["station_id"]
+    assert _transfer(env, sid, "newbie", "newbie").status_code == 403
+    assert _transfer(env, sid, "root", "newbie").status_code == 403
+    r = env.client.post(f"/stations/{sid}/transfer", json={"username": "newbie"})
+    assert r.status_code == 401
+    assert _transfer(env, sid, "alice", "nobody").status_code == 404
+    assert _transfer(env, sid, "alice", "alice").status_code == 409
+    assert _transfer(env, sid, "alice", "").status_code == 422
+    assert _transfer(env, 999, "alice", "newbie").status_code == 404
+
+
+def test_transfer_respects_the_cap_of_the_new_owner(env, monkeypatch):  # noqa: F811
+    _mount(env)
+    monkeypatch.setattr(crud_station, "MAX_STATIONS_PER_USER", 1)
+    sid = _create(env, "alice").json()["station_id"]
+    assert _create(env, "newbie", name="Lyon").status_code == 201
+    assert _transfer(env, sid, "alice", "newbie").status_code == 409
+    # train admins have no cap
+    assert _transfer(env, sid, "alice", "rails").status_code == 200
+
+
+def test_a_train_admin_transfers_with_notice_and_audit(env):  # noqa: F811
+    _mount(env)
+    sid = _create(env, "alice").json()["station_id"]
+    r = _transfer(env, sid, "rails", "newbie")
+    assert r.status_code == 200, r.text
+    assert (_notified(env, 1), _notified(env, 2)) == (1, 1)
+    s = env.Session()
+    entry = s.query(AuditLog).filter_by(action="station_transferred").one()
+    assert (entry.action, entry.target_name, entry.detail) == (
+        "station_transferred",
+        "Paris",
+        "to newbie",
+    )
+    s.close()
+
+
+def test_a_train_admin_gives_an_ownerless_station(env):  # noqa: F811
+    _mount(env)
+    sid = _create(env, "alice").json()["station_id"]
+    s = env.Session()
+    s.execute(Station.__table__.update().values(created_by_user_id=None))
+    s.commit()
+    s.close()
+    assert _transfer(env, sid, "alice", "alice").status_code == 403
+    r = _transfer(env, sid, "rails", "alice")
+    assert r.json()["created_by_user_id"] == 1
+    assert _notified(env, 1) == 1
+
+
+def _mount_faction(env):  # noqa: F811
+    """+ Alpha's train manager "mina", a plain member "rory", and an
+    unapproved faction Beta."""
+    _mount(env)
+    s = env.Session()
+    s.add_all(
+        [
+            Role(role_id=50, name="Cheminot", faction_id=1, manage_trains=True),
+            Role(role_id=51, name="Recrue", faction_id=1),
+            Faction(faction_id=5, name="Beta", is_approved=False),
+        ]
+    )
+    s.commit()
+    s.add_all(
+        [
+            User(
+                user_id=43,
+                username="mina",
+                hashed_password=PW_HASH,
+                faction_id=1,
+                role_id=50,
+            ),
+            User(
+                user_id=44,
+                username="rory",
+                hashed_password=PW_HASH,
+                faction_id=1,
+                role_id=51,
+            ),
+        ]
+    )
+    s.commit()
+    s.close()
+
+
+def _to_faction(env, sid, who, faction_id):  # noqa: F811
+    return env.client.post(
+        f"/stations/{sid}/transfer",
+        json={"faction_id": faction_id},
+        headers=env.h(who),
+    )
+
+
+def test_a_station_goes_to_a_faction_and_back(env):  # noqa: F811
+    _mount_faction(env)
+    sid = _create(env, "mina").json()["station_id"]
+    r = _to_faction(env, sid, "mina", 1)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["owner_faction_id"], body["created_by_user_id"]) == (1, None)
+    assert body["owner_name"] == "Alpha"
+    assert _notified(env, 43) == 0  # mina made the move
+    # Alpha's train managers change it; plain members and alice do not
+    url = f"/stations/{sid}"
+    r = env.client.put(url, json={"x": 7}, headers=env.h("rory"))
+    assert r.status_code == 403
+    r = env.client.put(url, json={"x": 7}, headers=env.h("alice"))
+    assert r.status_code == 403
+    r = env.client.put(url, json={"x": 7}, headers=env.h("mina"))
+    assert r.status_code == 200
+    assert _to_faction(env, sid, "mina", 1).status_code == 409
+    # back to a player
+    r = _transfer(env, sid, "mina", "newbie")
+    assert r.json()["owner_faction_id"] is None
+    assert r.json()["owner_name"] == "newbie"
+    assert _notified(env, 2) == 1
+    assert _notified(env, 43) == 0
+
+
+def test_giving_to_a_faction_needs_manage_trains_there(env):  # noqa: F811
+    _mount_faction(env)
+    sid = _create(env, "alice").json()["station_id"]
+    # alice is in Alpha without manage_trains
+    assert _to_faction(env, sid, "alice", 1).status_code == 403
+    assert _to_faction(env, sid, "alice", 999).status_code == 404
+    r = env.client.post(
+        f"/stations/{sid}/transfer",
+        json={"faction_id": 1, "username": "mina"},
+        headers=env.h("alice"),
+    )
+    assert r.status_code == 422
+    r = env.client.post(f"/stations/{sid}/transfer", json={}, headers=env.h("alice"))
+    assert r.status_code == 422
+    # train admins may, but only to an approved faction
+    assert _to_faction(env, sid, "rails", 5).status_code == 403
+    r = _to_faction(env, sid, "rails", 1)
+    assert r.status_code == 200, r.text
+    # alice (the old owner) and Alpha's train managers are told
+    assert (_notified(env, 1), _notified(env, 43), _notified(env, 44)) == (1, 1, 0)
+    s = env.Session()
+    entry = s.query(AuditLog).filter_by(action="station_transferred").one()
+    assert entry.detail == "to Alpha"
+    s.close()
+
+
+def test_a_faction_manager_acting_is_not_audited(env):  # noqa: F811
+    _mount_faction(env)
+    sid = _create(env, "rails").json()["station_id"]
+    assert _to_faction(env, sid, "rails", 1).status_code == 200
+    r = _transfer(env, sid, "mina", "rory")
+    assert r.status_code == 200, r.text
+    s = env.Session()
+    assert s.query(AuditLog).filter_by(action="station_transferred").count() == 0
     s.close()

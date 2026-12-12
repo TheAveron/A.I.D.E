@@ -1,7 +1,7 @@
 from typing import Annotated, Optional
 
 from pydantic import (AfterValidator, BaseModel, ConfigDict, Field,
-                      field_validator)
+                      PositiveInt, field_validator, model_validator)
 
 from ..misc import StationDimension
 from .base import MAX_DESCRIPTION_LENGTH, PartialUpdate, UTCDatetime
@@ -73,6 +73,19 @@ class StationUpdate(PartialUpdate):
     dimension: Optional[StationDimension] = None
 
 
+class StationTransfer(BaseModel):
+    """Give a station to a player (named by their username) or a faction."""
+
+    username: Optional[str] = Field(None, min_length=1, max_length=50)
+    faction_id: Optional[PositiveInt] = None
+
+    @model_validator(mode="after")
+    def _one_recipient(self):
+        if (self.username is None) == (self.faction_id is None):
+            raise ValueError("Give the station to a player or to a faction")
+        return self
+
+
 class StationOut(BaseModel):
     station_id: int
     name: str
@@ -81,7 +94,10 @@ class StationOut(BaseModel):
     y: Optional[int] = None
     z: int
     dimension: StationDimension
+    # The owning player (see the model); None when a faction owns it
     created_by_user_id: Optional[int] = None
+    owner_faction_id: Optional[int] = None
+    owner_name: Optional[str] = None
     created_at: UTCDatetime
     updated_at: UTCDatetime
     platforms: list[PlatformOut] = []

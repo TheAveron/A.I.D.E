@@ -37,7 +37,8 @@ from .schematic import (ComplianceUpdate, MaterialCount, SchematicOut,
                         SchematicSummary, SchematicUpdate, TagCount,
                         VersionOut)
 from .station import (PlatformCreate, PlatformOut, PlatformUpdate,
-                      StationCreate, StationOut, StationUpdate)
+                      StationCreate, StationOut, StationTransfer,
+                      StationUpdate)
 from .train import (LineCreate, LineOut, LineUpdate, StopPlatformsUpdate,
                     StopsUpdate, TrainCreate, TrainHistoryOut, TrainOut,
                     TrainUpdate)

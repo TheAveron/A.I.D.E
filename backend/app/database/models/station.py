@@ -27,9 +27,16 @@ class Station(Base):
         String(20), nullable=False, default="overworld"
     )
 
+    # The owner: a player (the one who registered it, until it is given
+    # away) or a faction, never both; none once the player's account is gone
     created_by_user_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
     )
+    owner_faction_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("factions.faction_id"), nullable=True, index=True
+    )
+    owner_user = relationship("User", foreign_keys=[created_by_user_id])
+    owner_faction = relationship("Faction", foreign_keys=[owner_faction_id])
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False
@@ -46,6 +53,14 @@ class Station(Base):
         order_by="Platform.name",
         lazy="selectin",
     )
+
+    @property
+    def owner_name(self) -> Optional[str]:
+        if self.owner_faction is not None:
+            return self.owner_faction.name
+        if self.owner_user is not None:
+            return self.owner_user.username
+        return None
 
     def __repr__(self) -> str:
         return f"<Station(id={self.station_id}, name={self.name})>"
