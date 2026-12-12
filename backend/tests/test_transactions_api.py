@@ -3,7 +3,6 @@
 from datetime import datetime, timedelta
 
 import pytest
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app.api import transactions
 from app.database import Offer, Transaction
@@ -11,7 +10,7 @@ from app.misc import OfferStatus, OfferType
 
 
 @pytest.fixture
-def many(env):  # noqa: F811
+def many(env):
     env.client.app.include_router(transactions.router)
     s = env.Session()
     s.add(
@@ -75,7 +74,7 @@ def test_paging_does_not_widen_what_a_user_may_see(many):
     # "newbie" bought, so they see them; a stranger sees nothing, at any offset
     assert len(many.client.get("/transactions/", headers=many.h("newbie")).json()) == 7
     s = many.Session()
-    from test_hardening import PW_HASH
+    from conftest import PW_HASH
 
     from app.database import User
 

@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import admin, admin_market, notifications, transactions
 from app.database import AuditLog, Offer, Transaction, User
@@ -12,7 +12,7 @@ from app.misc import OfferStatus
 
 
 @pytest.fixture
-def menv(env):  # noqa: F811
+def menv(env):
     """env + the admin and transaction routers + an admin ("root")."""
     for module in (admin, admin_market, transactions, notifications):
         env.client.app.include_router(module.router)
@@ -23,7 +23,7 @@ def menv(env):  # noqa: F811
     return env
 
 
-def _offer(env, who="alice", **extra):  # noqa: F811
+def _offer(env, who="alice", **extra):
     body = {
         "offer_type": "SELL",
         "item_description": "épée",
@@ -41,7 +41,7 @@ def _offer(env, who="alice", **extra):  # noqa: F811
     return r.json()["offer_id"]
 
 
-def _accept(env, offer_id, quantity=None, who="newbie"):  # noqa: F811
+def _accept(env, offer_id, quantity=None, who="newbie"):
     body = {"buyer_user_id": 2}
     if quantity:
         body["quantity"] = quantity
@@ -50,7 +50,7 @@ def _accept(env, offer_id, quantity=None, who="newbie"):  # noqa: F811
     return r.json()["transaction_id"]
 
 
-def _cancel_tx(env, tx_id, who="root", reason="erreur"):  # noqa: F811
+def _cancel_tx(env, tx_id, who="root", reason="erreur"):
     return env.client.post(
         f"/admin/transactions/{tx_id}/cancel",
         json={"reason": reason},
@@ -58,7 +58,7 @@ def _cancel_tx(env, tx_id, who="root", reason="erreur"):  # noqa: F811
     )
 
 
-def _audit(env):  # noqa: F811
+def _audit(env):
     s = env.Session()
     rows = [
         (a.actor_name, a.action, a.target_name, a.detail) for a in s.query(AuditLog)
@@ -67,7 +67,7 @@ def _audit(env):  # noqa: F811
     return rows
 
 
-def _status(env, offer_id):  # noqa: F811
+def _status(env, offer_id):
     s = env.Session()
     try:
         return s.get(Offer, offer_id).status
@@ -113,7 +113,7 @@ def test_the_expiry_is_returned_and_can_be_changed_or_cleared(menv):
     assert r.json()["expires_at"] is None
 
 
-def _make_overdue(env, offer_id):  # noqa: F811
+def _make_overdue(env, offer_id):
     s = env.Session()
     s.get(Offer, offer_id).expires_at = utcnow() - timedelta(minutes=1)
     s.commit()

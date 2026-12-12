@@ -14,15 +14,22 @@ next to that one: aide_test becomes aide_gw0_test, aide_gw1_test...
 import os
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import close_all_sessions, sessionmaker
 from sqlalchemy_utils import create_database, database_exists
 
+from app.api import (auth, currencies, documentation, faction, global_roles,
+                     lines, offer, offer_history, role, stations, trains, user)
 from app.api.auth import login_limiter, register_limiter
 from app.core import security
-from app.database import Base
+from app.core.errors import register_error_handlers
+from app.core.security import create_access_token, hash_password
+from app.database import (Base, Currency, CurrencyFaction, Faction, Role, User,
+                          get_db)
 
 # Same bcrypt, cheapest work factor: hashing "pw" for the fixtures and checking
 # the passwords sent to /auth/login would otherwise take ~0.25 s each. Set
@@ -225,3 +232,157 @@ def bot_api(db_engine):
     api = LocalApi(client, key)
     api.make_session = Session
     return api
+
+
+# ---------------------------------------------------------------- shared data
+# Fixtures used by many test files. A file adds its routers or rows in a
+# fixture of its own built on these (examples: test_line_notices.py, nenv).
+
+
+# bcrypt is slow: hash once, not once per user per test.
+PW_HASH = hash_password("pw")
+
+
+@pytest.fixture
+def env(db_engine):
+    """Factions Alpha (1) and Sans Faction (3), alice (leader of Alpha) and
+    newbie (Sans Faction), the Diamant currency issued by Alpha, and an app
+    with the auth, user, faction, role, currency, offer, history and document
+    routers. env.client, env.Session, env.h("alice") for the headers."""
+    Session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
+
+    s = Session()
+    s.add_all(
+        [
+            Faction(faction_id=1, name="Alpha", is_approved=True),
+            Faction(faction_id=3, name="Sans Faction", is_approved=True),
+        ]
+    )
+    s.commit()
+    s.add_all(
+        [
+            Role(
+                role_id=1,
+                name="Chef",
+                faction_id=1,
+                accept_offers=True,
+                create_offers=True,
+                manage_funds=True,
+                handle_members=True,
+                manage_roles=True,
+                manage_docs=True,
+                view_transactions=True,
+            ),
+            Role(role_id=20, name="Membre", faction_id=3, view_transactions=True),
+            Role(role_id=21, name="Recrue", faction_id=3),
+        ]
+    )
+    s.commit()
+    s.add_all(
+        [
+            User(
+                user_id=1,
+                username="alice",
+                hashed_password=PW_HASH,
+                faction_id=1,
+                role_id=1,
+                email="alice@example.com",
+            ),
+            User(
+                user_id=2,
+                username="newbie",
+                hashed_password=PW_HASH,
+                faction_id=3,
+                role_id=20,
+            ),
+        ]
+    )
+    s.add(
+        Currency(
+            currency_id=1,
+            name="Diamant",
+            total_in_circulation=0,
+            links=[CurrencyFaction(faction_id=1, is_issuer=True)],
+        )
+    )
+    s.commit()
+    s.close()
+
+    app = FastAPI()
+    register_error_handlers(app)
+    for module in (
+        auth,
+        user,
+        faction,
+        role,
+        currencies,
+        offer,
+        offer_history,
+        documentation,
+    ):
+        app.include_router(module.router)
+
+    def override():
+        db = Session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override
+
+    class Env:
+        pass
+
+    e = Env()
+    e.client = TestClient(app, raise_server_exceptions=False)
+    e.Session = Session
+    e.h = lambda name: {"Authorization": "Bearer " + create_access_token({"sub": name})}
+    return e
+
+
+@pytest.fixture
+def tenv(env):
+    """env + train routers + a train admin ("rails"), an ordinary member of
+    Alpha ("rory", no manage_trains) and a manager of Alpha ("mina")."""
+    for module in (global_roles, stations, lines, trains):
+        env.client.app.include_router(module.router)
+    s = env.Session()
+    s.add_all(
+        [
+            Role(role_id=50, name="Cheminot", faction_id=1, manage_trains=True),
+            Role(role_id=51, name="Recrue", faction_id=1),
+        ]
+    )
+    s.commit()
+    s.add_all(
+        [
+            User(user_id=40, username="root", hashed_password=PW_HASH, is_admin=True),
+            User(user_id=42, username="rails", hashed_password=PW_HASH),
+            User(
+                user_id=43,
+                username="mina",
+                hashed_password=PW_HASH,
+                faction_id=1,
+                role_id=50,
+            ),
+            User(
+                user_id=44,
+                username="rory",
+                hashed_password=PW_HASH,
+                faction_id=1,
+                role_id=51,
+            ),
+        ]
+    )
+    s.commit()
+    s.close()
+    r = env.client.put("/global-roles/42/train_admin", headers=env.h("root"))
+    assert r.status_code == 200, r.text
+    env.line = lambda code, who="rails", **kw: env.client.post(
+        "/lines", json={"code": code, **kw}, headers=env.h(who)
+    )
+    env.train = lambda who="newbie", **kw: env.client.post(
+        "/trains", json=kw, headers=env.h(who)
+    )
+    return env

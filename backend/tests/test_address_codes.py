@@ -2,7 +2,7 @@
 territory or project, automatic numbering that never reuses a code."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app import discord_commands
 from app.api import address_codes, admin, map_overlay
@@ -14,7 +14,7 @@ MAP = "OAOS_zoom"
 
 
 @pytest.fixture
-def aenv(env):  # noqa: F811
+def aenv(env):
     """alice holds manage_territory in Alpha; bob is an Alpha member without
     it; root is an admin. Territory 1 is Alpha's, territory 2 bob's own,
     marker 1 an Alpha project, marker 2 a village."""
@@ -70,15 +70,15 @@ def aenv(env):  # noqa: F811
     return env
 
 
-def _create(env, who="root", **body):  # noqa: F811
+def _create(env, who="root", **body):
     return env.client.post("/address-codes", json=body, headers=env.h(who))
 
 
-def _ask(env, who="alice", **body):  # noqa: F811
+def _ask(env, who="alice", **body):
     return env.client.post("/address-codes/requests", json=body, headers=env.h(who))
 
 
-def _codes(env, **params):  # noqa: F811
+def _codes(env, **params):
     r = env.client.get("/address-codes", params=params)
     assert r.status_code == 200, r.text
     return r.json()
@@ -296,7 +296,7 @@ def test_places_for_admins(aenv):
 SITE = "https://aide.example"
 
 
-def _lookup(env, value):  # noqa: F811
+def _lookup(env, value):
     s = env.Session()
     try:
         return discord_commands.address_lookup(s, SITE, value)

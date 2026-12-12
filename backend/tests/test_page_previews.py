@@ -9,7 +9,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app.api import documentation
 from app.api import previews as previews_api

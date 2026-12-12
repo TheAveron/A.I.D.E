@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import admin, announcements, notifications, preferences
 from app.crud.faction_role import create_default_faction_roles
@@ -13,7 +13,7 @@ from app.database.clock import utcnow
 
 
 @pytest.fixture
-def aenv(env):  # noqa: F811
+def aenv(env):
     """alice is the Chef of Alpha; dora has a role with manage_announcements;
     bob is a plain Alpha member; carl is in Beta (Chef); root is an admin."""
     for module in (announcements, admin, preferences, notifications):
@@ -60,13 +60,13 @@ def aenv(env):  # noqa: F811
     return env
 
 
-def _post(env, who="alice", **extra):  # noqa: F811
+def _post(env, who="alice", **extra):
     body = {"title": "Réunion", "content": "Samedi **20h**", "faction_id": 1}
     body.update(extra)
     return env.client.post("/announcements", json=body, headers=env.h(who))
 
 
-def _audit(env):  # noqa: F811
+def _audit(env):
     s = env.Session()
     try:
         return [(a.actor_name, a.action, a.detail) for a in s.query(AuditLog)]
@@ -74,7 +74,7 @@ def _audit(env):  # noqa: F811
         s.close()
 
 
-def _notified(env, kind):  # noqa: F811
+def _notified(env, kind):
     s = env.Session()
     try:
         return sorted(n.user_id for n in s.query(Notification).filter_by(kind=kind))

@@ -9,7 +9,6 @@ import pytest
 from test_discord_auth import _back  # noqa: F401
 from test_discord_auth import (ALICE_DISCORD, OTHER_DISCORD, _link, _login,
                                _state, denv)
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app.api import auth, discord_auth
 from app.core import discord_oauth, settings

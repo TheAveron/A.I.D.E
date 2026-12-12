@@ -4,7 +4,7 @@ import gzip
 import struct
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import admin, global_roles, schematics
 from app.core import nbt
@@ -200,7 +200,7 @@ def test_a_huge_declared_length_does_not_allocate():
 
 
 @pytest.fixture
-def senv(env, tmp_path, monkeypatch):  # noqa: F811
+def senv(env, tmp_path, monkeypatch):
     """env + the schematics routes, files in a temporary folder, an admin
     ("root") and a train admin ("rails")."""
     monkeypatch.setattr(crud, "STORAGE_DIR", tmp_path / "files")

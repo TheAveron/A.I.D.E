@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import notifications, offer, offer_watches, preferences
 from app.database import Currency, Notification, OfferWatch, User
@@ -11,7 +11,7 @@ from app.database.clock import utcnow
 
 
 @pytest.fixture
-def wenv(env):  # noqa: F811
+def wenv(env):
     """alice (Alpha) publishes; newbie (Sans Faction) and wally watch."""
     for module in (offer, offer_watches, notifications, preferences):
         env.client.app.include_router(module.router)

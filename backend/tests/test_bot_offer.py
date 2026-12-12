@@ -2,8 +2,8 @@
 
 import discord
 import pytest
+from conftest import PW_HASH
 from discord import app_commands
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app import discord_commands as commands
 from app.api import offer
@@ -16,7 +16,7 @@ ALICE, NEWBIE, RORY = 801, 802, 803
 
 
 @pytest.fixture
-def oenv(env):  # noqa: F811
+def oenv(env):
     """alice leads Alpha; rory is in Alpha without create_offers; newbie
     has no faction. All three linked; public offers go to channel 9."""
     env.client.app.include_router(offer.router)

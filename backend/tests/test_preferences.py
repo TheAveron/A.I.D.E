@@ -2,14 +2,13 @@
 test_notification_settings.py)."""
 
 import pytest
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app.api import preferences
 from app.database import UserPreferences
 
 
 @pytest.fixture
-def penv(env):  # noqa: F811
+def penv(env):
     env.client.app.include_router(preferences.router)
     return env
 

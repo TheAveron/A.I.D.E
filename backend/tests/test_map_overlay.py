@@ -1,7 +1,7 @@
 """Territories and markers drawn over the maps."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import admin
 from app.api import faction as faction_api
@@ -13,7 +13,7 @@ MAP = "OAOS_zoom"
 
 
 @pytest.fixture
-def menv(env):  # noqa: F811
+def menv(env):
     """alice holds manage_territory in Alpha; bob is an Alpha member without it;
     root is an admin."""
     for module in (map_overlay, admin):
@@ -39,7 +39,7 @@ def menv(env):  # noqa: F811
     return env
 
 
-def _territory(env, who="alice", **extra):  # noqa: F811
+def _territory(env, who="alice", **extra):
     body = {
         "map_name": MAP,
         "faction_id": 1,
@@ -50,13 +50,13 @@ def _territory(env, who="alice", **extra):  # noqa: F811
     return env.client.post("/map/territories", json=body, headers=env.h(who))
 
 
-def _marker(env, who="alice", **extra):  # noqa: F811
+def _marker(env, who="alice", **extra):
     body = {"map_name": MAP, "label": "Mine", "kind": "village", "x": 10, "z": -20}
     body.update(extra)
     return env.client.post("/map/markers", json=body, headers=env.h(who))
 
 
-def _audit(env):  # noqa: F811
+def _audit(env):
     s = env.Session()
     rows = [(a.actor_name, a.action, a.target_name) for a in s.query(AuditLog)]
     s.close()
@@ -378,7 +378,7 @@ def test_every_listed_kind_is_accepted_and_the_old_ones_are_not(menv):
         assert _marker(menv, "newbie", label="x", kind=old).status_code == 422
 
 
-def _spawn(env, who="root", **extra):  # noqa: F811
+def _spawn(env, who="root", **extra):
     return _marker(env, who, label="Spawn", kind="spawn", x=0, z=0, **extra)
 
 
@@ -445,7 +445,7 @@ def test_a_station_is_not_a_bare_marker(menv):
     assert r.status_code == 400
 
 
-def _explored(env, mid, who, value=True):  # noqa: F811
+def _explored(env, mid, who, value=True):
     return env.client.put(
         f"/map/markers/{mid}/explored", json={"explored": value}, headers=env.h(who)
     )
@@ -518,7 +518,7 @@ def test_a_generic_point_has_a_colour(menv):
 # ── players' own territories ─────────────────────────────────────────────
 
 
-def _own_territory(env, who, **extra):  # noqa: F811
+def _own_territory(env, who, **extra):
     return _territory(env, who, faction_id=None, **extra)
 
 

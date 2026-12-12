@@ -1,7 +1,7 @@
 """A faction's colour and emblem (an image its leadership sends)."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import map_overlay
 from app.crud import faction_emblem
@@ -15,7 +15,7 @@ SQUARE = [[0, 0], [100, 0], [100, 100], [0, 100]]
 
 
 @pytest.fixture
-def fenv(env):  # noqa: F811
+def fenv(env):
     """alice leads Alpha (manage_roles); bob is an Alpha member without it;
     root is an admin; newbie is in "Sans Faction"."""
     env.client.app.include_router(map_overlay.router)

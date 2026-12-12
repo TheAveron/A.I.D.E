@@ -1,7 +1,7 @@
 """The schematics feed: a forum channel, one post per schematic."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 from test_schematics import senv, structure  # noqa: F401  (pytest fixture)
 
 from app.api import discord

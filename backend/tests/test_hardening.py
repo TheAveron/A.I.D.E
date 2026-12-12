@@ -2,124 +2,21 @@
 public user data, atomic faction creation, documents, offers listing and the
 database URL.
 
-Self-contained like test_bug_fixes.py: the PostgreSQL test database
-(conftest.py), a small FastAPI app with only the routers under test, real JWTs.
+They use the shared `env` fixture (conftest.py): the PostgreSQL test
+database, a small FastAPI app with only the routers under test, real JWTs.
 """
 
 from datetime import datetime, timedelta
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import sessionmaker
 
-from app.api import (auth, currencies, documentation, faction, offer,
-                     offer_history, role, user)
-from app.core.errors import register_error_handlers
-from app.core.security import create_access_token, hash_password
+from app.api import auth, documentation
 from app.crud import faction as faction_crud
-from app.database import (Currency, CurrencyFaction, Faction, Offer, Role,
-                          User, get_db)
+from app.database import Faction, Offer, Role, User
 from app.database.database import build_database_url
 from app.misc import OfferStatus, OfferType
-
-PW_HASH = hash_password("pw")
-
-
-@pytest.fixture
-def env(db_engine):
-    Session = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
-
-    s = Session()
-    s.add_all(
-        [
-            Faction(faction_id=1, name="Alpha", is_approved=True),
-            Faction(faction_id=3, name="Sans Faction", is_approved=True),
-        ]
-    )
-    s.commit()
-    s.add_all(
-        [
-            Role(
-                role_id=1,
-                name="Chef",
-                faction_id=1,
-                accept_offers=True,
-                create_offers=True,
-                manage_funds=True,
-                handle_members=True,
-                manage_roles=True,
-                manage_docs=True,
-                view_transactions=True,
-            ),
-            Role(role_id=20, name="Membre", faction_id=3, view_transactions=True),
-            Role(role_id=21, name="Recrue", faction_id=3),
-        ]
-    )
-    s.commit()
-    s.add_all(
-        [
-            User(
-                user_id=1,
-                username="alice",
-                hashed_password=PW_HASH,
-                faction_id=1,
-                role_id=1,
-                email="alice@example.com",
-            ),
-            User(
-                user_id=2,
-                username="newbie",
-                hashed_password=PW_HASH,
-                faction_id=3,
-                role_id=20,
-            ),
-        ]
-    )
-    s.add(
-        Currency(
-            currency_id=1,
-            name="Diamant",
-            total_in_circulation=0,
-            links=[CurrencyFaction(faction_id=1, is_issuer=True)],
-        )
-    )
-    s.commit()
-    s.close()
-
-    app = FastAPI()
-    register_error_handlers(app)
-    for module in (
-        auth,
-        user,
-        faction,
-        role,
-        currencies,
-        offer,
-        offer_history,
-        documentation,
-    ):
-        app.include_router(module.router)
-
-    def override():
-        db = Session()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    app.dependency_overrides[get_db] = override
-
-    class Env:
-        pass
-
-    e = Env()
-    e.client = TestClient(app, raise_server_exceptions=False)
-    e.Session = Session
-    e.h = lambda name: {"Authorization": "Bearer " + create_access_token({"sub": name})}
-    return e
 
 
 # registration

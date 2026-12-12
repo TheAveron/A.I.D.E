@@ -9,9 +9,7 @@ import pytest
 from conftest import internal_app
 from fastapi.testclient import TestClient
 from test_discord import NEWS, denv  # noqa: F401  (pytest fixture)
-from test_hardening import env  # noqa: F401  (pytest fixture)
 from test_line_notices import nenv  # noqa: F401  (pytest fixture)
-from test_trains import tenv  # noqa: F401  (pytest fixture)
 
 from app.core import bot_auth
 from app.database import AuditLog, DiscordBotStatus
@@ -101,7 +99,7 @@ def test_a_new_key_replaces_the_old_one(db_engine):
 # The key, generated on the site
 
 
-def test_only_admins_generate_the_key_and_it_is_audited(denv, db_engine):
+def test_only_admins_generate_the_key_and_it_is_audited(denv, db_engine):  # noqa: F811
     r = denv.client.post("/discord/bot-key", headers=denv.h("disco"))
     assert r.status_code == 403  # a discord admin is not an admin
     assert _settings_key(denv) is None
@@ -124,7 +122,7 @@ def _settings_key(denv):  # noqa: F811
     return r.json()["bot"]["key_created_at"]
 
 
-def test_the_bot_learns_where_to_say_the_site_is_down(denv, bot_api):
+def test_the_bot_learns_where_to_say_the_site_is_down(denv, bot_api):  # noqa: F811
     answer = asyncio.run(bot_api.call("POST", "/internal/bot/status", json=STATUS))
     assert answer["site_status_channel_id"] is None
     r = denv.feed("site_status", NEWS)

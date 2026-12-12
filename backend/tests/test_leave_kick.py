@@ -1,11 +1,11 @@
 """Leaving one's faction, and removing a member from it."""
 
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.database import Role, User
 
 
-def _add_members(env):  # noqa: F811
+def _add_members(env):
     """Alpha gets an officer (handle_members), a treasurer and a plain member."""
     s = env.Session()
     s.add_all(
@@ -42,7 +42,7 @@ def _add_members(env):  # noqa: F811
     s.close()
 
 
-def _where(env, user_id):  # noqa: F811
+def _where(env, user_id):
     s = env.Session()
     user = s.get(User, user_id)
     result = (user.faction.name, user.role.name)
@@ -50,50 +50,50 @@ def _where(env, user_id):  # noqa: F811
     return result
 
 
-def test_a_member_can_leave_their_faction(env):  # noqa: F811
+def test_a_member_can_leave_their_faction(env):
     _add_members(env)
     r = env.client.post("/users/leave", headers=env.h("rory"))
     assert r.status_code == 200
     assert _where(env, 12) == ("Sans Faction", "Membre")
 
 
-def test_the_leader_cannot_leave(env):  # noqa: F811
+def test_the_leader_cannot_leave(env):
     r = env.client.post("/users/leave", headers=env.h("alice"))
     assert r.status_code == 403
     assert _where(env, 1) == ("Alpha", "Chef")
 
 
-def test_someone_without_a_faction_cannot_leave(env):  # noqa: F811
+def test_someone_without_a_faction_cannot_leave(env):
     r = env.client.post("/users/leave", headers=env.h("newbie"))
     assert r.status_code == 400
 
 
-def test_leaving_needs_a_login(env):  # noqa: F811
+def test_leaving_needs_a_login(env):
     assert env.client.post("/users/leave").status_code == 401
 
 
-def test_an_officer_removes_a_plain_member(env):  # noqa: F811
+def test_an_officer_removes_a_plain_member(env):
     _add_members(env)
     r = env.client.post("/users/12/kick", headers=env.h("oscar"))
     assert r.status_code == 200
     assert _where(env, 12) == ("Sans Faction", "Membre")
 
 
-def test_the_leader_removes_anybody_but_themselves(env):  # noqa: F811
+def test_the_leader_removes_anybody_but_themselves(env):
     _add_members(env)
     assert env.client.post("/users/13/kick", headers=env.h("alice")).status_code == 200
     assert _where(env, 13)[0] == "Sans Faction"
     assert env.client.post("/users/1/kick", headers=env.h("alice")).status_code == 400
 
 
-def test_the_leader_cannot_be_removed(env):  # noqa: F811
+def test_the_leader_cannot_be_removed(env):
     _add_members(env)
     r = env.client.post("/users/1/kick", headers=env.h("adele"))
     assert r.status_code == 403
     assert _where(env, 1) == ("Alpha", "Chef")
 
 
-def test_nobody_removes_a_member_with_powers_they_lack(env):  # noqa: F811
+def test_nobody_removes_a_member_with_powers_they_lack(env):
     _add_members(env)
     # The officer has no manage_funds, the treasurer holds it
     r = env.client.post("/users/11/kick", headers=env.h("oscar"))
@@ -101,14 +101,14 @@ def test_nobody_removes_a_member_with_powers_they_lack(env):  # noqa: F811
     assert _where(env, 11) == ("Alpha", "Trésorier")
 
 
-def test_a_member_without_handle_members_cannot_remove(env):  # noqa: F811
+def test_a_member_without_handle_members_cannot_remove(env):
     _add_members(env)
     r = env.client.post("/users/12/kick", headers=env.h("tina"))
     assert r.status_code == 403
     assert _where(env, 12)[0] == "Alpha"
 
 
-def test_only_members_of_the_same_faction_can_be_removed(env):  # noqa: F811
+def test_only_members_of_the_same_faction_can_be_removed(env):
     _add_members(env)
     r = env.client.post("/users/2/kick", headers=env.h("alice"))
     assert r.status_code == 404

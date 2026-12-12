@@ -1,10 +1,9 @@
 """Join requests on the faction's Discord channel, answered with buttons."""
 
 import pytest
+from conftest import PW_HASH
 from test_discord import RAILS, _give_channel, _outbox, denv  # noqa: F401
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 from test_line_notices import nenv  # noqa: F401  (pytest fixture)
-from test_trains import tenv  # noqa: F401  (pytest fixture)
 
 from app import discord_commands as commands
 from app.api import join_requests

@@ -1,14 +1,14 @@
 """The activity feed of a faction: what gets recorded, and who may read it."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import admin_market, documentation, join_requests
 from app.database import Faction, Role, User
 
 
 @pytest.fixture
-def fenv(env, monkeypatch, tmp_path):  # noqa: F811
+def fenv(env, monkeypatch, tmp_path):
     """env + join requests, admin offers, documents in a temporary folder.
 
     Alpha (1) gets an officer "oscar" (handle_members) and a plain member
@@ -66,7 +66,7 @@ def fenv(env, monkeypatch, tmp_path):  # noqa: F811
     return env
 
 
-def _feed(env, who="alice", faction_id=1, **params):  # noqa: F811
+def _feed(env, who="alice", faction_id=1, **params):
     r = env.client.get(
         f"/factions/{faction_id}/activity", params=params, headers=env.h(who)
     )
@@ -74,11 +74,11 @@ def _feed(env, who="alice", faction_id=1, **params):  # noqa: F811
     return r.json()
 
 
-def _kinds(env, who="alice", faction_id=1):  # noqa: F811
+def _kinds(env, who="alice", faction_id=1):
     return [e["kind"] for e in _feed(env, who, faction_id)]
 
 
-def _offer(env, who="alice", faction_id=1, **extra):  # noqa: F811
+def _offer(env, who="alice", faction_id=1, **extra):
     body = {
         "offer_type": "SELL",
         "item_description": "épée",

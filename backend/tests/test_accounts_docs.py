@@ -1,21 +1,21 @@
 """Usernames can't differ only by case; a faction's documents are capped."""
 
-from test_hardening import documentation, env  # noqa: F401  (pytest fixture)
+from app.api import documentation
 
 
-def _register(env, name):  # noqa: F811
+def _register(env, name):
     return env.client.post(
         "/auth/register", json={"username": name, "password": "pw-12345"}
     )
 
 
-def test_a_name_differing_only_by_case_is_taken(env):  # noqa: F811
+def test_a_name_differing_only_by_case_is_taken(env):
     assert _register(env, "Mallory").status_code == 201
     assert _register(env, "mallory").status_code == 409
     assert _register(env, "MALLORY").status_code == 409
 
 
-def test_the_exact_old_names_still_log_in(env):  # noqa: F811
+def test_the_exact_old_names_still_log_in(env):
     _register(env, "Carol")
     r = env.client.post(
         "/auth/login", json={"username": "Carol", "password": "pw-12345"}
@@ -23,9 +23,7 @@ def test_the_exact_old_names_still_log_in(env):  # noqa: F811
     assert r.status_code == 202
 
 
-def test_a_faction_can_only_hold_so_many_documents(
-    env, monkeypatch, tmp_path  # noqa: F811
-):
+def test_a_faction_can_only_hold_so_many_documents(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     monkeypatch.setattr(documentation, "MAX_DOCUMENTS_PER_FACTION", 2)
     h = env.h("alice")
@@ -46,7 +44,7 @@ def test_a_faction_can_only_hold_so_many_documents(
     ).exists()
 
 
-def test_a_faction_lists_its_documents(env, monkeypatch, tmp_path):  # noqa: F811
+def test_a_faction_lists_its_documents(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     h = env.h("alice")
     faction_id = env.client.get("/users/me", headers=h).json()["faction_id"]
@@ -68,13 +66,11 @@ def test_a_faction_lists_its_documents(env, monkeypatch, tmp_path):  # noqa: F81
     assert r.json()["title"] == "alpha"
 
 
-def test_listing_the_documents_of_an_unknown_faction_is_a_404(env):  # noqa: F811
+def test_listing_the_documents_of_an_unknown_faction_is_a_404(env):
     assert env.client.get("/documents/faction/99999").status_code == 404
 
 
-def test_renaming_a_faction_moves_its_documents(
-    env, monkeypatch, tmp_path
-):  # noqa: F811
+def test_renaming_a_faction_moves_its_documents(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     h = env.h("alice")
     r = env.client.post(
@@ -94,9 +90,7 @@ def test_renaming_a_faction_moves_its_documents(
     assert [d["doc_name"] for d in docs] == ["regles"]
 
 
-def test_a_rename_that_keeps_the_folder_name_moves_nothing(
-    env, monkeypatch, tmp_path  # noqa: F811
-):
+def test_a_rename_that_keeps_the_folder_name_moves_nothing(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     h = env.h("alice")
     env.client.post(
@@ -109,9 +103,7 @@ def test_a_rename_that_keeps_the_folder_name_moves_nothing(
     ).is_file()
 
 
-def test_a_rename_onto_an_existing_folder_is_refused(
-    env, monkeypatch, tmp_path  # noqa: F811
-):
+def test_a_rename_onto_an_existing_folder_is_refused(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     h = env.h("alice")
     env.client.post(
@@ -129,7 +121,7 @@ def test_a_rename_onto_an_existing_folder_is_refused(
 
 
 def test_a_failed_rename_in_the_database_puts_the_folder_back(
-    env, monkeypatch, tmp_path  # noqa: F811
+    env, monkeypatch, tmp_path
 ):
     from app.api import faction as faction_api
 
@@ -151,7 +143,7 @@ def test_a_failed_rename_in_the_database_puts_the_folder_back(
     assert not (tmp_path / "documents" / "AgeOfSteam" / "factions" / "omega").exists()
 
 
-def _create(env, title, content="x"):  # noqa: F811
+def _create(env, title, content="x"):
     return env.client.post(
         "/documents/create",
         json={"title": title, "content": content},
@@ -159,7 +151,7 @@ def _create(env, title, content="x"):  # noqa: F811
     )
 
 
-def test_a_document_is_read_back_for_editing(env, monkeypatch, tmp_path):  # noqa: F811
+def test_a_document_is_read_back_for_editing(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     _create(env, "Règles du jeu", "Ligne 1\n\nLigne 2")
     r = env.client.get("/documents/faction/1/regles_du_jeu")
@@ -168,7 +160,7 @@ def test_a_document_is_read_back_for_editing(env, monkeypatch, tmp_path):  # noq
     assert env.client.get("/documents/faction/1/absent").status_code == 404
 
 
-def test_a_document_can_be_rewritten(env, monkeypatch, tmp_path):  # noqa: F811
+def test_a_document_can_be_rewritten(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     _create(env, "Règles")
     r = env.client.put(
@@ -182,7 +174,7 @@ def test_a_document_can_be_rewritten(env, monkeypatch, tmp_path):  # noqa: F811
     assert [p.name for p in folder.iterdir()] == ["regles.md"]  # no temp file left
 
 
-def test_a_new_title_renames_the_document(env, monkeypatch, tmp_path):  # noqa: F811
+def test_a_new_title_renames_the_document(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     _create(env, "Règles")
     _create(env, "Autre")
@@ -205,7 +197,7 @@ def test_a_new_title_renames_the_document(env, monkeypatch, tmp_path):  # noqa: 
     assert env.client.get("/documents/faction/1/lois").status_code == 200
 
 
-def test_a_document_can_be_deleted(env, monkeypatch, tmp_path):  # noqa: F811
+def test_a_document_can_be_deleted(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     _create(env, "Règles")
     r = env.client.delete("/documents/faction/1/regles", headers=env.h("alice"))
@@ -215,9 +207,7 @@ def test_a_document_can_be_deleted(env, monkeypatch, tmp_path):  # noqa: F811
     assert r.status_code == 404
 
 
-def test_only_members_with_manage_docs_edit_documents(
-    env, monkeypatch, tmp_path  # noqa: F811
-):
+def test_only_members_with_manage_docs_edit_documents(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     _create(env, "Règles")
     body = {"title": "Règles", "content": "hacked"}
@@ -232,9 +222,7 @@ def test_only_members_with_manage_docs_edit_documents(
     assert env.client.get("/documents/faction/1/regles").json()["content"] == "x"
 
 
-def test_a_path_in_the_name_reaches_nothing_outside(
-    env, monkeypatch, tmp_path  # noqa: F811
-):
+def test_a_path_in_the_name_reaches_nothing_outside(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     (tmp_path / "secret.md").write_text("secret")
     h = env.h("alice")

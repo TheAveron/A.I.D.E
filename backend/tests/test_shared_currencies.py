@@ -2,7 +2,7 @@
 renames, and the money admin."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import admin, admin_market
 from app.database import (AuditLog, CurrencyFaction, CurrencyHistory, Faction,
@@ -12,7 +12,7 @@ DIAMANT = 1  # the currency of the fixture, issued by Alpha (1)
 
 
 @pytest.fixture
-def senv(env):  # noqa: F811
+def senv(env):
     """Alpha (alice, manage_funds) issues Diamant. Beta has bob (manage_funds)
     and carl (no permission). Gamma has gus (manage_funds). mona is a money
     admin in no real faction."""

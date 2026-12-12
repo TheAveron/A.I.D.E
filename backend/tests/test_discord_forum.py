@@ -10,7 +10,6 @@ import pytest
 from conftest import LocalApi, internal_app
 from fastapi.testclient import TestClient
 from test_discord_auth import ALICE_DISCORD, _link, _login
-from test_hardening import env  # noqa: F401  (pytest fixture)
 from test_schematics import senv, structure  # noqa: F401  (pytest fixture)
 
 from app.api import auth, discord_auth

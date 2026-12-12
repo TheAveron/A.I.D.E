@@ -8,7 +8,7 @@ back with the approval.
 """
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import lines, map_overlay, notifications
 from app.database import (Currency, CurrencyFaction, Faction, Notification,
@@ -36,7 +36,7 @@ def _chef(role_id: int, faction_id: int) -> Role:
 
 
 @pytest.fixture
-def aenv(env):  # noqa: F811
+def aenv(env):
     """Alpha (1, approved, alice) as in test_hardening; Beta (2, never
     approved, bob); root is an admin."""
     for module in (lines, map_overlay, notifications):

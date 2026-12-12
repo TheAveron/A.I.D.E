@@ -1,7 +1,7 @@
 """GET /search: what each kind of visitor finds, and what nobody does."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import documentation, search
 from app.database import (Faction, Line, MapMarker, MapTerritory, Offer,
@@ -11,7 +11,7 @@ from app.database.clock import utcnow
 
 
 @pytest.fixture
-def senv(env, tmp_path, monkeypatch):  # noqa: F811
+def senv(env, tmp_path, monkeypatch):
     env.client.app.include_router(search.router)
     docs = tmp_path / "documents"
     (docs / "AgeOfSteam" / "factions" / "alpha").mkdir(parents=True)
@@ -73,7 +73,7 @@ def senv(env, tmp_path, monkeypatch):  # noqa: F811
     return env
 
 
-def find(env, q, who=None):  # noqa: F811
+def find(env, q, who=None):
     r = env.client.get("/search", params={"q": q}, headers=env.h(who) if who else {})
     assert r.status_code == 200, r.text
     return r.json()

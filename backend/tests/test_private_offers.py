@@ -1,6 +1,6 @@
 """Offers can be addressed to listed users and to the members of listed factions."""
 
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.database import Faction, Role, User
 
@@ -14,7 +14,7 @@ OFFER = {
 }
 
 
-def _world(env):  # noqa: F811
+def _world(env):
     """alice (Alpha), newbie (Sans Faction) and Beta's carl and dora."""
     s = env.Session()
     s.add(Faction(faction_id=2, name="Beta", is_approved=True))
@@ -36,38 +36,38 @@ def _world(env):  # noqa: F811
     s.close()
 
 
-def _sell(env, **over):  # noqa: F811
+def _sell(env, **over):
     return env.client.post(
         "/offers/create", json={**OFFER, **over}, headers=env.h("alice")
     )
 
 
-def _listed(env, who=None):  # noqa: F811
+def _listed(env, who=None):
     headers = env.h(who) if who else {}
     r = env.client.get("/offers/list", headers=headers)
     assert r.status_code == 200
     return {o["offer_id"] for o in r.json()}
 
 
-def _status(env, offer_id, who=None):  # noqa: F811
+def _status(env, offer_id, who=None):
     headers = env.h(who) if who else {}
     return env.client.get(f"/offers/detail/{offer_id}", headers=headers).status_code
 
 
-def test_an_offer_without_lists_stays_public(env):  # noqa: F811
+def test_an_offer_without_lists_stays_public(env):
     offer = _sell(env).json()
     assert offer["is_private"] is False
     assert offer["offer_id"] in _listed(env)
     assert _status(env, offer["offer_id"]) == 200
 
 
-def test_empty_lists_mean_public(env):  # noqa: F811
+def test_empty_lists_mean_public(env):
     offer = _sell(env, allowed_user_ids=[], allowed_faction_ids=[]).json()
     assert offer["is_private"] is False
     assert offer["allowed_user_ids"] is None
 
 
-def test_a_private_offer_is_seen_by_its_audience_only(env):  # noqa: F811
+def test_a_private_offer_is_seen_by_its_audience_only(env):
     _world(env)
     offer = _sell(env, allowed_user_ids=[2, 2], allowed_faction_ids=[2]).json()
     oid = offer["offer_id"]
@@ -82,7 +82,7 @@ def test_a_private_offer_is_seen_by_its_audience_only(env):  # noqa: F811
         assert _status(env, oid, who) == 404, who
 
 
-def test_listing_filters_keep_working_with_private_offers(env):  # noqa: F811
+def test_listing_filters_keep_working_with_private_offers(env):
     _world(env)
     private = _sell(env, allowed_user_ids=[2]).json()["offer_id"]
     public = _sell(env).json()["offer_id"]
@@ -92,7 +92,7 @@ def test_listing_filters_keep_working_with_private_offers(env):  # noqa: F811
     assert {o["offer_id"] for o in r.json()} == {public, private}
 
 
-def test_only_the_audience_can_accept(env):  # noqa: F811
+def test_only_the_audience_can_accept(env):
     _world(env)
     oid = _sell(env, allowed_faction_ids=[2]).json()["offer_id"]
 
@@ -108,13 +108,13 @@ def test_only_the_audience_can_accept(env):  # noqa: F811
     assert oid in _listed(env, "carl")
 
 
-def test_unknown_ids_are_refused(env):  # noqa: F811
+def test_unknown_ids_are_refused(env):
     assert _sell(env, allowed_user_ids=[999]).status_code == 400
     assert _sell(env, allowed_faction_ids=[999]).status_code == 400
     assert _sell(env, allowed_user_ids=[0]).status_code == 422
 
 
-def test_the_owner_can_open_or_close_the_audience(env):  # noqa: F811
+def test_the_owner_can_open_or_close_the_audience(env):
     _world(env)
     oid = _sell(env, allowed_user_ids=[2]).json()["offer_id"]
     assert _status(env, oid, "eve") == 404
@@ -138,18 +138,18 @@ def test_the_owner_can_open_or_close_the_audience(env):  # noqa: F811
     assert _status(env, oid, "newbie") == 200
 
 
-def test_a_bad_token_is_still_a_401(env):  # noqa: F811
+def test_a_bad_token_is_still_a_401(env):
     r = env.client.get("/offers/list", headers={"Authorization": "Bearer nope"})
     assert r.status_code == 401
 
 
-def _search(env, query, who="alice"):  # noqa: F811
+def _search(env, query, who="alice"):
     r = env.client.get(f"/offers/list?{query}", headers=env.h(who))
     assert r.status_code == 200, r.text
     return [o["item_description"] for o in r.json()]
 
 
-def test_offers_can_be_filtered_by_type_text_and_price(env):  # noqa: F811
+def test_offers_can_be_filtered_by_type_text_and_price(env):
     _sell(env, item_description="Épée en fer", price_per_unit=5)
     _sell(env, item_description="Pioche 100%", price_per_unit=2)
     _sell(env, item_description="Arc_long", price_per_unit=9, offer_type="BUY")
@@ -163,7 +163,7 @@ def test_offers_can_be_filtered_by_type_text_and_price(env):  # noqa: F811
     assert _search(env, "q=er&offer_type=SELL") == ["Épée en fer"]
 
 
-def test_wildcards_in_the_search_are_plain_characters(env):  # noqa: F811
+def test_wildcards_in_the_search_are_plain_characters(env):
     _sell(env, item_description="Pioche 100%")
     _sell(env, item_description="Arc_long")
     _sell(env, item_description="Arcxlong")
@@ -171,13 +171,13 @@ def test_wildcards_in_the_search_are_plain_characters(env):  # noqa: F811
     assert _search(env, "q=c_l") == ["Arc_long"]
 
 
-def test_bad_filters_are_422(env):  # noqa: F811
+def test_bad_filters_are_422(env):
     for query in ("offer_type=XX", "min_price=-1", "q=" + "x" * 101):
         r = env.client.get(f"/offers/list?{query}", headers=env.h("alice"))
         assert r.status_code == 422, query
 
 
-def test_filters_do_not_reveal_private_offers(env):  # noqa: F811
+def test_filters_do_not_reveal_private_offers(env):
     _world(env)
     _sell(env, item_description="Secret", allowed_user_ids=[2])
     assert _search(env, "q=secret", "eve") == []

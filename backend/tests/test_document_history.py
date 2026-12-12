@@ -1,13 +1,12 @@
 """The history of the faction documents: versions, diff, restores."""
 
 from test_faction_events import _feed, fenv  # noqa: F401  (pytest fixture)
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app.api import documentation
 from app.database import FactionDocumentVersion, Role
 
 
-def _create(env, title="Règlement", content="Soyez sages.", who="alice"):  # noqa: F811
+def _create(env, title="Règlement", content="Soyez sages.", who="alice"):
     r = env.client.post(
         "/documents/create",
         json={"title": title, "content": content},
@@ -16,7 +15,7 @@ def _create(env, title="Règlement", content="Soyez sages.", who="alice"):  # no
     assert r.status_code == 201, r.text
 
 
-def _save(env, doc, title, content, who="alice"):  # noqa: F811
+def _save(env, doc, title, content, who="alice"):
     r = env.client.put(
         f"/documents/faction/1/{doc}",
         json={"title": title, "content": content},
@@ -25,7 +24,7 @@ def _save(env, doc, title, content, who="alice"):  # noqa: F811
     assert r.status_code == 200, r.text
 
 
-def _history(env, doc, who="alice"):  # noqa: F811
+def _history(env, doc, who="alice"):
     r = env.client.get(f"/documents/faction/1/{doc}/versions", headers=env.h(who))
     assert r.status_code == 200, r.text
     return r.json()

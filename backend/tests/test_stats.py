@@ -1,14 +1,14 @@
 """Public figures of the home page, and the admin panel's overview."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import admin, stats
 from app.database import Faction, MapMarker, User
 
 
 @pytest.fixture
-def stenv(env):  # noqa: F811
+def stenv(env):
     for module in (stats, admin):
         env.client.app.include_router(module.router)
     s = env.Session()

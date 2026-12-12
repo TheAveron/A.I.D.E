@@ -1,13 +1,13 @@
 """A faction's leader deletes it: it is archived, its members are freed."""
 
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import documentation, join_requests
 from app.database import Currency, CurrencyFaction, Faction, Offer, Role, User
 from app.misc import OfferStatus
 
 
-def _member(env, user_id=10, name="rory", role_name="Recrue"):  # noqa: F811
+def _member(env, user_id=10, name="rory", role_name="Recrue"):
     s = env.Session()
     role = Role(role_id=30 + user_id, name=role_name, faction_id=1)
     s.add(role)
@@ -25,11 +25,11 @@ def _member(env, user_id=10, name="rory", role_name="Recrue"):  # noqa: F811
     s.close()
 
 
-def _delete(env, who="alice", faction_id=1):  # noqa: F811
+def _delete(env, who="alice", faction_id=1):
     return env.client.delete(f"/factions/delete/{faction_id}", headers=env.h(who))
 
 
-def test_the_leader_deletes_the_faction_and_frees_the_members(env):  # noqa: F811
+def test_the_leader_deletes_the_faction_and_frees_the_members(env):
     _member(env)
     assert _delete(env).status_code == 204
 
@@ -44,7 +44,7 @@ def test_the_leader_deletes_the_faction_and_frees_the_members(env):  # noqa: F81
     s.close()
 
 
-def test_a_deleted_faction_leaves_the_listings_but_keeps_its_page(env):  # noqa: F811
+def test_a_deleted_faction_leaves_the_listings_but_keeps_its_page(env):
     _delete(env)
     ids = [f["faction_id"] for f in env.client.get("/factions/list").json()]
     assert 1 not in ids
@@ -53,7 +53,7 @@ def test_a_deleted_faction_leaves_the_listings_but_keeps_its_page(env):  # noqa:
     assert detail["deleted_at"] is not None  # past trades still show its name
 
 
-def test_its_name_is_free_again(env):  # noqa: F811
+def test_its_name_is_free_again(env):
     _delete(env)
     r = env.client.post(
         "/factions/create",
@@ -63,7 +63,7 @@ def test_its_name_is_free_again(env):  # noqa: F811
     assert r.status_code == 201
 
 
-def test_only_the_leader_or_an_admin_can_delete(env):  # noqa: F811
+def test_only_the_leader_or_an_admin_can_delete(env):
     _member(env)
     assert _delete(env, "rory").status_code == 403
     assert _delete(env, "newbie").status_code == 403
@@ -71,7 +71,7 @@ def test_only_the_leader_or_an_admin_can_delete(env):  # noqa: F811
     assert env.Session().get(Faction, 1).deleted_at is None
 
 
-def test_the_no_faction_faction_cannot_be_deleted(env):  # noqa: F811
+def test_the_no_faction_faction_cannot_be_deleted(env):
     s = env.Session()
     no_faction = s.query(Faction).filter_by(name="Sans Faction").one()
     fid = no_faction.faction_id
@@ -79,13 +79,13 @@ def test_the_no_faction_faction_cannot_be_deleted(env):  # noqa: F811
     assert _delete(env, "alice", fid).status_code in (400, 403)
 
 
-def test_deleting_twice_is_a_404(env):  # noqa: F811
+def test_deleting_twice_is_a_404(env):
     assert _delete(env).status_code == 204
     assert _delete(env).status_code == 404
     assert _delete(env, faction_id=999).status_code == 404
 
 
-def test_open_offers_are_cancelled_and_nobody_can_join_any_more(env):  # noqa: F811
+def test_open_offers_are_cancelled_and_nobody_can_join_any_more(env):
     r = env.client.post(
         "/offers/create",
         json={
@@ -110,7 +110,7 @@ def test_open_offers_are_cancelled_and_nobody_can_join_any_more(env):  # noqa: F
     assert r.status_code == 404
 
 
-def test_pending_join_requests_are_withdrawn(env):  # noqa: F811
+def test_pending_join_requests_are_withdrawn(env):
     env.client.app.include_router(join_requests.router)
     s = env.Session()
     s.get(Faction, 1).requires_approval = True
@@ -134,7 +134,7 @@ def test_pending_join_requests_are_withdrawn(env):  # noqa: F811
     s.close()
 
 
-def test_the_currency_goes_unless_trades_use_it(env):  # noqa: F811
+def test_the_currency_goes_unless_trades_use_it(env):
     assert _delete(env).status_code == 204
     s = env.Session()
     assert s.query(Currency).count() == 0
@@ -142,7 +142,7 @@ def test_the_currency_goes_unless_trades_use_it(env):  # noqa: F811
     s.close()
 
 
-def test_documents_are_archived_not_lost(env, monkeypatch, tmp_path):  # noqa: F811
+def test_documents_are_archived_not_lost(env, monkeypatch, tmp_path):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     h = env.h("alice")
     env.client.post(
@@ -155,9 +155,7 @@ def test_documents_are_archived_not_lost(env, monkeypatch, tmp_path):  # noqa: F
     assert env.client.get("/documents/faction/1").json() == []
 
 
-def test_a_failed_deletion_puts_the_documents_back(
-    env, monkeypatch, tmp_path
-):  # noqa: F811
+def test_a_failed_deletion_puts_the_documents_back(env, monkeypatch, tmp_path):
     from sqlalchemy.orm import Session
 
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")

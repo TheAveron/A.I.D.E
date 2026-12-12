@@ -3,9 +3,8 @@
 from datetime import timedelta
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 from test_line_notices import nenv  # noqa: F401  (pytest fixture)
-from test_trains import tenv  # noqa: F401  (pytest fixture, used by nenv)
 
 from app.api import announcements, discord
 from app.database import (DiscordBotStatus, DiscordGuildChannel, DiscordOutbox,
