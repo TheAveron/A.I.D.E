@@ -1,7 +1,6 @@
 """Accepting a public offer from Discord (bot/commands.py)."""
 
 from test_bot_offer import ALICE, NEWBIE, RORY, SITE, oenv  # noqa: F401
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app import discord_commands as commands
 from app.database import DiscordOutbox, Offer, Transaction
@@ -32,7 +31,7 @@ def _left(env, offer_id):
         s.close()
 
 
-def test_public_offers_carry_an_accept_button(oenv):
+def test_public_offers_carry_an_accept_button(oenv):  # noqa: F811
     offer_id = _publish(oenv)
     s = oenv.Session()
     message = s.query(DiscordOutbox).filter_by(feed="public_offers").one()
@@ -45,7 +44,7 @@ def test_public_offers_carry_an_accept_button(oenv):
     assert bot_commands.parse_offer_button("aide:join:1:accept") is None
 
 
-def test_accepting_for_oneself(oenv):
+def test_accepting_for_oneself(oenv):  # noqa: F811
     offer_id = _publish(oenv)
     options = oenv.run(commands.offer_to_accept, SITE, NEWBIE, offer_id)
     assert options.for_me and not options.for_faction  # newbie: no faction
@@ -61,7 +60,7 @@ def test_accepting_for_oneself(oenv):
     s.close()
 
 
-def test_refusals(oenv):
+def test_refusals(oenv):  # noqa: F811
     offer_id = _publish(oenv)
     # The faction's own members: not for the faction, and alice's own offer
     options = oenv.run(commands.offer_to_accept, SITE, RORY, offer_id)
@@ -83,14 +82,14 @@ def test_refusals(oenv):
     assert not (options.for_me or options.for_faction)
 
 
-def test_one_s_own_offer_cannot_be_accepted(oenv):
+def test_one_s_own_offer_cannot_be_accepted(oenv):  # noqa: F811
     offer_id = _publish(oenv, who="newbie", faction_id=None, user_id=2)
     options = oenv.run(commands.offer_to_accept, SITE, NEWBIE, offer_id)
     assert "propre offre" in options.reply.text
     assert not (options.for_me or options.for_faction)
 
 
-def test_a_private_offer_is_never_offered(oenv):
+def test_a_private_offer_is_never_offered(oenv):  # noqa: F811
     offer_id = _publish(oenv, allowed_user_ids=[2])
     options = oenv.run(commands.offer_to_accept, SITE, NEWBIE, offer_id)
     assert "plus disponible" in options.reply.text
@@ -99,7 +98,7 @@ def test_a_private_offer_is_never_offered(oenv):
     assert _left(oenv, offer_id) == 10
 
 
-def test_accepting_for_one_s_faction(oenv):
+def test_accepting_for_one_s_faction(oenv):  # noqa: F811
     offer_id = _publish(oenv, who="newbie", faction_id=None, user_id=2)
     options = oenv.run(commands.offer_to_accept, SITE, ALICE, offer_id)
     assert options.for_me and options.for_faction  # alice leads Alpha

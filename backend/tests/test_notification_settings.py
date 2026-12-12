@@ -5,7 +5,6 @@ import asyncio
 
 import pytest
 from test_bot import SITE, FakeChannel, _row
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app import discord_commands as commands
 from app.api import notifications
@@ -19,7 +18,7 @@ ALICE_DISCORD = "100000000000000501"
 
 
 @pytest.fixture
-def nenv(env):  # noqa: F811
+def nenv(env):
     env.client.app.include_router(notifications.router)
     return env
 

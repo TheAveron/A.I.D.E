@@ -6,7 +6,7 @@ import io
 from datetime import datetime
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import transactions
 from app.core.csvexport import safe_cell
@@ -17,7 +17,7 @@ EVIL = '=HYPERLINK("http://evil.example","clic")'
 
 
 @pytest.fixture
-def xenv(env):  # noqa: F811
+def xenv(env):
     env.client.app.include_router(transactions.router)
     s = env.Session()
     s.add_all(

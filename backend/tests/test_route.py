@@ -1,8 +1,6 @@
 """Route planner: the computation on toy networks, then the endpoint."""
 
 import pytest
-from test_hardening import env  # noqa: F401  (pytest fixture, used by tenv)
-from test_trains import tenv  # noqa: F401  (pytest fixture)
 
 from app.api import line_notices, network
 from app.crud.route import (EXPRESS, OMNIBUS, RouteLine, RouteStation,
@@ -126,7 +124,7 @@ def test_distance_ignores_dimension_changes():
 
 
 @pytest.fixture
-def renv(tenv):  # noqa: F811
+def renv(tenv):
     """tenv + the network and notices routers; stations 1..4, line A = 1-2-3
     (omnibus), line B = 3-4, line C = 1-4 (freight only), line Z."""
     tenv.client.app.include_router(network.router)

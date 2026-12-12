@@ -1,7 +1,6 @@
 """/alerte: offer alerts from Discord (bot/commands.py)."""
 
 import pytest
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app import discord_commands as commands
 from app.api import offer
@@ -14,7 +13,7 @@ ALICE, NEWBIE, STRANGER = 601, 602, 699
 
 
 @pytest.fixture
-def aenv(env):  # noqa: F811
+def aenv(env):
     """alice (1) publishes offers; newbie (2) watches; both linked."""
     env.client.app.include_router(offer.router)
     s = env.Session()

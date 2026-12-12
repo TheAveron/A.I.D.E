@@ -1,14 +1,14 @@
 """Joining a faction that takes members on request only."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import join_requests
 from app.database import Faction, Role, User
 
 
 @pytest.fixture
-def world(env):  # noqa: F811
+def world(env):
     """Alpha (leader alice) requires approval; Beta is open; bob has no faction."""
     env.client.app.include_router(join_requests.router)
     s = env.Session()

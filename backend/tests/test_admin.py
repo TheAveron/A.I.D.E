@@ -1,15 +1,14 @@
 """The administration panel's API and the audit trail."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
-from test_trains import tenv  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import admin
 from app.database import AuditLog, Faction, Role, User
 
 
 @pytest.fixture
-def aenv(tenv):  # noqa: F811
+def aenv(tenv):
     """tenv (train routers, "rails" train admin, "root" admin, "mina"/"rory"
     in Alpha) + the admin router."""
     tenv.client.app.include_router(admin.router)

@@ -1,14 +1,13 @@
 """The health check of the uptime monitor."""
 
 import pytest
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app.api import health
 from app.database import get_db
 
 
 @pytest.fixture
-def henv(env):  # noqa: F811
+def henv(env):
     env.client.app.include_router(health.router)
     return env
 

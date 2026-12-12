@@ -3,8 +3,6 @@
 from datetime import timedelta
 
 import pytest
-from test_hardening import env  # noqa: F401  (pytest fixture, used by tenv)
-from test_trains import tenv  # noqa: F401  (pytest fixture)
 
 from app.api import admin, line_notices
 from app.database.clock import utcnow
@@ -15,7 +13,7 @@ def _iso(delta):
 
 
 @pytest.fixture
-def nenv(tenv):  # noqa: F811
+def nenv(tenv):
     """tenv + the notices and admin routers; line A is looked after by Alpha
     (faction 1), line B has no faction."""
     tenv.client.app.include_router(line_notices.router)

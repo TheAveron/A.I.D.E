@@ -8,7 +8,6 @@ import json
 
 import pytest
 from fastapi import HTTPException
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app.api import documentation
 from app.api.auth import login_limiter
@@ -25,13 +24,13 @@ OFFER = {
 }
 
 
-def post_offer(env, **over):  # noqa: F811
+def post_offer(env, **over):
     return env.client.post(
         "/offers/create", json={**OFFER, **over}, headers=env.h("alice")
     )
 
 
-def post_raw_offer(env, raw_fragment):  # noqa: F811
+def post_raw_offer(env, raw_fragment):
     """Send a body Python's own JSON encoder would refuse to produce."""
     body = json.dumps({**OFFER, "price_per_unit": 0}).replace(
         '"price_per_unit": 0', raw_fragment
@@ -53,28 +52,26 @@ class TestOfferBounds:
             '"price_per_unit": NaN',
         ],
     )
-    def test_non_finite_prices_are_a_422(self, env, fragment):  # noqa: F811
+    def test_non_finite_prices_are_a_422(self, env, fragment):
         assert post_raw_offer(env, fragment).status_code == 422
 
-    def test_a_rejected_infinite_price_does_not_poison_the_listing(
-        self, env
-    ):  # noqa: F811
+    def test_a_rejected_infinite_price_does_not_poison_the_listing(self, env):
         post_raw_offer(env, '"price_per_unit": Infinity')
         assert post_offer(env).status_code == 201
         r = env.client.get("/offers/list")
         assert r.status_code == 200 and len(r.json()) == 1
 
-    def test_price_has_an_upper_bound(self, env):  # noqa: F811
+    def test_price_has_an_upper_bound(self, env):
         assert post_offer(env, price_per_unit=MAX_PRICE).status_code == 201
         assert post_offer(env, price_per_unit=MAX_PRICE * 10).status_code == 422
         assert post_offer(env, price_per_unit=1e300).status_code == 422
 
-    def test_quantity_must_fit_the_integer_column(self, env):  # noqa: F811
+    def test_quantity_must_fit_the_integer_column(self, env):
         assert post_offer(env, quantity=INT32_MAX).status_code == 201
         assert post_offer(env, quantity=INT32_MAX + 1).status_code == 422
         assert post_offer(env, quantity=10**30).status_code == 422
 
-    def test_updates_have_the_same_bounds(self, env):  # noqa: F811
+    def test_updates_have_the_same_bounds(self, env):
         offer_id = post_offer(env).json()["offer_id"]
         h = env.h("alice")
         url = f"/offers/update/{offer_id}"
@@ -91,14 +88,14 @@ class TestOfferBounds:
         r = env.client.put(url, json={"quantity": INT32_MAX}, headers=h)
         assert r.status_code == 202
 
-    def test_allowed_lists_are_capped(self, env):  # noqa: F811
+    def test_allowed_lists_are_capped(self, env):
         assert post_offer(env, allowed_user_ids=[1] * 200).status_code == 201
         assert post_offer(env, allowed_user_ids=[1] * 201).status_code == 422
 
 
 # ---------------------------------------------------------------- other input
 class TestOtherBounds:
-    def test_total_in_circulation_must_fit_the_integer_column(self, env):  # noqa: F811
+    def test_total_in_circulation_must_fit_the_integer_column(self, env):
         h = env.h("alice")
         r = env.client.put(
             "/currencies/update/1",
@@ -113,7 +110,7 @@ class TestOtherBounds:
         )
         assert r.status_code == 202
 
-    def test_faction_description_is_capped(self, env):  # noqa: F811
+    def test_faction_description_is_capped(self, env):
         h = env.h("newbie")
         too_long = "x" * (MAX_DESCRIPTION_LENGTH + 1)
         r = env.client.post(
@@ -129,7 +126,7 @@ class TestOtherBounds:
         )
         assert r.status_code == 201
 
-    def test_role_description_is_capped(self, env):  # noqa: F811
+    def test_role_description_is_capped(self, env):
         body = {
             "name": "Scribe",
             "faction_id": 1,
@@ -158,7 +155,7 @@ class TestOtherBounds:
             assert env.client.get("/factions/list" + query).status_code == 422, query
         assert env.client.get("/factions/list?limit=500").status_code == 200
 
-    def test_history_pagination_is_validated(self, env):  # noqa: F811
+    def test_history_pagination_is_validated(self, env):
         h = env.h("alice")
         for query in ("?limit=0", "?limit=501", "?skip=-1"):
             assert (
@@ -174,14 +171,14 @@ class TestDocumentLimits:
         monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
         self.root = tmp_path / "documents"
 
-    def create(self, env, title="Reglement", content="x"):  # noqa: F811
+    def create(self, env, title="Reglement", content="x"):
         return env.client.post(
             "/documents/create",
             json={"title": title, "content": content},
             headers=env.h("alice"),
         )
 
-    def test_title_and_content_sizes_are_bounded(self, env):  # noqa: F811
+    def test_title_and_content_sizes_are_bounded(self, env):
         assert (
             self.create(
                 env, title="a" * (documentation.MAX_TITLE_LENGTH + 1)
@@ -195,12 +192,12 @@ class TestDocumentLimits:
             == 201
         )
 
-    def test_a_title_whose_file_name_is_too_long_is_a_400(self, env):  # noqa: F811
+    def test_a_title_whose_file_name_is_too_long_is_a_400(self, env):
         # 100 characters, 3 bytes each: short as a title, too long as a file name
         r = self.create(env, title="日" * 100)
         assert r.status_code == 400 and "too long" in r.json()["detail"]
 
-    def test_write_errors_do_not_reveal_server_paths(self, env, tmp_path):  # noqa: F811
+    def test_write_errors_do_not_reveal_server_paths(self, env, tmp_path):
         # DOCS_DIR is a regular file, so creating folders under it fails.
         blocker = tmp_path / "blocker"
         blocker.write_text("not a folder")
@@ -210,9 +207,7 @@ class TestDocumentLimits:
         assert r.json()["detail"] == "Could not save the document"
         assert str(tmp_path) not in r.text
 
-    def test_read_errors_do_not_reveal_server_paths(
-        self, env, monkeypatch
-    ):  # noqa: F811
+    def test_read_errors_do_not_reveal_server_paths(self, env, monkeypatch):
         folder = self.root / "AgeOfSteam"
         folder.mkdir(parents=True)
         (folder / "doc.md").write_text("hello")
@@ -298,29 +293,29 @@ class TestLoginLimiter:
 
 
 class TestLoginEndpointIsRateLimited:
-    def login(self, env, username="alice", password="pw"):  # noqa: F811
+    def login(self, env, username="alice", password="pw"):
         return env.client.post(
             "/auth/login", json={"username": username, "password": password}
         )
 
-    def test_eleventh_wrong_password_is_a_429_with_retry_after(self, env):  # noqa: F811
+    def test_eleventh_wrong_password_is_a_429_with_retry_after(self, env):
         for _ in range(10):
             assert self.login(env, password="wrong").status_code == 401
         r = self.login(env, password="wrong")
         assert r.status_code == 429
         assert int(r.headers["Retry-After"]) > 0
 
-    def test_the_right_password_is_refused_while_locked(self, env):  # noqa: F811
+    def test_the_right_password_is_refused_while_locked(self, env):
         for _ in range(10):
             self.login(env, password="wrong")
         assert self.login(env).status_code == 429
 
-    def test_other_accounts_are_not_affected(self, env):  # noqa: F811
+    def test_other_accounts_are_not_affected(self, env):
         for _ in range(10):
             self.login(env, password="wrong")
         assert self.login(env, username="newbie").status_code == 202
 
-    def test_a_success_clears_the_count(self, env):  # noqa: F811
+    def test_a_success_clears_the_count(self, env):
         for _ in range(9):
             self.login(env, password="wrong")
         assert self.login(env).status_code == 202
@@ -328,12 +323,12 @@ class TestLoginEndpointIsRateLimited:
             assert self.login(env, password="wrong").status_code == 401
         assert self.login(env).status_code == 202
 
-    def test_unknown_usernames_are_counted_too(self, env):  # noqa: F811
+    def test_unknown_usernames_are_counted_too(self, env):
         for _ in range(10):
             assert self.login(env, username="ghost", password="x").status_code == 401
         assert self.login(env, username="ghost", password="x").status_code == 429
 
-    def test_the_lock_ends_with_the_window(self, env, monkeypatch):  # noqa: F811
+    def test_the_lock_ends_with_the_window(self, env, monkeypatch):
         clock = FakeClock()
         monkeypatch.setattr(login_limiter, "_clock", clock)
         for _ in range(10):

@@ -1,14 +1,14 @@
 """The enriched player profile: declared Minecraft name, bio, projects."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import admin
 from app.database import AuditLog, MapMarker, User
 
 
 @pytest.fixture
-def penv(env):  # noqa: F811
+def penv(env):
     """env + the admin router and an admin ("root")."""
     env.client.app.include_router(admin.router)
     s = env.Session()

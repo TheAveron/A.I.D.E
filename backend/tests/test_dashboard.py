@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import dashboard
 from app.database import (JoinRequest, Line, Notification, Offer, OfferStatus,
@@ -27,7 +27,7 @@ def _offer(**kw):
 
 
 @pytest.fixture
-def denv(env):  # noqa: F811
+def denv(env):
     env.client.app.include_router(dashboard.router)
     s = env.Session()
     s.add(Role(role_id=70, name="Recrue", faction_id=1))

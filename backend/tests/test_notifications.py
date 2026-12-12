@@ -1,27 +1,27 @@
 """Notifications: who gets told what, and that nobody reads the others'."""
 
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import join_requests, notifications
 from app.database import Faction, Notification, Role, User
 
 
-def _mount(env):  # noqa: F811
+def _mount(env):
     env.client.app.include_router(join_requests.router)
     env.client.app.include_router(notifications.router)
 
 
-def _mine(env, who, **params):  # noqa: F811
+def _mine(env, who, **params):
     r = env.client.get("/notifications", params=params, headers=env.h(who))
     assert r.status_code == 200, r.text
     return r.json()
 
 
-def _kinds(env, who):  # noqa: F811
+def _kinds(env, who):
     return [n["kind"] for n in _mine(env, who)]
 
 
-def _members(env):  # noqa: F811
+def _members(env):
     s = env.Session()
     s.add_all(
         [
@@ -53,21 +53,21 @@ def _members(env):  # noqa: F811
     s.close()
 
 
-def test_a_new_user_has_none(env):  # noqa: F811
+def test_a_new_user_has_none(env):
     _mount(env)
     assert _mine(env, "alice") == []
     r = env.client.get("/notifications/unread_count", headers=env.h("alice"))
     assert r.json() == {"count": 0}
 
 
-def test_it_needs_a_login(env):  # noqa: F811
+def test_it_needs_a_login(env):
     _mount(env)
     assert env.client.get("/notifications").status_code == 401
     assert env.client.get("/notifications/unread_count").status_code == 401
     assert env.client.post("/notifications/read_all").status_code == 401
 
 
-def test_a_join_request_tells_those_who_handle_members(env):  # noqa: F811
+def test_a_join_request_tells_those_who_handle_members(env):
     _mount(env)
     _members(env)
     s = env.Session()
@@ -94,7 +94,7 @@ def test_a_join_request_tells_those_who_handle_members(env):  # noqa: F811
     assert _kinds(env, "newbie") == ["join_accepted"]
 
 
-def test_a_refused_request_is_told(env):  # noqa: F811
+def test_a_refused_request_is_told(env):
     _mount(env)
     s = env.Session()
     s.get(Faction, 1).requires_approval = True
@@ -107,7 +107,7 @@ def test_a_refused_request_is_told(env):  # noqa: F811
     assert _kinds(env, "newbie") == ["join_refused"]
 
 
-def test_being_removed_or_made_leader_is_told(env):  # noqa: F811
+def test_being_removed_or_made_leader_is_told(env):
     _mount(env)
     _members(env)
     env.client.post("/users/11/kick", headers=env.h("alice"))
@@ -119,7 +119,7 @@ def test_being_removed_or_made_leader_is_told(env):  # noqa: F811
     assert _kinds(env, "adele") == ["leadership"]
 
 
-def test_deleting_a_faction_tells_its_members_but_not_the_leader(env):  # noqa: F811
+def test_deleting_a_faction_tells_its_members_but_not_the_leader(env):
     _mount(env)
     _members(env)
     assert (
@@ -131,7 +131,7 @@ def test_deleting_a_faction_tells_its_members_but_not_the_leader(env):  # noqa: 
     assert _kinds(env, "alice") == []
 
 
-def test_an_accepted_offer_tells_its_owner(env):  # noqa: F811
+def test_an_accepted_offer_tells_its_owner(env):
     _mount(env)
     r = env.client.post(
         "/offers/create",
@@ -159,7 +159,7 @@ def test_an_accepted_offer_tells_its_owner(env):  # noqa: F811
     assert _kinds(env, "newbie") == []
 
 
-def test_reading_marks_and_counts(env):  # noqa: F811
+def test_reading_marks_and_counts(env):
     _mount(env)
     _members(env)
     env.client.post("/users/11/kick", headers=env.h("alice"))
@@ -187,7 +187,7 @@ def test_reading_marks_and_counts(env):  # noqa: F811
     assert len(_mine(env, "rory")) == 2  # still there, read
 
 
-def test_nobody_reads_somebody_elses(env):  # noqa: F811
+def test_nobody_reads_somebody_elses(env):
     _mount(env)
     _members(env)
     env.client.post("/users/11/kick", headers=env.h("alice"))
@@ -213,7 +213,7 @@ def test_nobody_reads_somebody_elses(env):  # noqa: F811
     assert count == 1
 
 
-def test_only_the_newest_hundred_are_kept(env):  # noqa: F811
+def test_only_the_newest_hundred_are_kept(env):
     _mount(env)
     s = env.Session()
     s.add_all(Notification(user_id=1, kind="x", message=f"n{i}") for i in range(105))
@@ -227,7 +227,7 @@ def test_only_the_newest_hundred_are_kept(env):  # noqa: F811
     s.close()
 
 
-def test_paging_and_bad_limits(env):  # noqa: F811
+def test_paging_and_bad_limits(env):
     _mount(env)
     s = env.Session()
     s.add_all(Notification(user_id=1, kind="x", message=f"n{i}") for i in range(5))
@@ -239,7 +239,7 @@ def test_paging_and_bad_limits(env):  # noqa: F811
         assert r.status_code == 422
 
 
-def test_a_new_role_is_told(env):  # noqa: F811
+def test_a_new_role_is_told(env):
     _mount(env)
     _members(env)
     r = env.client.patch(

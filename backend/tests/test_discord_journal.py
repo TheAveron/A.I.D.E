@@ -2,9 +2,7 @@
 
 from test_discord import (MARKET, RAILS, _give_channel, _outbox,  # noqa: F401
                           denv)
-from test_hardening import env  # noqa: F401  (pytest fixture)
 from test_line_notices import nenv  # noqa: F401  (pytest fixture)
-from test_trains import tenv  # noqa: F401  (pytest fixture)
 
 from app.crud import discord as crud_discord
 from app.crud.faction_event import RESTRICTED_KINDS, FactionEventKind, record
@@ -32,7 +30,7 @@ def _journal_messages(env):
     return [(c, p) for f, c, p in _outbox(env) if f == "faction_journal"]
 
 
-def test_nothing_is_posted_until_a_group_is_switched_on(denv):
+def test_nothing_is_posted_until_a_group_is_switched_on(denv):  # noqa: F811
     _give_channel(denv, RAILS)
     _event(denv, FactionEventKind.MEMBER_JOINED)
     assert _journal_messages(denv) == []
@@ -49,7 +47,7 @@ def test_nothing_is_posted_until_a_group_is_switched_on(denv):
     ]
 
 
-def test_switched_on_groups_are_posted_and_the_others_not(denv):
+def test_switched_on_groups_are_posted_and_the_others_not(denv):  # noqa: F811
     _give_channel(denv, RAILS)
     r = _journal(denv, ["members", "documents"])
     assert r.status_code == 200, r.text
@@ -67,7 +65,7 @@ def test_switched_on_groups_are_posted_and_the_others_not(denv):
     assert second["text"] == "alice a donné le rôle « Trésorier » à newbie"
 
 
-def test_join_requests_are_never_posted(denv):
+def test_join_requests_are_never_posted(denv):  # noqa: F811
     _give_channel(denv, RAILS)
     _journal(denv, list(crud_discord.JOURNAL_GROUPS))
     _event(denv, FactionEventKind.JOIN_REQUESTED, actor=None)
@@ -77,7 +75,7 @@ def test_join_requests_are_never_posted(denv):
         assert not kinds & {k.value for k in RESTRICTED_KINDS}
 
 
-def test_every_kind_has_a_sentence_and_a_group(denv):
+def test_every_kind_has_a_sentence_and_a_group(denv):  # noqa: F811
     for kind in FactionEventKind.__members__.values():
         if kind.value.startswith("join_"):
             continue
@@ -110,7 +108,7 @@ def test_switching_on_needs_a_member_who_says_the_channel_is_private(denv):
     assert r.json()[0]["detail"] == "Journal : désactivé"
 
 
-def test_a_new_channel_switches_the_journal_off(denv):
+def test_a_new_channel_switches_the_journal_off(denv):  # noqa: F811
     _give_channel(denv, RAILS)
     _journal(denv, ["members"])
     r = _give_channel(denv, MARKET)
@@ -119,7 +117,7 @@ def test_a_new_channel_switches_the_journal_off(denv):
     assert _journal_messages(denv) == []
 
 
-def test_failed_journal_messages_stay_out_of_the_admin_view(denv):
+def test_failed_journal_messages_stay_out_of_the_admin_view(denv):  # noqa: F811
     _give_channel(denv, RAILS)
     _journal(denv, ["members"])
     _event(denv, FactionEventKind.MEMBER_LEFT, target=None)

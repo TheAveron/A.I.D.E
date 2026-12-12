@@ -6,8 +6,6 @@ from urllib.parse import parse_qs, urlparse
 import discord
 import pytest
 from discord import app_commands
-from test_hardening import env  # noqa: F401  (pytest fixture, used by tenv)
-from test_trains import tenv  # noqa: F401  (pytest fixture)
 
 from app import discord_commands as commands
 from app.api import announcements, line_notices
@@ -25,7 +23,7 @@ STRANGER = 599
 
 
 @pytest.fixture
-def cenv(tenv):  # noqa: F811
+def cenv(tenv):
     """tenv + lines A (Alpha's) and B + Discord accounts linked to alice
     (leader of Alpha), root (admin), mina (Alpha, manage_trains), rory
     (Alpha, no rights) and rails (train admin)."""

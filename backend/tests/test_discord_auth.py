@@ -4,8 +4,8 @@ replaced by a stand-in: discord_oauth.identify)."""
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from conftest import PW_HASH
 from fastapi.testclient import TestClient
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app.api import admin, discord_auth, global_roles, notifications
 from app.core import discord_oauth, settings
@@ -19,7 +19,7 @@ OTHER_DISCORD = DiscordUser(discord_id="200000000000000002", username="Autre")
 
 
 @pytest.fixture
-def denv(env, monkeypatch):  # noqa: F811
+def denv(env, monkeypatch):
     """env + Discord login, set up and served over HTTPS; "root" is an admin.
     Discord answers with ALICE_DISCORD for the code "alice", OTHER_DISCORD
     for "other", and fails for anything else."""

@@ -14,8 +14,6 @@ from discord import app_commands
 from test_bot_commands import ALICE, MINA, RORY, STRANGER, cenv  # noqa: F401
 from test_bot_offer import ALICE as OFFER_ALICE
 from test_bot_offer import _draft, oenv  # noqa: F401  (pytest fixture)
-from test_hardening import env  # noqa: F401  (pytest fixture, used by tenv)
-from test_trains import tenv  # noqa: F401  (pytest fixture, used by cenv)
 
 from app import discord_commands
 from app.core import settings

@@ -1,61 +1,12 @@
 """Lines, trains, numbering, ownership and history."""
 
 import pytest
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
-from app.api import global_roles, lines, stations, trains
 from app.crud import train as crud_train
-from app.database import Faction, Line, Role, Train, User
+from app.database import Faction, Line, Role, Train
 
 
-@pytest.fixture
-def tenv(env):  # noqa: F811
-    """env + train routers + a train admin ("rails"), an ordinary member of
-    Alpha ("rory", no manage_trains) and a manager of Alpha ("mina")."""
-    for module in (global_roles, stations, lines, trains):
-        env.client.app.include_router(module.router)
-    s = env.Session()
-    s.add_all(
-        [
-            Role(role_id=50, name="Cheminot", faction_id=1, manage_trains=True),
-            Role(role_id=51, name="Recrue", faction_id=1),
-        ]
-    )
-    s.commit()
-    s.add_all(
-        [
-            User(user_id=40, username="root", hashed_password=PW_HASH, is_admin=True),
-            User(user_id=42, username="rails", hashed_password=PW_HASH),
-            User(
-                user_id=43,
-                username="mina",
-                hashed_password=PW_HASH,
-                faction_id=1,
-                role_id=50,
-            ),
-            User(
-                user_id=44,
-                username="rory",
-                hashed_password=PW_HASH,
-                faction_id=1,
-                role_id=51,
-            ),
-        ]
-    )
-    s.commit()
-    s.close()
-    r = env.client.put("/global-roles/42/train_admin", headers=env.h("root"))
-    assert r.status_code == 200, r.text
-    env.line = lambda code, who="rails", **kw: env.client.post(
-        "/lines", json={"code": code, **kw}, headers=env.h(who)
-    )
-    env.train = lambda who="newbie", **kw: env.client.post(
-        "/trains", json=kw, headers=env.h(who)
-    )
-    return env
-
-
-def _names(env, **params):  # noqa: F811
+def _names(env, **params):
     r = env.client.get("/trains", params=params)
     assert r.status_code == 200, r.text
     return [t["display_name"] for t in r.json()]

@@ -67,7 +67,7 @@ Test connecté sur la base locale (celle de l'utilisateur) : compte temporaire c
 
 ## Backend : pièges
 
-- **Tests** : fixture `env` de `tests/test_hardening.py` (`env.client`, `env.h("alice")` pour les en-têtes) ; ajouter les routeurs nécessaires dans une fixture dérivée (exemples : `test_trains.py`, `test_schematics.py`).
+- **Tests** : fixtures communes dans `tests/conftest.py`, sans import : `env` (`env.client`, `env.h("alice")` pour les en-têtes, `PW_HASH` via `from conftest import PW_HASH`) et `tenv` (env + trains, lignes, gares). Ajouter les routeurs nécessaires dans une fixture dérivée (exemples : `nenv` de `test_line_notices.py`, `senv` de `test_schematics.py`).
 - **CodeQL** refuse les effets de bord dans un `assert` : `r = client.put(...)` puis `assert r.status_code == 200` (un hook le bloque).
 - gzip dans les tests : `gzip.compress(data, mtime=0)`.
 - Migrations : `down_revision` = la précédente ; vérifier le numéro sur `main` à jour (plusieurs PR en parallèle).

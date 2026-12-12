@@ -1,6 +1,6 @@
 """Stations and platforms: anybody registers, creator / train admin edits."""
 
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import global_roles, stations
 from app.crud import station as crud_station
@@ -10,7 +10,7 @@ from app.database import (AuditLog, Faction, Notification, Platform, Role,
 PARIS = {"name": "Paris", "x": 100, "z": -250}
 
 
-def _mount(env):  # noqa: F811
+def _mount(env):
     env.client.app.include_router(stations.router)
     env.client.app.include_router(global_roles.router)
     s = env.Session()
@@ -26,11 +26,11 @@ def _mount(env):  # noqa: F811
     assert r.status_code == 200, r.text
 
 
-def _create(env, who="alice", **over):  # noqa: F811
+def _create(env, who="alice", **over):
     return env.client.post("/stations", json={**PARIS, **over}, headers=env.h(who))
 
 
-def test_anybody_registers_a_station_and_everybody_reads_it(env):  # noqa: F811
+def test_anybody_registers_a_station_and_everybody_reads_it(env):
     _mount(env)
     r = _create(env, "newbie", y=64, description="Hub central", dimension="nether")
     assert r.status_code == 201, r.text
@@ -49,7 +49,7 @@ def test_anybody_registers_a_station_and_everybody_reads_it(env):  # noqa: F811
     assert env.client.get("/stations/999").status_code == 404
 
 
-def test_coordinates_are_required_and_bounded(env):  # noqa: F811
+def test_coordinates_are_required_and_bounded(env):
     _mount(env)
     h = env.h("alice")
     assert (
@@ -69,12 +69,12 @@ def test_coordinates_are_required_and_bounded(env):  # noqa: F811
     assert _create(env, x=-30_000_000, z=30_000_000).status_code == 201
 
 
-def test_login_is_needed_to_register(env):  # noqa: F811
+def test_login_is_needed_to_register(env):
     _mount(env)
     assert env.client.post("/stations", json=PARIS).status_code == 401
 
 
-def test_names_are_unique_whatever_the_case(env):  # noqa: F811
+def test_names_are_unique_whatever_the_case(env):
     _mount(env)
     assert _create(env).status_code == 201
     assert _create(env, who="newbie", name="paris").status_code == 409
@@ -82,7 +82,7 @@ def test_names_are_unique_whatever_the_case(env):  # noqa: F811
     assert _create(env, who="newbie", name="Lyon").status_code == 201
 
 
-def test_a_station_can_come_with_platforms(env):  # noqa: F811
+def test_a_station_can_come_with_platforms(env):
     _mount(env)
     r = _create(
         env,
@@ -104,7 +104,7 @@ def test_a_station_can_come_with_platforms(env):  # noqa: F811
     assert too_many.status_code == 422
 
 
-def test_only_creator_or_train_admin_can_change_or_delete(env):  # noqa: F811
+def test_only_creator_or_train_admin_can_change_or_delete(env):
     _mount(env)
     sid = _create(env, "alice").json()["station_id"]
     url = f"/stations/{sid}"
@@ -121,7 +121,7 @@ def test_only_creator_or_train_admin_can_change_or_delete(env):  # noqa: F811
     assert env.client.get(url).status_code == 404
 
 
-def test_partial_update_and_nulls(env):  # noqa: F811
+def test_partial_update_and_nulls(env):
     _mount(env)
     sid = _create(env, y=70, description="d").json()["station_id"]
     url, h = f"/stations/{sid}", env.h("alice")
@@ -140,7 +140,7 @@ def test_partial_update_and_nulls(env):  # noqa: F811
     )
 
 
-def test_platform_management(env):  # noqa: F811
+def test_platform_management(env):
     _mount(env)
     sid = _create(env, "alice").json()["station_id"]
     base = f"/stations/{sid}/platforms"
@@ -186,7 +186,7 @@ def test_platform_management(env):  # noqa: F811
     assert names == ["B"]
 
 
-def test_a_platform_of_another_station_is_not_reachable(env):  # noqa: F811
+def test_a_platform_of_another_station_is_not_reachable(env):
     _mount(env)
     a = _create(env, "alice").json()["station_id"]
     b = _create(env, "newbie", name="Lyon").json()["station_id"]
@@ -202,7 +202,7 @@ def test_a_platform_of_another_station_is_not_reachable(env):  # noqa: F811
     assert r.status_code == 404
 
 
-def test_platform_cap(env, monkeypatch):  # noqa: F811
+def test_platform_cap(env, monkeypatch):
     _mount(env)
     monkeypatch.setattr(crud_station, "MAX_PLATFORMS_PER_STATION", 2)
     sid = _create(env, platforms=[{"name": "1"}, {"name": "2"}]).json()["station_id"]
@@ -212,7 +212,7 @@ def test_platform_cap(env, monkeypatch):  # noqa: F811
     assert r.status_code == 409
 
 
-def test_search_filter_and_paging(env):  # noqa: F811
+def test_search_filter_and_paging(env):
     _mount(env)
     for name, dim in [("Alpha_2", "overworld"), ("Alpha%1", "nether"), ("Beta", "end")]:
         assert _create(env, name=name, dimension=dim).status_code == 201
@@ -230,7 +230,7 @@ def test_search_filter_and_paging(env):  # noqa: F811
     assert env.client.get("/stations", params={"dimension": "x"}).status_code == 422
 
 
-def test_per_user_cap_spares_train_admins(env, monkeypatch):  # noqa: F811
+def test_per_user_cap_spares_train_admins(env, monkeypatch):
     _mount(env)
     monkeypatch.setattr(crud_station, "MAX_STATIONS_PER_USER", 2)
     assert _create(env, name="A1").status_code == 201
@@ -241,7 +241,7 @@ def test_per_user_cap_spares_train_admins(env, monkeypatch):  # noqa: F811
         assert _create(env, who="rails", name=f"R{i}").status_code == 201
 
 
-def test_deleting_the_creator_keeps_the_station(env):  # noqa: F811
+def test_deleting_the_creator_keeps_the_station(env):
     _mount(env)
     sid = _create(env, who="rails").json()["station_id"]
     s = env.Session()
@@ -264,7 +264,7 @@ def test_deleting_the_creator_keeps_the_station(env):  # noqa: F811
     )
 
 
-def test_deleting_a_station_deletes_its_platforms(env):  # noqa: F811
+def test_deleting_a_station_deletes_its_platforms(env):
     _mount(env)
     sid = _create(env, platforms=[{"name": "1"}]).json()["station_id"]
     assert (
@@ -275,13 +275,13 @@ def test_deleting_a_station_deletes_its_platforms(env):  # noqa: F811
     s.close()
 
 
-def _transfer(env, sid, who, username):  # noqa: F811
+def _transfer(env, sid, who, username):
     return env.client.post(
         f"/stations/{sid}/transfer", json={"username": username}, headers=env.h(who)
     )
 
 
-def _notified(env, user_id):  # noqa: F811
+def _notified(env, user_id):
     s = env.Session()
     n = (
         s.query(Notification)
@@ -292,7 +292,7 @@ def _notified(env, user_id):  # noqa: F811
     return n
 
 
-def test_the_owner_gives_a_station_away(env):  # noqa: F811
+def test_the_owner_gives_a_station_away(env):
     _mount(env)
     sid = _create(env, "alice").json()["station_id"]
     r = _transfer(env, sid, "alice", "  NEWBIE ")
@@ -311,7 +311,7 @@ def test_the_owner_gives_a_station_away(env):  # noqa: F811
     s.close()
 
 
-def test_transfer_checks(env):  # noqa: F811
+def test_transfer_checks(env):
     _mount(env)
     sid = _create(env, "alice").json()["station_id"]
     assert _transfer(env, sid, "newbie", "newbie").status_code == 403
@@ -324,7 +324,7 @@ def test_transfer_checks(env):  # noqa: F811
     assert _transfer(env, 999, "alice", "newbie").status_code == 404
 
 
-def test_transfer_respects_the_cap_of_the_new_owner(env, monkeypatch):  # noqa: F811
+def test_transfer_respects_the_cap_of_the_new_owner(env, monkeypatch):
     _mount(env)
     monkeypatch.setattr(crud_station, "MAX_STATIONS_PER_USER", 1)
     sid = _create(env, "alice").json()["station_id"]
@@ -334,7 +334,7 @@ def test_transfer_respects_the_cap_of_the_new_owner(env, monkeypatch):  # noqa: 
     assert _transfer(env, sid, "alice", "rails").status_code == 200
 
 
-def test_a_train_admin_transfers_with_notice_and_audit(env):  # noqa: F811
+def test_a_train_admin_transfers_with_notice_and_audit(env):
     _mount(env)
     sid = _create(env, "alice").json()["station_id"]
     r = _transfer(env, sid, "rails", "newbie")
@@ -350,7 +350,7 @@ def test_a_train_admin_transfers_with_notice_and_audit(env):  # noqa: F811
     s.close()
 
 
-def test_a_train_admin_gives_an_ownerless_station(env):  # noqa: F811
+def test_a_train_admin_gives_an_ownerless_station(env):
     _mount(env)
     sid = _create(env, "alice").json()["station_id"]
     s = env.Session()
@@ -363,7 +363,7 @@ def test_a_train_admin_gives_an_ownerless_station(env):  # noqa: F811
     assert _notified(env, 1) == 1
 
 
-def _mount_faction(env):  # noqa: F811
+def _mount_faction(env):
     """+ Alpha's train manager "mina", a plain member "rory", and an
     unapproved faction Beta."""
     _mount(env)
@@ -398,7 +398,7 @@ def _mount_faction(env):  # noqa: F811
     s.close()
 
 
-def _to_faction(env, sid, who, faction_id):  # noqa: F811
+def _to_faction(env, sid, who, faction_id):
     return env.client.post(
         f"/stations/{sid}/transfer",
         json={"faction_id": faction_id},
@@ -406,7 +406,7 @@ def _to_faction(env, sid, who, faction_id):  # noqa: F811
     )
 
 
-def test_a_station_goes_to_a_faction_and_back(env):  # noqa: F811
+def test_a_station_goes_to_a_faction_and_back(env):
     _mount_faction(env)
     sid = _create(env, "mina").json()["station_id"]
     r = _to_faction(env, sid, "mina", 1)
@@ -432,7 +432,7 @@ def test_a_station_goes_to_a_faction_and_back(env):  # noqa: F811
     assert _notified(env, 43) == 0
 
 
-def test_giving_to_a_faction_needs_manage_trains_there(env):  # noqa: F811
+def test_giving_to_a_faction_needs_manage_trains_there(env):
     _mount_faction(env)
     sid = _create(env, "alice").json()["station_id"]
     # alice is in Alpha without manage_trains
@@ -458,7 +458,7 @@ def test_giving_to_a_faction_needs_manage_trains_there(env):  # noqa: F811
     s.close()
 
 
-def test_a_faction_manager_acting_is_not_audited(env):  # noqa: F811
+def test_a_faction_manager_acting_is_not_audited(env):
     _mount_faction(env)
     sid = _create(env, "rails").json()["station_id"]
     assert _to_faction(env, sid, "rails", 1).status_code == 200

@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import discord
 import pytest
 from test_announcements import aenv  # noqa: F401  (pytest fixture)
-from test_hardening import env  # noqa: F401  (pytest fixture)
 
 from app.api import events
 from app.core import settings

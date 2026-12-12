@@ -1,7 +1,5 @@
 """The current server's documents folder, and the listing of all factions'."""
 
-from test_hardening import env  # noqa: F401  (pytest fixture)
-
 from app.api import documentation
 
 
@@ -46,7 +44,7 @@ def test_nothing_is_overwritten(tmp_path, monkeypatch):
 
 
 def test_the_documentation_lists_every_faction_with_documents(
-    env, tmp_path, monkeypatch  # noqa: F811
+    env, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(documentation, "DOCS_DIR", tmp_path / "documents")
     assert env.client.get("/documents/factions").json() == []

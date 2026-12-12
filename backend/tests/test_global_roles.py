@@ -1,12 +1,12 @@
 """Server-wide roles: stored in their own table, handed out by admins only."""
 
-from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
+from conftest import PW_HASH
 
 from app.api import global_roles
 from app.database import GlobalRole, User
 
 
-def _users(env):  # noqa: F811
+def _users(env):
     env.client.app.include_router(global_roles.router)
     s = env.Session()
     s.add_all(
@@ -20,15 +20,15 @@ def _users(env):  # noqa: F811
     s.close()
 
 
-def _put(env, who, user_id, role):  # noqa: F811
+def _put(env, who, user_id, role):
     return env.client.put(f"/global-roles/{user_id}/{role}", headers=env.h(who))
 
 
-def _delete(env, who, user_id, role):  # noqa: F811
+def _delete(env, who, user_id, role):
     return env.client.delete(f"/global-roles/{user_id}/{role}", headers=env.h(who))
 
 
-def test_is_admin_is_backed_by_the_table(env):  # noqa: F811
+def test_is_admin_is_backed_by_the_table(env):
     _users(env)
     s = env.Session()
     root = s.get(User, 40)
@@ -48,7 +48,7 @@ def test_is_admin_is_backed_by_the_table(env):  # noqa: F811
     s.close()
 
 
-def test_me_shows_the_roles_and_the_old_flag(env):  # noqa: F811
+def test_me_shows_the_roles_and_the_old_flag(env):
     _users(env)
     me = env.client.get("/users/me", headers=env.h("root")).json()
     assert me["is_admin"] is True
@@ -58,7 +58,7 @@ def test_me_shows_the_roles_and_the_old_flag(env):  # noqa: F811
     )
 
 
-def test_an_admin_grants_and_revokes_a_role(env):  # noqa: F811
+def test_an_admin_grants_and_revokes_a_role(env):
     _users(env)
     r = _put(env, "root", 42, "train_admin")
     assert r.status_code == 200, r.text
@@ -82,7 +82,7 @@ def test_an_admin_grants_and_revokes_a_role(env):  # noqa: F811
     )
 
 
-def test_nobody_else_can_hand_roles_out(env):  # noqa: F811
+def test_nobody_else_can_hand_roles_out(env):
     _users(env)
     _put(env, "root", 42, "train_admin")
     # a train admin is not an admin: roles are independent
@@ -96,14 +96,14 @@ def test_nobody_else_can_hand_roles_out(env):  # noqa: F811
     s.close()
 
 
-def test_unknown_role_or_user(env):  # noqa: F811
+def test_unknown_role_or_user(env):
     _users(env)
     assert _put(env, "root", 42, "emperor").status_code == 422
     assert _put(env, "root", 9999, "train_admin").status_code == 404
     assert _delete(env, "root", 9999, "train_admin").status_code == 404
 
 
-def test_the_last_admin_cannot_be_removed(env):  # noqa: F811
+def test_the_last_admin_cannot_be_removed(env):
     _users(env)
     assert _delete(env, "root", 41, "admin").status_code == 204
     r = _delete(env, "root", 40, "admin")
@@ -113,7 +113,7 @@ def test_the_last_admin_cannot_be_removed(env):  # noqa: F811
     s.close()
 
 
-def test_deleting_a_user_drops_their_roles(env):  # noqa: F811
+def test_deleting_a_user_drops_their_roles(env):
     _users(env)
     _put(env, "root", 42, "train_admin")
     s = env.Session()
