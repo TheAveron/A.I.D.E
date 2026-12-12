@@ -4,24 +4,43 @@ import { Link } from "react-router";
 
 import { useStations } from "../../hooks/network/stations";
 import { getErrorMessage } from "../../utils/apierror";
-import type { LineStationType } from "../../types/trains";
+import type { LineStationType, LineStopType } from "../../types/trains";
+
+/** "Quai 1 vers Gamma · Quai 2 vers Alpha", or nothing when none is set. */
+function platformsText(
+    stop: LineStopType | undefined,
+    firstName: string,
+    lastName: string,
+): string {
+    if (!stop) return "";
+    const parts: string[] = [];
+    if (stop.platform_to_last) {
+        parts.push(`Quai ${stop.platform_to_last.name} vers ${lastName}`);
+    }
+    if (stop.platform_to_first) {
+        parts.push(`Quai ${stop.platform_to_first.name} vers ${firstName}`);
+    }
+    return parts.join(" · ");
+}
 
 /**
- * The stations of a line, in order: the first and the last are its ends.
- * Those who may change the line open the editing tools with a button; the
- * new order is saved in one go.
+ * The stations of a line, in order: the first and the last are its ends,
+ * with the platform of each direction when it is known. Those who may change
+ * the line open the editing tools with a button; the new order is saved in
+ * one go.
  */
 export default function LineStopsEditor({
     code,
-    stops,
+    lineStops,
     canManage,
     onChanged,
 }: {
     code: string;
-    stops: LineStationType[];
+    lineStops: LineStopType[];
     canManage: boolean;
     onChanged: () => void;
 }) {
+    const stops: LineStationType[] = lineStops.map((s) => s.station);
     const { stations } = useStations();
     // null: nothing edited, the stops of the line are shown as they are
     const [draft, setDraft] = useState<LineStationType[] | null>(null);
@@ -79,70 +98,88 @@ export default function LineStopsEditor({
                 <p className="empty-state">Aucune gare sur cette ligne.</p>
             ) : (
                 <ol>
-                    {shown.map((s, i) => (
-                        <li key={s.station_id}>
-                            <Link to={`/station/${s.station_id}`}>
-                                {s.name}
-                            </Link>
-                            {(i === 0 || i === shown.length - 1) &&
-                                shown.length > 1 && <small> (terminus)</small>}
-                            {canEdit && (
-                                <>
-                                    {" "}
-                                    <button
-                                        type="button"
-                                        className="button button-quiet icon-button"
-                                        aria-label={`Monter ${s.name}`}
-                                        disabled={i === 0}
-                                        onClick={() => move(i, -1)}
-                                    >
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            aria-hidden="true"
+                    {shown.map((s, i) => {
+                        // Only for the saved order: a draft moves the ends
+                        const platforms =
+                            draft === null
+                                ? platformsText(
+                                      lineStops[i],
+                                      shown[0].name,
+                                      shown[shown.length - 1].name,
+                                  )
+                                : "";
+                        return (
+                            <li key={s.station_id}>
+                                <Link to={`/station/${s.station_id}`}>
+                                    {s.name}
+                                </Link>
+                                {(i === 0 || i === shown.length - 1) &&
+                                    shown.length > 1 && (
+                                        <small> (terminus)</small>
+                                    )}
+                                {platforms && (
+                                    <small className="line-stop-platforms">
+                                        {platforms}
+                                    </small>
+                                )}
+                                {canEdit && (
+                                    <>
+                                        {" "}
+                                        <button
+                                            type="button"
+                                            className="button button-quiet icon-button"
+                                            aria-label={`Monter ${s.name}`}
+                                            disabled={i === 0}
+                                            onClick={() => move(i, -1)}
                                         >
-                                            <path d="m18 15-6-6-6 6" />
-                                        </svg>
-                                    </button>{" "}
-                                    <button
-                                        type="button"
-                                        className="button button-quiet icon-button"
-                                        aria-label={`Descendre ${s.name}`}
-                                        disabled={i === shown.length - 1}
-                                        onClick={() => move(i, 1)}
-                                    >
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            aria-hidden="true"
+                                            <svg
+                                                viewBox="0 0 24 24"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden="true"
+                                            >
+                                                <path d="m18 15-6-6-6 6" />
+                                            </svg>
+                                        </button>{" "}
+                                        <button
+                                            type="button"
+                                            className="button button-quiet icon-button"
+                                            aria-label={`Descendre ${s.name}`}
+                                            disabled={i === shown.length - 1}
+                                            onClick={() => move(i, 1)}
                                         >
-                                            <path d="m6 9 6 6 6-6" />
-                                        </svg>
-                                    </button>{" "}
-                                    <button
-                                        type="button"
-                                        className="button button-quiet"
-                                        aria-label={`Retirer ${s.name}`}
-                                        onClick={() =>
-                                            edit((list) =>
-                                                list.filter(
-                                                    (t) =>
-                                                        t.station_id !==
-                                                        s.station_id,
-                                                ),
-                                            )
-                                        }
-                                    >
-                                        Retirer
-                                    </button>
-                                </>
-                            )}
-                        </li>
-                    ))}
+                                            <svg
+                                                viewBox="0 0 24 24"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden="true"
+                                            >
+                                                <path d="m6 9 6 6 6-6" />
+                                            </svg>
+                                        </button>{" "}
+                                        <button
+                                            type="button"
+                                            className="button button-quiet"
+                                            aria-label={`Retirer ${s.name}`}
+                                            onClick={() =>
+                                                edit((list) =>
+                                                    list.filter(
+                                                        (t) =>
+                                                            t.station_id !==
+                                                            s.station_id,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            Retirer
+                                        </button>
+                                    </>
+                                )}
+                            </li>
+                        );
+                    })}
                 </ol>
             )}
             {canEdit && (

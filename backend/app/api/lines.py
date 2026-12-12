@@ -7,7 +7,8 @@ from ..core import get_current_user
 from ..crud import audit
 from ..crud import train as crud
 from ..database import User, get_db
-from ..schemas import LineCreate, LineOut, LineUpdate, StopsUpdate
+from ..schemas import (LineCreate, LineOut, LineUpdate, StopPlatformsUpdate,
+                       StopsUpdate)
 
 router = APIRouter(prefix="/lines", tags=["Lines"])
 
@@ -76,6 +77,32 @@ def set_stops(
             updated.line_id,
             updated.code,
             "Gares modifiées",
+        )
+        db.commit()
+    return updated
+
+
+@router.put("/{code}/platforms", response_model=LineOut)
+def set_stop_platforms(
+    code: str,
+    platforms_in: StopPlatformsUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Name, at stops of the line, the platform of each direction of travel."""
+    line = crud.get_line(db, code)
+    crud.check_can_manage_line(current_user, line)
+    override = crud.is_line_override(current_user, line)
+    updated = crud.set_stop_platforms(db, line, platforms_in)
+    if override:
+        audit.record(
+            db,
+            current_user,
+            audit.AuditAction.LINE_CHANGED,
+            "line",
+            updated.line_id,
+            updated.code,
+            "Quais modifiés",
         )
         db.commit()
     return updated

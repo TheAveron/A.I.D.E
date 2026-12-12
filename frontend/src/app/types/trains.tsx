@@ -37,6 +37,19 @@ export interface LineStationType {
     dimension: "overworld" | "nether" | "end";
 }
 
+export interface StopPlatformType {
+    platform_id: number;
+    name: string;
+}
+
+export interface LineStopType {
+    position: number;
+    station: LineStationType & { platforms: StopPlatformType[] };
+    // Where to wait for a train going towards the last / the first stop
+    platform_to_last: StopPlatformType | null;
+    platform_to_first: StopPlatformType | null;
+}
+
 export interface LineType {
     line_id: number;
     code: string;
@@ -44,7 +57,7 @@ export interface LineType {
     color: string | null;
     description: string | null;
     owner_faction_id: number | null;
-    stops: { position: number; station: LineStationType }[];
+    stops: LineStopType[];
 }
 
 export interface TrainFilters {
