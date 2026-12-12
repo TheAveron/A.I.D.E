@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 
 import { useLines } from "../../hooks/network/trains";
@@ -5,6 +6,7 @@ import { useStation } from "../../hooks/network/stations";
 import { useTrainRights } from "../../hooks/network/trainrights";
 import PlatformsPanel from "../../components/network/platforms_panel";
 import StationEditor from "../../components/network/station_editor";
+import StationTransfer from "../../components/network/station_transfer";
 import Username from "../../components/users/username";
 import { DIMENSIONS } from "../../types/trains";
 import { usePageTitle } from "../../utils/pagetitle";
@@ -16,6 +18,7 @@ export default function StationPage() {
     usePageTitle(station?.name);
     const { lines } = useLines();
     const rights = useTrainRights();
+    const [transferredTo, setTransferredTo] = useState("");
 
     if (error) return <p role="alert">{error}</p>;
     if (loading || !station) return <p>Chargement...</p>;
@@ -51,18 +54,35 @@ export default function StationPage() {
                                   </span>
                               ))}
                     </li>
-                    {station.created_by_user_id && (
-                        <li>
-                            Enregistrée par{" "}
+                    <li>
+                        Propriétaire :{" "}
+                        {station.created_by_user_id ? (
                             <Username
                                 userId={String(station.created_by_user_id)}
                             />
-                        </li>
-                    )}
+                        ) : (
+                            "aucun"
+                        )}
+                    </li>
                 </ul>
-                <Link className="button button-quiet" to="/stations">
-                    Toutes les gares
-                </Link>
+                <div className="toolbar">
+                    <Link className="button button-quiet" to="/stations">
+                        Toutes les gares
+                    </Link>
+                    {canManage && (
+                        <StationTransfer
+                            station={station}
+                            isTrainAdmin={rights.isTrainAdmin}
+                            onTransferred={(name) => {
+                                setTransferredTo(name);
+                                refresh();
+                            }}
+                        />
+                    )}
+                </div>
+                {transferredTo && (
+                    <p role="status">✅ Gare transférée à {transferredTo}</p>
+                )}
             </div>
 
             <PlatformsPanel

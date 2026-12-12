@@ -124,6 +124,38 @@ def update_station(db: Session, station: Station, data: StationUpdate) -> Statio
     return station
 
 
+def transfer_station(
+    db: Session, station: Station, username: str
+) -> tuple[User, Optional[int]]:
+    """Give the station to the player named `username` (case ignored).
+
+    Returns the new owner and the previous owner's id (None for a station whose creator's
+    account was deleted). Does not commit: the caller adds the audit entry
+    and the notifications first."""
+    target = (
+        db.query(User).filter(func.lower(User.username) == username.strip().lower())
+    ).first()
+    if not target:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+    previous = station.created_by_user_id
+    if target.user_id == previous:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This player already owns the station",
+        )
+    if not is_train_admin(target):
+        theirs = db.query(Station).filter(Station.created_by_user_id == target.user_id)
+        if theirs.count() >= MAX_STATIONS_PER_USER:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"This player already owns {MAX_STATIONS_PER_USER} stations",
+            )
+    station.created_by_user_id = target.user_id
+    return target, previous
+
+
 def delete_station(db: Session, station: Station) -> None:
     if db.query(LineStop).filter(LineStop.station_id == station.station_id).first():
         raise HTTPException(

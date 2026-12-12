@@ -4,7 +4,7 @@ from test_hardening import PW_HASH, env  # noqa: F401  (pytest fixture)
 
 from app.api import global_roles, stations
 from app.crud import station as crud_station
-from app.database import Platform, Station, User
+from app.database import AuditLog, Notification, Platform, Station, User
 
 PARIS = {"name": "Paris", "x": 100, "z": -250}
 
@@ -272,3 +272,91 @@ def test_deleting_a_station_deletes_its_platforms(env):  # noqa: F811
     s = env.Session()
     assert s.query(Platform).count() == 0
     s.close()
+
+
+def _transfer(env, sid, who, username):  # noqa: F811
+    return env.client.post(
+        f"/stations/{sid}/transfer", json={"username": username}, headers=env.h(who)
+    )
+
+
+def _notified(env, user_id):  # noqa: F811
+    s = env.Session()
+    n = (
+        s.query(Notification)
+        .filter_by(user_id=user_id, kind="station_transferred")
+        .count()
+    )
+    s.close()
+    return n
+
+
+def test_the_owner_gives_a_station_away(env):  # noqa: F811
+    _mount(env)
+    sid = _create(env, "alice").json()["station_id"]
+    r = _transfer(env, sid, "alice", "  NEWBIE ")
+    assert r.status_code == 200, r.text
+    assert r.json()["created_by_user_id"] == 2
+    assert _notified(env, 2) == 1
+    assert _notified(env, 1) == 0  # alice did it herself
+    # the station is no longer alice's to change or give
+    assert _transfer(env, sid, "alice", "alice").status_code == 403
+    r = env.client.put(f"/stations/{sid}", json={"x": 3}, headers=env.h("alice"))
+    assert r.status_code == 403
+    r = env.client.put(f"/stations/{sid}", json={"x": 3}, headers=env.h("newbie"))
+    assert r.status_code == 200
+    s = env.Session()
+    assert s.query(AuditLog).filter_by(action="station_transferred").count() == 0
+    s.close()
+
+
+def test_transfer_checks(env):  # noqa: F811
+    _mount(env)
+    sid = _create(env, "alice").json()["station_id"]
+    assert _transfer(env, sid, "newbie", "newbie").status_code == 403
+    assert _transfer(env, sid, "root", "newbie").status_code == 403
+    r = env.client.post(f"/stations/{sid}/transfer", json={"username": "newbie"})
+    assert r.status_code == 401
+    assert _transfer(env, sid, "alice", "nobody").status_code == 404
+    assert _transfer(env, sid, "alice", "alice").status_code == 409
+    assert _transfer(env, sid, "alice", "").status_code == 422
+    assert _transfer(env, 999, "alice", "newbie").status_code == 404
+
+
+def test_transfer_respects_the_cap_of_the_new_owner(env, monkeypatch):  # noqa: F811
+    _mount(env)
+    monkeypatch.setattr(crud_station, "MAX_STATIONS_PER_USER", 1)
+    sid = _create(env, "alice").json()["station_id"]
+    assert _create(env, "newbie", name="Lyon").status_code == 201
+    assert _transfer(env, sid, "alice", "newbie").status_code == 409
+    # train admins have no cap
+    assert _transfer(env, sid, "alice", "rails").status_code == 200
+
+
+def test_a_train_admin_transfers_with_notice_and_audit(env):  # noqa: F811
+    _mount(env)
+    sid = _create(env, "alice").json()["station_id"]
+    r = _transfer(env, sid, "rails", "newbie")
+    assert r.status_code == 200, r.text
+    assert (_notified(env, 1), _notified(env, 2)) == (1, 1)
+    s = env.Session()
+    entry = s.query(AuditLog).filter_by(action="station_transferred").one()
+    assert (entry.action, entry.target_name, entry.detail) == (
+        "station_transferred",
+        "Paris",
+        "to newbie",
+    )
+    s.close()
+
+
+def test_a_train_admin_gives_an_ownerless_station(env):  # noqa: F811
+    _mount(env)
+    sid = _create(env, "alice").json()["station_id"]
+    s = env.Session()
+    s.execute(Station.__table__.update().values(created_by_user_id=None))
+    s.commit()
+    s.close()
+    assert _transfer(env, sid, "alice", "alice").status_code == 403
+    r = _transfer(env, sid, "rails", "alice")
+    assert r.json()["created_by_user_id"] == 1
+    assert _notified(env, 1) == 1

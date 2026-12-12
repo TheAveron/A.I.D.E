@@ -73,6 +73,12 @@ class StationUpdate(PartialUpdate):
     dimension: Optional[StationDimension] = None
 
 
+class StationTransfer(BaseModel):
+    """Give a station to another player, named by their username."""
+
+    username: str = Field(..., min_length=1, max_length=50)
+
+
 class StationOut(BaseModel):
     station_id: int
     name: str

@@ -8,10 +8,12 @@ from sqlalchemy.orm import Session
 from ..core import get_current_user
 from ..crud import audit
 from ..crud import station as crud
+from ..crud.notification import notify
 from ..database import User, get_db
 from ..misc import StationDimension
 from ..schemas import (PlatformCreate, PlatformOut, PlatformUpdate,
-                       StationCreate, StationOut, StationUpdate)
+                       StationCreate, StationOut, StationTransfer,
+                       StationUpdate)
 
 router = APIRouter(prefix="/stations", tags=["Stations"])
 
@@ -64,6 +66,53 @@ def update_station(
         )
         db.commit()
     return updated
+
+
+@router.post("/{station_id}/transfer", response_model=StationOut)
+def transfer_station(
+    station_id: int,
+    body: StationTransfer,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Give the station to another player: its owner or a train admin, at
+    once. The new owner is told; so is the old one when it was not them."""
+    station = crud.get_station(db, station_id)
+    crud.check_can_manage_station(current_user, station)
+    override = crud.is_station_override(current_user, station)
+    target, previous = crud.transfer_station(db, station, body.username)
+    link = f"/station/{station.station_id}"
+    if target.user_id != current_user.user_id:
+        notify(
+            db,
+            target.user_id,
+            "station_transferred",
+            f"La gare {station.name} vous a été transférée par "
+            f"{current_user.username}.",
+            link,
+        )
+    if previous is not None and previous != current_user.user_id:
+        notify(
+            db,
+            previous,
+            "station_transferred",
+            f"La gare {station.name} a été transférée à un autre joueur par "
+            f"{current_user.username}.",
+            link,
+        )
+    if override:
+        audit.record(
+            db,
+            current_user,
+            audit.AuditAction.STATION_TRANSFERRED,
+            "station",
+            station.station_id,
+            station.name,
+            f"to {target.username}",
+        )
+    db.commit()
+    db.refresh(station)
+    return station
 
 
 @router.delete("/{station_id}", status_code=status.HTTP_204_NO_CONTENT)

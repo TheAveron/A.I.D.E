@@ -63,6 +63,11 @@ KINDS: tuple[NotificationKind, ...] = (
         "event", "Nouvel événement (du serveur, ou de votre faction)", "Serveur"
     ),
     NotificationKind(
+        "station_transferred",
+        "Une gare vous est transférée, ou vous est retirée",
+        "Serveur",
+    ),
+    NotificationKind(
         "address_code", "Réponse à une demande de code d'adresse", "Serveur"
     ),
     NotificationKind(
