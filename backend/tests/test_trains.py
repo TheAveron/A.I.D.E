@@ -147,6 +147,125 @@ def test_stops_are_an_ordered_list_that_can_be_rewritten(tenv):
     assert put("rails", [0]).status_code == 422
 
 
+def _platform(tenv, station_id, name):
+    r = tenv.client.post(
+        f"/stations/{station_id}/platforms",
+        json={"name": name},
+        headers=tenv.h("alice"),
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["platform_id"]
+
+
+def _platforms_of(line):
+    return [
+        (
+            s["station"]["name"],
+            (s["platform_to_last"] or {}).get("name"),
+            (s["platform_to_first"] or {}).get("name"),
+        )
+        for s in line["stops"]
+    ]
+
+
+def test_stops_get_one_platform_per_direction(tenv):
+    tenv.line("A", who="mina")
+    a, b, c = _stations(tenv, "Alpha", "Beta", "Gamma")
+    a1 = _platform(tenv, a, "1")
+    b1, b2 = _platform(tenv, b, "1"), _platform(tenv, b, "2")
+    c1 = _platform(tenv, c, "1")
+    r = tenv.client.put(
+        "/lines/A/stops", json={"station_ids": [a, b, c]}, headers=tenv.h("rails")
+    )
+    assert r.status_code == 200, r.text
+    put = lambda who, *stops: tenv.client.put(  # noqa: E731
+        "/lines/A/platforms", json={"stops": list(stops)}, headers=tenv.h(who)
+    )
+    stop = lambda sid, last=None, first=None: {  # noqa: E731
+        "station_id": sid,
+        "platform_to_last_id": last,
+        "platform_to_first_id": first,
+    }
+
+    r = put("mina", stop(a, a1), stop(b, b1, b2), stop(c, None, c1))
+    assert r.status_code == 200, r.text
+    assert [p["name"] for p in r.json()["stops"][1]["station"]["platforms"]] == [
+        "1",
+        "2",
+    ]
+    assert _platforms_of(r.json()) == [
+        ("Alpha", "1", None),
+        ("Beta", "1", "2"),
+        ("Gamma", None, "1"),
+    ]
+    # stops left out keep theirs
+    r = put("mina", stop(b, b2))
+    assert r.status_code == 200, r.text
+    assert _platforms_of(r.json())[0] == ("Alpha", "1", None)
+    assert _platforms_of(r.json())[1] == ("Beta", "2", None)
+
+    r = put("newbie", stop(b, b1))
+    assert r.status_code == 403
+    r = put("mina", stop(b, a1))  # a platform of another station
+    assert r.status_code == 404
+    r = put("mina", stop(b, 9999))
+    assert r.status_code == 404
+    r = put("mina", stop(9999))  # not on the line
+    assert r.status_code == 404
+    r = put("mina", stop(a, None, a1))  # nothing leaves an end towards itself
+    assert r.status_code == 409
+    r = put("mina", stop(c, c1))
+    assert r.status_code == 409
+    r = put("mina", stop(b), stop(b))
+    assert r.status_code == 422
+
+
+def test_platforms_follow_the_stops(tenv):
+    tenv.line("A")
+    a, b, c = _stations(tenv, "Alpha", "Beta", "Gamma")
+    a1, b1, b2 = (
+        _platform(tenv, a, "1"),
+        _platform(tenv, b, "1"),
+        _platform(tenv, b, "2"),
+    )
+    stops = lambda ids: tenv.client.put(  # noqa: E731
+        "/lines/A/stops", json={"station_ids": ids}, headers=tenv.h("rails")
+    )
+    stops([a, b, c])
+    r = tenv.client.put(
+        "/lines/A/platforms",
+        json={
+            "stops": [
+                {"station_id": a, "platform_to_last_id": a1},
+                {
+                    "station_id": b,
+                    "platform_to_last_id": b1,
+                    "platform_to_first_id": b2,
+                },
+            ]
+        },
+        headers=tenv.h("rails"),
+    )
+    assert r.status_code == 200, r.text
+
+    # reversed: the directions swap with it
+    r = stops([c, b, a])
+    assert _platforms_of(r.json()) == [
+        ("Gamma", None, None),
+        ("Beta", "2", "1"),
+        ("Alpha", None, "1"),
+    ]
+    # back the first way round, Gamma gone: Beta becomes an end and keeps
+    # only the direction that still exists
+    r = stops([a, b])
+    assert _platforms_of(r.json()) == [("Alpha", "1", None), ("Beta", None, "2")]
+    # a deleted platform leaves the stop without one
+    r = tenv.client.delete(f"/stations/{b}/platforms/{b2}", headers=tenv.h("alice"))
+    assert r.status_code == 204, r.text
+    r = tenv.client.get("/lines/A")
+    assert _platforms_of(r.json()) == [("Alpha", "1", None), ("Beta", None, None)]
+
+
 def test_a_station_on_a_line_cannot_be_deleted(tenv):
     tenv.line("A")
     (a,) = _stations(tenv, "Alpha")

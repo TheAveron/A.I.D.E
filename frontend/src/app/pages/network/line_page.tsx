@@ -8,6 +8,7 @@ import LineStatusBadge from "../../components/network/line_status_badge";
 import { useLineNoticesOf } from "../../hooks/network/linenotices";
 import { lineStatus } from "../../utils/linestatus";
 import LineEditor from "../../components/network/line_editor";
+import LinePlatformsEditor from "../../components/network/line_platforms_editor";
 import LineStopsEditor from "../../components/network/line_stops_editor";
 import PageHeader from "../../components/common/page_header";
 import FormDialog from "../../components/common/form_dialog";
@@ -59,7 +60,9 @@ export default function LinePage() {
                         className="line-page-badge"
                         style={{
                             background: line.color ?? undefined,
-                            color: line.color ? readableOn(line.color) : undefined,
+                            color: line.color
+                                ? readableOn(line.color)
+                                : undefined,
                         }}
                         aria-hidden="true"
                     >
@@ -101,6 +104,19 @@ export default function LinePage() {
                             >
                                 <LineEditor line={line} onChanged={refresh} />
                             </FormDialog>
+                            <FormDialog
+                                label="Quais"
+                                title={`Quais de la ligne ${line.code}`}
+                                buttonClassName="button button-quiet"
+                            >
+                                {(close) => (
+                                    <LinePlatformsEditor
+                                        line={line}
+                                        onChanged={refresh}
+                                        close={close}
+                                    />
+                                )}
+                            </FormDialog>
                         </>
                     ) : undefined
                 }
@@ -125,7 +141,7 @@ export default function LinePage() {
                 <LineStopsEditor
                     key={line.stops.map((s) => s.station.station_id).join(",")}
                     code={line.code}
-                    stops={line.stops.map((s) => s.station)}
+                    lineStops={line.stops}
                     canManage={canManage}
                     onChanged={refresh}
                 />

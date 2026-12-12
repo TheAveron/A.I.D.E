@@ -8,8 +8,24 @@ import PlatformsPanel from "../../components/network/platforms_panel";
 import StationEditor from "../../components/network/station_editor";
 import StationTransfer from "../../components/network/station_transfer";
 import Username from "../../components/users/username";
-import { DIMENSIONS } from "../../types/trains";
+import { DIMENSIONS, type LineType } from "../../types/trains";
 import { usePageTitle } from "../../utils/pagetitle";
+
+/** " (quai 1 vers Gamma, quai 2 vers Alpha)" for a line at this station. */
+function servedPlatforms(line: LineType, stationId: number): string {
+    const stop = line.stops.find((s) => s.station.station_id === stationId);
+    if (!stop) return "";
+    const first = line.stops[0].station.name;
+    const last = line.stops[line.stops.length - 1].station.name;
+    const parts: string[] = [];
+    if (stop.platform_to_last) {
+        parts.push(`quai ${stop.platform_to_last.name} vers ${last}`);
+    }
+    if (stop.platform_to_first) {
+        parts.push(`quai ${stop.platform_to_first.name} vers ${first}`);
+    }
+    return parts.length > 0 ? ` (${parts.join(", ")})` : "";
+}
 
 /** One station: place, platforms, the lines that serve it. */
 export default function StationPage() {
@@ -49,6 +65,7 @@ export default function StationPage() {
                                       <Link to={`/line/${l.code}`}>
                                           {l.code}
                                       </Link>
+                                      {servedPlatforms(l, station.station_id)}
                                   </span>
                               ))}
                     </li>

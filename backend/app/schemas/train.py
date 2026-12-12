@@ -92,6 +92,35 @@ class StopsUpdate(BaseModel):
         return ids
 
 
+class StopPlatforms(BaseModel):
+    """The platforms of one stop; None leaves the direction without one."""
+
+    station_id: PositiveInt
+    platform_to_last_id: Optional[PositiveInt] = None
+    platform_to_first_id: Optional[PositiveInt] = None
+
+
+class StopPlatformsUpdate(BaseModel):
+    """Platforms of the listed stops; stops left out keep theirs."""
+
+    stops: list[StopPlatforms] = Field(..., max_length=MAX_STOPS)
+
+    @field_validator("stops")
+    @classmethod
+    def _no_repeat(cls, stops: list[StopPlatforms]) -> list[StopPlatforms]:
+        ids = [s.station_id for s in stops]
+        if len(ids) != len(set(ids)):
+            raise ValueError("A station can only appear once")
+        return stops
+
+
+class StopPlatform(BaseModel):
+    platform_id: int
+    name: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class StopStation(BaseModel):
     station_id: int
     name: str
@@ -99,6 +128,8 @@ class StopStation(BaseModel):
     y: Optional[int] = None
     z: int
     dimension: StationDimension
+    # Those of the station, to choose where trains of the line stop
+    platforms: list[StopPlatform] = []
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -106,6 +137,9 @@ class StopStation(BaseModel):
 class StopOut(BaseModel):
     position: int
     station: StopStation
+    # Where to wait for a train going towards the last / the first stop
+    platform_to_last: Optional[StopPlatform] = None
+    platform_to_first: Optional[StopPlatform] = None
 
     model_config = ConfigDict(from_attributes=True)
 
