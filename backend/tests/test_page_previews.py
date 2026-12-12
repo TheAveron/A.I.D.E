@@ -167,6 +167,9 @@ def test_only_images_already_made_are_served(maps):
     assert r.status_code == 200
     assert r.headers["content-type"] == "image/webp"
     assert "immutable" in r.headers["cache-control"]
+    r = client.head(url)
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/webp"
     for name in ("0" * 32, "../../etc/passwd", "ABC", "0" * 31):
         r = client.get(f"/apercus/carte/{name}.webp")
         assert r.status_code == 404, name

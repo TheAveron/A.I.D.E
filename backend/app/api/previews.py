@@ -12,7 +12,11 @@ from ..previews import map_image
 router = APIRouter(tags=["Previews"])
 
 
-@router.get("/apercus/carte/{name}.webp", include_in_schema=False)
+# HEAD too: link crawlers may check an image (type, size) before fetching it,
+# as the static files already allow
+@router.api_route(
+    "/apercus/carte/{name}.webp", methods=["GET", "HEAD"], include_in_schema=False
+)
 def map_preview_image(name: str):
     path = map_image.stored_image(name)
     if path is None:
