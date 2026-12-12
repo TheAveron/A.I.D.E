@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 from ..core import get_current_user
 from ..crud import audit
 from ..crud import station as crud
-from ..crud.notification import notify
+from ..crud.notification import members_with_permission, notify_many
 from ..database import User, get_db
-from ..misc import StationDimension
+from ..misc import FactionPermission, StationDimension
 from ..schemas import (PlatformCreate, PlatformOut, PlatformUpdate,
                        StationCreate, StationOut, StationTransfer,
                        StationUpdate)
@@ -75,32 +75,49 @@ def transfer_station(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Give the station to another player: its owner or a train admin, at
-    once. The new owner is told; so is the old one when it was not them."""
+    """Give the station to a player or a faction, at once: its owner or a
+    train admin. The new owner is told (a faction: its members holding
+    manage_trains), and so is the old one, except whoever made the move."""
     station = crud.get_station(db, station_id)
     crud.check_can_manage_station(current_user, station)
     override = crud.is_station_override(current_user, station)
-    target, previous = crud.transfer_station(db, station, body.username)
+    old_user, old_faction = station.created_by_user_id, station.owner_faction_id
+    new_user, new_faction = crud.transfer_station(db, current_user, station, body)
+
+    def told(user_id: Optional[int], faction_id: Optional[int]) -> set[int]:
+        if faction_id is not None:
+            return set(
+                members_with_permission(db, faction_id, FactionPermission.MANAGE_TRAINS)
+            )
+        return {user_id} if user_id is not None else set()
+
+    by = current_user.username
+    gained = told(
+        new_user.user_id if new_user else None,
+        new_faction.faction_id if new_faction else None,
+    )
+    lost = told(old_user, old_faction) - gained
+    gained.discard(current_user.user_id)
+    lost.discard(current_user.user_id)
     link = f"/station/{station.station_id}"
-    if target.user_id != current_user.user_id:
-        notify(
-            db,
-            target.user_id,
-            "station_transferred",
-            f"La gare {station.name} vous a été transférée par "
-            f"{current_user.username}.",
-            link,
-        )
-    if previous is not None and previous != current_user.user_id:
-        notify(
-            db,
-            previous,
-            "station_transferred",
-            f"La gare {station.name} a été transférée à un autre joueur par "
-            f"{current_user.username}.",
-            link,
-        )
+    whom = f"à la faction {new_faction.name}" if new_faction else "à un autre joueur"
+    gift = f"à votre faction {new_faction.name}" if new_faction else "à vous"
+    notify_many(
+        db,
+        sorted(gained),
+        "station_transferred",
+        f"La gare {station.name} a été transférée {gift} par {by}.",
+        link,
+    )
+    notify_many(
+        db,
+        sorted(lost),
+        "station_transferred",
+        f"La gare {station.name} a été transférée {whom} par {by}.",
+        link,
+    )
     if override:
+        recipient = new_faction.name if new_faction else new_user.username
         audit.record(
             db,
             current_user,
@@ -108,7 +125,7 @@ def transfer_station(
             "station",
             station.station_id,
             station.name,
-            f"to {target.username}",
+            f"to {recipient}",
         )
     db.commit()
     db.refresh(station)

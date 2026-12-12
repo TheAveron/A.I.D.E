@@ -1,6 +1,7 @@
 """Stations and their platforms.
 
-Anybody may register a station; changing one is for its creator and for the
+Anybody may register a station; changing one is for its owner (the player,
+or the members of the owning faction who hold manage_trains) and for the
 train admins. Every function that writes commits, and turns a name clash into
 a 409 rather than a 500.
 """
@@ -12,10 +13,12 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..database import GlobalRoleName, LineStop, Platform, Station, User
+from ..database import (Faction, GlobalRoleName, LineStop, Platform, Station,
+                        User)
 from ..misc import StationDimension
 from ..schemas import (PlatformCreate, PlatformUpdate, StationCreate,
-                       StationUpdate)
+                       StationTransfer, StationUpdate)
+from .train import _owner_faction, holds_manage_trains
 
 # A cap per user so one account cannot flood the index (train admins exempt).
 MAX_STATIONS_PER_USER = 100
@@ -26,20 +29,27 @@ def is_train_admin(user: User) -> bool:
     return user.has_global_role(GlobalRoleName.TRAIN_ADMIN.value)
 
 
+def owns_station(user: User, station: Station) -> bool:
+    """The owning player, or a member of the owning faction with manage_trains."""
+    if station.owner_faction_id is not None:
+        return holds_manage_trains(user, station.owner_faction_id)
+    return station.created_by_user_id == user.user_id
+
+
 def can_manage_station(user: User, station: Station) -> bool:
-    return is_train_admin(user) or station.created_by_user_id == user.user_id
+    return is_train_admin(user) or owns_station(user, station)
 
 
 def is_station_override(user: User, station: Station) -> bool:
-    """A train admin acting on a station somebody else registered."""
-    return is_train_admin(user) and station.created_by_user_id != user.user_id
+    """A train admin acting on a station that is not theirs."""
+    return is_train_admin(user) and not owns_station(user, station)
 
 
 def check_can_manage_station(user: User, station: Station) -> None:
     if not can_manage_station(user, station):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only the station's creator or a train admin can change it",
+            detail="Only the station's owner or a train admin can change it",
         )
 
 
@@ -125,35 +135,58 @@ def update_station(db: Session, station: Station, data: StationUpdate) -> Statio
 
 
 def transfer_station(
-    db: Session, station: Station, username: str
-) -> tuple[User, Optional[int]]:
-    """Give the station to the player named `username` (case ignored).
+    db: Session, user: User, station: Station, data: StationTransfer
+) -> tuple[Optional[User], Optional[Faction]]:
+    """Give the station to a player (username, case ignored) or a faction.
 
-    Returns the new owner and the previous owner's id (None for a station whose creator's
-    account was deleted). Does not commit: the caller adds the audit entry
-    and the notifications first."""
-    target = (
-        db.query(User).filter(func.lower(User.username) == username.strip().lower())
-    ).first()
+    Giving it to a faction takes manage_trains in that faction (or being a
+    train admin), and the faction must be approved. Returns the new owner
+    (player or faction). Does not commit: the caller adds the audit entry and
+    the notifications first."""
+    if data.faction_id is not None:
+        faction = _owner_faction(db, data.faction_id, station.owner_faction_id)
+        if not is_train_admin(user) and not holds_manage_trains(
+            user, faction.faction_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You need the manage_trains permission in that faction",
+            )
+        if station.owner_faction_id == faction.faction_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This faction already owns the station",
+            )
+        station.owner_faction_id = faction.faction_id
+        station.created_by_user_id = None
+        return None, faction
+
+    name = (data.username or "").strip().lower()
+    target = db.query(User).filter(func.lower(User.username) == name).first()
     if not target:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
-    previous = station.created_by_user_id
-    if target.user_id == previous:
+    if station.owner_faction_id is None and target.user_id == (
+        station.created_by_user_id
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="This player already owns the station",
         )
     if not is_train_admin(target):
-        theirs = db.query(Station).filter(Station.created_by_user_id == target.user_id)
+        theirs = db.query(Station).filter(
+            Station.created_by_user_id == target.user_id,
+            Station.owner_faction_id.is_(None),
+        )
         if theirs.count() >= MAX_STATIONS_PER_USER:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"This player already owns {MAX_STATIONS_PER_USER} stations",
             )
     station.created_by_user_id = target.user_id
-    return target, previous
+    station.owner_faction_id = None
+    return target, None
 
 
 def delete_station(db: Session, station: Station) -> None:

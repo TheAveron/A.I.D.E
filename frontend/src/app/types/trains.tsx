@@ -64,7 +64,10 @@ export interface PlatformType {
 
 export interface StationType extends LineStationType {
     description: string | null;
+    /** The owning player; null when a faction owns the station */
     created_by_user_id: number | null;
+    owner_faction_id: number | null;
+    owner_name: string | null;
     created_at: string;
     updated_at: string;
     platforms: PlatformType[];

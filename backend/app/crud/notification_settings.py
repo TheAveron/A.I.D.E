@@ -64,7 +64,7 @@ KINDS: tuple[NotificationKind, ...] = (
     ),
     NotificationKind(
         "station_transferred",
-        "Une gare vous est transférée, ou vous est retirée",
+        "Une gare est transférée à vous ou à votre faction, ou vous est retirée",
         "Serveur",
     ),
     NotificationKind(

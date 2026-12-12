@@ -23,9 +23,7 @@ export default function StationPage() {
     if (error) return <p role="alert">{error}</p>;
     if (loading || !station) return <p>Chargement...</p>;
 
-    const canManage =
-        rights.isTrainAdmin ||
-        (!!rights.user && station.created_by_user_id === rights.user.user_id);
+    const canManage = rights.canManageStation(station);
     const serving = lines.filter((l) =>
         l.stops.some((s) => s.station.station_id === station.station_id),
     );
@@ -56,7 +54,11 @@ export default function StationPage() {
                     </li>
                     <li>
                         Propriétaire :{" "}
-                        {station.created_by_user_id ? (
+                        {station.owner_faction_id ? (
+                            <Link to={`/faction/${station.owner_faction_id}`}>
+                                {station.owner_name ?? "Faction"}
+                            </Link>
+                        ) : station.created_by_user_id ? (
                             <Username
                                 userId={String(station.created_by_user_id)}
                             />
@@ -73,6 +75,7 @@ export default function StationPage() {
                         <StationTransfer
                             station={station}
                             isTrainAdmin={rights.isTrainAdmin}
+                            factionId={rights.ownerFactionId}
                             onTransferred={(name) => {
                                 setTransferredTo(name);
                                 refresh();

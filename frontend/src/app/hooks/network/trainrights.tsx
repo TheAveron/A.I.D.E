@@ -1,7 +1,7 @@
 import { useMe } from "../users/me";
 import { useRole } from "../factions/role";
 
-import type { TrainType } from "../../types/trains";
+import type { StationType, TrainType } from "../../types/trains";
 
 /** What the logged-in user may do with trains, lines and stations. */
 export function useTrainRights() {
@@ -22,6 +22,13 @@ export function useTrainRights() {
         (!!user && train.owner_user_id === user.user_id) ||
         (factionId !== null && train.owner_faction_id === factionId);
 
+    // created_by_user_id is the owning player (null when a faction owns it)
+    const canManageStation = (station: StationType): boolean =>
+        isTrainAdmin ||
+        (station.owner_faction_id === null
+            ? !!user && station.created_by_user_id === user.user_id
+            : factionId !== null && station.owner_faction_id === factionId);
+
     return {
         user,
         isTrainAdmin,
@@ -29,6 +36,7 @@ export function useTrainRights() {
         factionId,
         ownerFactionId,
         canManage,
+        canManageStation,
         loading: userLoading || roleLoading,
     };
 }
