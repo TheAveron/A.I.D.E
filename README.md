@@ -97,7 +97,7 @@ source .venv/bin/activate        # Windows : .venv\Scripts\activate
 pip install -r requirements-dev.txt
 ```
 
-`requirements-dev.txt` inclut `requirements.txt` et ajoute les outils de développement (pytest, httpx, black, isort). En production, `scripts/deploy.bat` / `scripts/deploy.sh` n'installent que `requirements.txt`.
+`requirements-dev.txt` inclut `requirements.txt` et ajoute les outils de développement (pytest, pytest-xdist, httpx, black, isort). En production, `scripts/deploy.bat` / `scripts/deploy.sh` n'installent que `requirements.txt`.
 
 Créez le dossier `backend/app/config/` (il n'est pas versionné) avec deux fichiers.
 
@@ -226,6 +226,8 @@ python -m pytest -q
 Sans réglage, les tests utilisent `postgresql+psycopg://aide:aide@localhost:5433/aide_test`. Pour une autre base (PostgreSQL local, CI), définissez `AIDE_TEST_DATABASE_URL`, par exemple `postgresql+psycopg://aide:mot_de_passe@localhost:5432/aide_test`. L'utilisateur doit avoir le droit de créer la base, ou elle doit déjà exister. Les tests ne se connectent jamais à la base de `database.ini`, mais le fichier doit exister (ou `AIDE_DATABASE_INI` pointer vers un autre fichier).
 
 Dans le conteneur : `docker compose run --rm backend python -m pytest -q`.
+
+Pour la suite complète, `python -m pytest -q -n auto` répartit les tests sur tous les processeurs (pytest-xdist, comme la CI). Chaque processus a sa propre base, à côté de celle des tests : `aide_test` devient `aide_gw0_test`, `aide_gw1_test`… L'utilisateur doit alors avoir le droit de créer des bases. Pour un seul fichier, inutile : `python -m pytest -q tests/test_trains.py`.
 
 Côté frontend :
 

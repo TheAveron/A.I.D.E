@@ -6,6 +6,9 @@ AIDE_TEST_DATABASE_URL, by default the database of compose.yaml:
 
     docker compose up -d db
     cd backend && .venv/bin/python -m pytest -q
+
+With pytest-xdist (`-n auto`, as in the CI), each worker gets its own database
+next to that one: aide_test becomes aide_gw0_test, aide_gw1_test...
 """
 
 import os
@@ -52,6 +55,10 @@ def pg_engine():
             f"(got {url.database!r}): the tests empty it.",
             returncode=4,
         )
+    worker = os.getenv("PYTEST_XDIST_WORKER")
+    if worker:
+        # aide_test -> aide_gw0_test: still ends with _test
+        url = url.set(database=f"{url.database.removesuffix('_test')}_{worker}_test")
     try:
         if not database_exists(url):
             create_database(url)
