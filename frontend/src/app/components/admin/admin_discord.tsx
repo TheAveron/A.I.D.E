@@ -30,11 +30,14 @@ const FEED_HINTS: Record<DiscordFeed, string> = {
 
 /** The Discord settings: is the bot running, where each feed is posted. */
 export default function AdminDiscord({ isAdmin }: { isAdmin: boolean }) {
-    const { settings, loading, error, refresh } = useDiscordSettings();
+    const { settings, error, refresh } = useDiscordSettings();
     const [message, setMessage] = useState("");
 
     if (error) return <p role="alert">{error}</p>;
-    if (loading || !settings) return <p>Chargement...</p>;
+    // Only the first load shows the placeholder: a refresh keeps the blocks
+    // mounted, or the new bot key (shown once, kept in BotKey's state) would
+    // vanish as soon as it is created.
+    if (!settings) return <p>Chargement...</p>;
 
     const done = (text: string, changed: boolean) => {
         setMessage(text);
