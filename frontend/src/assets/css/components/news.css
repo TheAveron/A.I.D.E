@@ -1,0 +1,96 @@
+/* ── News: what changed, release after release (pages/news/) ── */
+
+.news-page > * {
+    grid-column: 1 / -1;
+}
+
+.release-card {
+    min-width: 0;
+    padding: 1rem 1.25rem;
+    background-color: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md, 0.5rem);
+}
+
+.release-latest {
+    border-left: 4px solid var(--border-strong);
+}
+
+.release-header h2 {
+    margin: 0.25rem 0 0.5rem;
+    font-size: 1.25rem;
+}
+
+.release-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+.release-version {
+    color: var(--text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.release-badge {
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--success-fg);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.release-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 0.5rem 2rem;
+}
+
+.release-group h3 {
+    margin: 0.75rem 0 0.25rem;
+    font-size: 1rem;
+}
+
+.release-group ul {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.release-group li {
+    margin-block: 0.3rem;
+    line-height: 1.5;
+}
+
+.release-earlier {
+    gap: 0.75rem;
+}
+
+.release-earlier > h2 {
+    margin: 1rem 0 0.25rem;
+    font-size: 1.15rem;
+}
+
+.release-earlier summary {
+    cursor: pointer;
+}
+
+/* The marker stays on the first line, the summary under the version */
+.release-earlier summary > .release-meta {
+    display: inline-flex;
+}
+
+.release-summary {
+    display: block;
+    margin-top: 0.25rem;
+    padding-left: 1.1rem;
+}
+
+.release-earlier details[open] > summary {
+    margin-bottom: 0.25rem;
+}

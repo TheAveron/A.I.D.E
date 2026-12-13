@@ -31,7 +31,7 @@ function Footer() {
                     Microsoft, ni associé à eux.
                 </p>
                 <p className="site-footer-version">
-                    Version {__APP_VERSION__}
+                    <Link to="/nouveautes">Version {__APP_VERSION__}</Link>
                 </p>
             </div>
         </footer>

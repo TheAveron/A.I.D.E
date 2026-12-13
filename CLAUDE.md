@@ -105,3 +105,4 @@ Règles globales sur des **balises** :
 - « Projets » = marqueurs de carte de type `city`.
 - Le nombre de joueurs inscrits exclut les comptes `admin`.
 - Factions : approbation par un admin avant toute action économique.
+- Page **Nouveautés** (`/nouveautes`) : contenu dans `frontend/src/app/utils/changelog.ts`, à compléter à chaque release (en français, pour les joueurs, sans détail technique).

@@ -4,6 +4,8 @@ import { useState, type FormEvent } from "react";
 import { getErrorMessage } from "../../utils/apierror";
 import type { OfferType } from "../../types/offers";
 import { useFactions } from "../../hooks/factions/factions";
+import { useDeliveryCodes } from "../../hooks/addresscodes/addresscodes";
+import { DeliveryAddressField } from "./delivery_address_field";
 import { fromLocalInput, toLocalInput } from "../../utils/expiry";
 import {
     factionNamesText,
@@ -35,6 +37,16 @@ export function ManageOfferButtons({
     const [audienceUsers, setAudienceUsers] = useState("");
     const [audienceFactions, setAudienceFactions] = useState("");
     const [expiresAt, setExpiresAt] = useState(toLocalInput(offer.expires_at));
+    const [deliveryAddress, setDeliveryAddress] = useState(
+        offer.delivery_address ?? "",
+    );
+    // A buy offer: its author's addresses (the player's or the faction's)
+    const isBuy = offer.offer_type === "BUY";
+    const { codes: deliveryCodes } = useDeliveryCodes(
+        offer.user_id,
+        offer.faction_id,
+        editing && isBuy,
+    );
     const { factions } = useFactions();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -56,6 +68,7 @@ export function ManageOfferButtons({
         setAudienceFactions(
             factionNamesText(offer.allowed_faction_ids, factions),
         );
+        setDeliveryAddress(offer.delivery_address ?? "");
         setLoading(false);
         setEditing(true);
     };
@@ -89,6 +102,7 @@ export function ManageOfferButtons({
                 allowed_user_ids?: number[] | null;
                 allowed_faction_ids?: number[] | null;
                 expires_at?: string | null;
+                delivery_address?: string | null;
             } = {};
             if (priceValue !== offer.price_per_unit)
                 changes.price_per_unit = priceValue;
@@ -103,6 +117,8 @@ export function ManageOfferButtons({
             if (expiresAt !== toLocalInput(offer.expires_at)) {
                 changes.expires_at = fromLocalInput(expiresAt);
             }
+            if (isBuy && deliveryAddress !== (offer.delivery_address ?? ""))
+                changes.delivery_address = deliveryAddress || null;
             if (Object.keys(changes).length === 0) return;
             await axios.put(`/offers/update/${offer.offer_id}`, changes);
         });
@@ -166,6 +182,14 @@ export function ManageOfferButtons({
                             onChange={(e) => setExpiresAt(e.target.value)}
                         />
                     </label>{" "}
+                    {isBuy && (
+                        <DeliveryAddressField
+                            codes={deliveryCodes}
+                            value={deliveryAddress}
+                            onChange={setDeliveryAddress}
+                            label="Livrer à"
+                        />
+                    )}
                     <button
                         type="submit"
                         className="button"

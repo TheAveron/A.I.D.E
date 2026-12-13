@@ -34,6 +34,7 @@ export function useFaction(faction_id: string | null): FactionHook {
             ? `/factions/detail/${encodeURIComponent(faction_id)}`
             : null,
         "Impossible de charger la faction",
+        { public: true },
     );
 
     return { faction: data, loading, error, refresh };

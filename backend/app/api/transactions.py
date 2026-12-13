@@ -49,6 +49,7 @@ TRANSACTION_CSV_HEADER = [
     "Monnaie",
     "Annulée le (UTC)",
     "Motif d'annulation",
+    "Adresse de livraison",
 ]
 
 OFFER_TYPE_LABELS = {OfferType.BUY: "Achat", OfferType.SELL: "Vente"}
@@ -88,6 +89,7 @@ def export_transactions(
             t.currency_name or "",
             utc_cell(t.cancelled_at),
             t.cancel_reason or "",
+            t.delivery_address or "",
         ]
         for t in transactions
     ]
