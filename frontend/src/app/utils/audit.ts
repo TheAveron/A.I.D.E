@@ -43,21 +43,6 @@ export const AUDIT_LABELS: Record<string, string> = {
     address_code_refused: "Demande de code d'adresse refusée",
 };
 
-export const GLOBAL_ROLE_LABELS: Record<string, string> = {
-    admin: "Admin",
-    train_admin: "Admin trains",
-    money_admin: "Admin monnaies",
-    discord_admin: "Admin Discord",
-};
-
-/** The server-wide roles an admin can hand out. */
-export const GLOBAL_ROLES = [
-    "admin",
-    "train_admin",
-    "money_admin",
-    "discord_admin",
-] as const;
-
 export const TARGET_LABELS: Record<string, string> = {
     user: "Compte",
     faction: "Faction",

@@ -11,14 +11,15 @@ who write them (crud/announcement.py), on the faction's page.
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from ..core import get_current_user, require_global_role
+from ..core import get_current_user
 from ..core.bot_auth import new_key
+from ..core.permissions import Capability, can, require
 from ..crud import announcement as announcement_crud
 from ..crud import audit
 from ..crud import discord as crud
 from ..crud import faction as faction_crud
 from ..database import (DiscordFactionChannel, DiscordFeed, DiscordFeedChannel,
-                        Faction, GlobalRoleName, User, get_db)
+                        Faction, User, get_db)
 from ..misc import check_faction_approved
 from ..schemas import (DiscordBotKeyOut, DiscordBotOut, DiscordChannelOut,
                        DiscordFactionChannelOut, DiscordFactionChannelUpdate,
@@ -28,9 +29,8 @@ from ..schemas import (DiscordBotKeyOut, DiscordBotOut, DiscordChannelOut,
 
 router = APIRouter(prefix="/discord", tags=["Discord"])
 
-DISCORD_ADMIN = GlobalRoleName.DISCORD_ADMIN.value
-_discord_admin = require_global_role(DISCORD_ADMIN)
-_admin = require_global_role(GlobalRoleName.ADMIN.value)
+_discord_admin = require(Capability.MANAGE_DISCORD)
+_admin = require(Capability.MANAGE_BOT_KEY)
 
 
 def _channel_names(db: Session) -> dict[str, str]:
@@ -74,7 +74,7 @@ def _faction_out(
 def _check_faction_rights(user: User, faction_id: int) -> None:
     """Who writes the faction's announcements (or an admin), and the
     discord admins."""
-    if user.has_global_role(DISCORD_ADMIN):
+    if can(user, Capability.MANAGE_DISCORD):
         return
     announcement_crud.check_can_manage(user, faction_id)
 

@@ -6,7 +6,7 @@ import { UserState } from "./admin_state";
 import ToolbarPanels from "../network/toolbar_panels";
 import { ADMIN_PAGE, useAdminUsers } from "../../hooks/admin/admin";
 import { getErrorMessage } from "../../utils/apierror";
-import { GLOBAL_ROLES, GLOBAL_ROLE_LABELS } from "../../utils/audit";
+import { GLOBAL_ROLES, GLOBAL_ROLE_LABELS } from "../../utils/permissions";
 import type { AdminUserType } from "../../types/admin";
 import { LEADER_ROLE } from "../../utils/roles";
 

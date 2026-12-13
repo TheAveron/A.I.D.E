@@ -4,6 +4,7 @@ import { useFactionAnnouncements } from "../../hooks/announcements/announcements
 import { useMe } from "../../hooks/users/me";
 import { useRole } from "../../hooks/factions/role";
 import { isLeaderRole } from "../../utils/roles";
+import { can } from "../../utils/permissions";
 
 /**
  * A faction's announcements: all of them for its members (and admins), the
@@ -22,9 +23,9 @@ export default function FactionAnnouncements({
     // manage_announcements, or an admin
     const isMember = user?.faction_id === id && role?.faction_id === id;
     const canManage =
-        !!user?.is_admin ||
+        can(user, "manage_announcements") ||
         (isMember && (isLeaderRole(role) || !!role?.manage_announcements));
-    const readsAll = !!user && (!!user.is_admin || isMember);
+    const readsAll = !!user && (can(user, "manage_announcements") || isMember);
 
     const { announcements, error, refresh } = useFactionAnnouncements(
         user ? factionId : null,

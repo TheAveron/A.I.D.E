@@ -85,6 +85,13 @@ class User(Base):
     def global_role_names(self) -> list[str]:
         return sorted(r.role for r in self.global_roles)
 
+    @property
+    def capability_names(self) -> list[str]:
+        """What the server-wide roles allow (core/permissions.py)."""
+        from ...core.permissions import capabilities_of
+
+        return sorted(c.value for c in capabilities_of(self))
+
     def has_global_role(self, role: str) -> bool:
         return any(r.role == role for r in self.global_roles)
 

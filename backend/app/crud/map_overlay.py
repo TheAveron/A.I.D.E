@@ -16,6 +16,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..core.permissions import Capability, can
 from ..database import Faction, MapMarker, MapTerritory, User
 from ..database.clock import utcnow
 from ..misc import (CURRENT_MAPS, STRUCTURE_KINDS, FactionPermission,
@@ -57,7 +58,7 @@ def holds_manage_territory(user: User, faction_id: Optional[int]) -> bool:
 def check_faction_may_draw(db: Session, user: User, faction_id: Optional[int]) -> None:
     """A faction draws on the map once the staff has approved it (admins
     still draw for any faction)."""
-    if faction_id is None or user.is_admin:
+    if faction_id is None or can(user, Capability.MANAGE_MAP):
         return
     check_faction_approved(db.get(Faction, faction_id))
 
@@ -104,7 +105,7 @@ def _owns_territory(user: User, territory: MapTerritory) -> bool:
 
 
 def can_manage_territory(user: User, territory: MapTerritory) -> bool:
-    return user.is_admin or _owns_territory(user, territory)
+    return can(user, Capability.MANAGE_MAP) or _owns_territory(user, territory)
 
 
 def check_can_manage_territory(user: User, territory: MapTerritory) -> None:
@@ -118,7 +119,7 @@ def check_can_manage_territory(user: User, territory: MapTerritory) -> None:
 
 
 def is_territory_override(user: User, territory: MapTerritory) -> bool:
-    return user.is_admin and not _owns_territory(user, territory)
+    return can(user, Capability.MANAGE_MAP) and not _owns_territory(user, territory)
 
 
 def _name_taken() -> HTTPException:
@@ -141,19 +142,19 @@ def create_territory(
         _live_faction(db, data.faction_id)
         check_faction_may_draw(db, user, data.faction_id)
         holds = holds_manage_territory(user, data.faction_id)
-        if not user.is_admin and not holds:
+        if not can(user, Capability.MANAGE_MAP) and not holds:
             raise _error(
                 status.HTTP_403_FORBIDDEN,
                 "Drawing a faction's territory needs manage_territory in it",
             )
-        override = user.is_admin and not holds
+        override = can(user, Capability.MANAGE_MAP) and not holds
         owner, limit = {"faction_id": data.faction_id}, MAX_TERRITORIES_PER_FACTION
         too_many = f"A faction has at most {limit} territories per map"
     else:
         owner_id = data.user_id if data.user_id is not None else user.user_id
         override = owner_id != user.user_id
         if override:
-            if not user.is_admin:
+            if not can(user, Capability.MANAGE_MAP):
                 raise _error(
                     status.HTTP_403_FORBIDDEN,
                     "You can only draw your own territories",
@@ -225,7 +226,7 @@ def get_marker(db: Session, marker_id: int) -> MapMarker:
 
 
 def can_manage_marker(user: User, marker: MapMarker) -> bool:
-    if user.is_admin:
+    if can(user, Capability.MANAGE_MAP):
         return True
     if marker.user_id is not None:
         return marker.user_id == user.user_id
@@ -260,7 +261,7 @@ def check_spawn_rules(
     )
     if not touches_spawn:
         return
-    if not user.is_admin:
+    if not can(user, Capability.MANAGE_MAP):
         raise _error(
             status.HTTP_403_FORBIDDEN, "Only an admin can place or move the spawn"
         )
@@ -288,7 +289,7 @@ def check_not_a_station(kind) -> None:
 
 
 def is_marker_override(user: User, marker: MapMarker) -> bool:
-    if not user.is_admin:
+    if not can(user, Capability.MANAGE_MAP):
         return False
     if is_spawn(marker.kind):
         return True  # the spawn is common property: every change is audited
@@ -315,12 +316,12 @@ def create_marker(
         _live_faction(db, data.faction_id)
         check_faction_may_draw(db, user, data.faction_id)
         holds = holds_manage_territory(user, data.faction_id)
-        if not user.is_admin and not holds:
+        if not can(user, Capability.MANAGE_MAP) and not holds:
             raise _error(
                 status.HTTP_403_FORBIDDEN,
                 "A faction's marker needs manage_territory in it",
             )
-        override = user.is_admin and not holds
+        override = can(user, Capability.MANAGE_MAP) and not holds
         count = (
             db.query(MapMarker)
             .filter_by(map_name=data.map_name, faction_id=data.faction_id)
@@ -335,7 +336,7 @@ def create_marker(
     else:
         owner_id = data.user_id if data.user_id is not None else user.user_id
         if owner_id != user.user_id:
-            if not user.is_admin:
+            if not can(user, Capability.MANAGE_MAP):
                 raise _error(
                     status.HTTP_403_FORBIDDEN, "You can only place your own markers"
                 )

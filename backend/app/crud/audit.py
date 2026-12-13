@@ -5,10 +5,11 @@ reports, so it exists exactly when the action does.
 """
 
 from enum import Enum
-from typing import Optional
+from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
+from ..core.permissions import Capability
 from ..database import AuditLog, User
 
 
@@ -69,15 +70,26 @@ class AuditAction(str, Enum):
     ADDRESS_CODE_REFUSED = "address_code_refused"
 
 
-# What a train admin (who is not an admin) is allowed to read in the trail
-TRAIN_TARGETS = ("train", "line", "station")
-# Schematics are not part of the network: a train admin only sees, of them,
-# the "complies with the railway standards" reviews (which they give)
-TRAIN_ACTIONS = (AuditAction.SCHEMATIC_COMPLIANCE.value,)
-# ... and a money admin
-MONEY_TARGETS = ("currency",)
-# ... and a discord admin
-DISCORD_TARGETS = ("discord",)
+# What each capability lets its holder read in the trail (target types,
+# actions), for somebody without view_full_audit. Schematics are not part
+# of the network: their reviewers only see the reviews they give.
+AUDIT_SCOPES: dict[Capability, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    Capability.MANAGE_NETWORK: (("train", "line", "station"), ()),
+    Capability.REVIEW_SCHEMATICS: ((), (AuditAction.SCHEMATIC_COMPLIANCE.value,)),
+    Capability.MANAGE_CURRENCIES: (("currency",), ()),
+    Capability.MANAGE_DISCORD: (("discord",), ()),
+}
+
+
+def visible_scope(held: Iterable[Capability]) -> tuple[list[str], list[str]]:
+    """The target types and actions that `held` capabilities may read."""
+    targets: list[str] = []
+    actions: list[str] = []
+    for capability in held:
+        scope_targets, scope_actions = AUDIT_SCOPES.get(capability, ((), ()))
+        targets += scope_targets
+        actions += scope_actions
+    return sorted(set(targets)), sorted(set(actions))
 
 
 def record(

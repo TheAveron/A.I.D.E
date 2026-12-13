@@ -8,10 +8,11 @@ to Discord (a stolen Discord account must not learn of them).
 """
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
+from ..core.permissions import Capability
 from ..database import NotificationSetting
 
 
@@ -22,8 +23,9 @@ class NotificationKind:
     group: str
     # False: always shown on the site, never sent to Discord
     optional: bool = True
-    # True: only admins receive it, and only they see it in their settings
-    staff_only: bool = False
+    # Set: only the holders of this capability receive it, and only they see
+    # it in their settings
+    capability: Optional[Capability] = None
 
 
 GROUPS = ("Marché", "Faction", "Serveur", "Compte", "Sécurité", "Administration")
@@ -94,7 +96,7 @@ KINDS: tuple[NotificationKind, ...] = (
         "faction_pending",
         "Une nouvelle faction attend votre approbation",
         "Administration",
-        staff_only=True,
+        capability=Capability.APPROVE_FACTIONS,
     ),
 )
 
@@ -121,8 +123,12 @@ def wants_on_discord(db: Session, user_id: int, kind: str) -> bool:
     return row is not None and bool(row.discord)
 
 
-def settings_of(db: Session, user_id: int, is_staff: bool = False) -> list[dict]:
-    """Every kind this user may get, with where they get it."""
+def settings_of(
+    db: Session, user_id: int, held: Iterable[Capability] = ()
+) -> list[dict]:
+    """Every kind this user may get (`held`: their capabilities), with where
+    they get it."""
+    held = frozenset(held)
     rows = {
         r.kind: r
         for r in db.query(NotificationSetting).filter(
@@ -131,7 +137,7 @@ def settings_of(db: Session, user_id: int, is_staff: bool = False) -> list[dict]
     }
     out = []
     for k in KINDS:
-        if k.staff_only and not is_staff:
+        if k.capability is not None and k.capability not in held:
             continue
         row = rows.get(k.kind)
         out.append(

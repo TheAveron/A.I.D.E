@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
+from ..core.permissions import Capability, can
 from ..crud import audit
 from ..crud import map_overlay as crud
 from ..database import User, get_db
@@ -141,7 +142,7 @@ def update_marker(
     crud.check_can_manage_marker(current_user, marker)
     crud.check_faction_may_draw(db, current_user, marker.faction_id)
     override = crud.is_marker_override(current_user, marker) or (
-        current_user.is_admin and crud.is_spawn(body.kind)
+        can(current_user, Capability.MANAGE_MAP) and crud.is_spawn(body.kind)
     )
     old_label = marker.label
     crud.update_marker(db, current_user, marker, body)

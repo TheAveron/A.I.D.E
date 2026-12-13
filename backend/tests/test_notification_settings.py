@@ -68,7 +68,7 @@ def test_every_kind_is_on_the_site_and_off_on_discord_by_default(nenv):
     assert body["discord_linked"] is False
     kinds = [s["kind"] for s in body["settings"]]
     # Without the admin role, the staff notices are not listed
-    assert kinds == [k.kind for k in crud_settings.KINDS if not k.staff_only]
+    assert kinds == [k.kind for k in crud_settings.KINDS if k.capability is None]
     assert all(s["site"] and not s["discord"] for s in body["settings"])
     security = {s["kind"] for s in body["settings"] if not s["optional"]}
     assert security == {"password_reset", "discord_account"}

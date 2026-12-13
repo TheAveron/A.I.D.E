@@ -71,7 +71,7 @@ Test connecté sur la base locale (celle de l'utilisateur) : compte temporaire c
 - **CodeQL** refuse les effets de bord dans un `assert` : `r = client.put(...)` puis `assert r.status_code == 200` (un hook le bloque).
 - gzip dans les tests : `gzip.compress(data, mtime=0)`.
 - Migrations : `down_revision` = la précédente ; vérifier le numéro sur `main` à jour (plusieurs PR en parallèle).
-- **Rôles globaux** `admin`, `train_admin`, `money_admin` indépendants. Action d'un membre de l'équipe sur ce qui appartient à un autre joueur → journal (`crud/audit.py`).
+- **Rôles globaux** (`admin`, `train_admin`, `money_admin`, `discord_admin`) → **capacités** (`core/permissions.py`, matrice figée par `tests/test_permissions.py`) : le code vérifie une capacité (`can`, `require`), jamais un rôle ; le frontend lit `capabilities` de `/users/me` (`utils/permissions.ts`). Action d'un membre de l'équipe sur ce qui appartient à un autre joueur → journal (`crud/audit.py`).
 - Noms de documents passés par `normalize()` (minuscules, sans accents, chiffres ni ponctuation, `_` gardé).
 - Fichiers envoyés par les joueurs : stockage sous un nom aléatoire, vérification par le contenu (`core/nbt.py`, `crud/schematic.py`).
 - Commande Discord : la logique va dans `app/discord_commands.py` en réutilisant les fonctions de l'API (mêmes contrôles, notifications, journal) ; le bot ne fait qu'afficher.

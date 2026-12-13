@@ -10,6 +10,8 @@ export interface UserType extends UserBase {
     // Server-wide roles ("admin", "train_admin", "money_admin"...), only on
     // /users/me
     global_roles?: string[];
+    // What those roles allow (utils/permissions.ts), only on /users/me
+    capabilities?: string[];
     // Only present on your own profile (/users/me)
     email?: string | null;
     created_at: string;

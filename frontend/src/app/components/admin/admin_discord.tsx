@@ -29,7 +29,7 @@ const FEED_HINTS: Record<DiscordFeed, string> = {
 };
 
 /** The Discord settings: is the bot running, where each feed is posted. */
-export default function AdminDiscord({ isAdmin }: { isAdmin: boolean }) {
+export default function AdminDiscord({ canBotKey }: { canBotKey: boolean }) {
     const { settings, error, refresh } = useDiscordSettings();
     const [message, setMessage] = useState("");
 
@@ -47,7 +47,7 @@ export default function AdminDiscord({ isAdmin }: { isAdmin: boolean }) {
     return (
         <>
             <BotStatus settings={settings} />
-            {isAdmin && (
+            {canBotKey && (
                 <BotKey settings={settings} onGenerated={() => refresh()} />
             )}
 

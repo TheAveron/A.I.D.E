@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
+from ..core.permissions import can, capabilities_of
 from ..crud import notification as crud_notification
 from ..crud import notification_settings as crud_settings
 from ..database import DiscordAccount, Notification, User, get_db
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/notifications", tags=["Notifications"])
 def settings_out(db: Session, user: User) -> NotificationSettingsOut:
     return NotificationSettingsOut(
         discord_linked=db.get(DiscordAccount, user.user_id) is not None,
-        settings=crud_settings.settings_of(db, user.user_id, user.is_admin),
+        settings=crud_settings.settings_of(db, user.user_id, capabilities_of(user)),
     )
 
 
@@ -39,7 +40,9 @@ def change_setting(
 ):
     """Switch one kind on or off, on the site and/or on Discord."""
     known = crud_settings.BY_KIND.get(kind)
-    if known is None or (known.staff_only and not current_user.is_admin):
+    if known is None or (
+        known.capability is not None and not can(current_user, known.capability)
+    ):
         raise HTTPException(status_code=404, detail="Unknown kind of notification")
     if not known.optional:
         raise HTTPException(

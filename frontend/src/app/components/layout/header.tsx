@@ -20,6 +20,7 @@ import {
     visibleItems,
     type NavSection,
 } from "../../utils/navigation";
+import { isStaff } from "../../utils/permissions";
 
 /** Runs `close` when a click lands on a link: the menus close after navigating. */
 const closeOnLink = (close: () => void) => (event: ReactMouseEvent) => {
@@ -332,7 +333,7 @@ function AccountMenu() {
             >
                 Paramètres
             </Link>
-            {!!user?.global_roles?.length && (
+            {isStaff(user) && (
                 <Link
                     className="link"
                     to="/admin"

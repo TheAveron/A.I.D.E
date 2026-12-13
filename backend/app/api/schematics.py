@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
+from ..core.permissions import Capability, can
 from ..crud import audit
 from ..crud import schematic as crud
 from ..database import User, get_db
@@ -69,7 +70,7 @@ def list_schematics(
         skip=skip,
         limit=limit,
         # The hidden ones (forum post deleted on Discord): admins only
-        hidden=hidden and current_user.is_admin,
+        hidden=hidden and can(current_user, Capability.MODERATE_SCHEMATICS),
     )
     return [crud.summary(s) for s in schematics]
 
@@ -295,7 +296,7 @@ def restore_schematic(
 ):
     """Show again a schematic hidden because its forum post was deleted on
     Discord (admins only)."""
-    if not current_user.is_admin:
+    if not can(current_user, Capability.MODERATE_SCHEMATICS):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "Only an admin can show a hidden schematic"
         )

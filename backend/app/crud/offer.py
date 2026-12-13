@@ -6,6 +6,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
+from ..core.permissions import Capability, can
 from ..crud import get_faction
 from ..database import (Currency, Faction, Offer, OfferHistory, Role,
                         Transaction, User)
@@ -126,7 +127,7 @@ def can_view_offer(offer: Offer, viewer: Optional[User]) -> bool:
         return True
     if viewer is None:
         return False
-    if viewer.is_admin:
+    if can(viewer, Capability.MODERATE_MARKET):
         return True
     if offer.user_id is not None and offer.user_id == viewer.user_id:
         return True
@@ -155,7 +156,7 @@ def get_offers(
     """Offers `viewer` may see, newest first (offer_id breaks ties)."""
     expire_overdue(db)
     query = db.query(Offer)
-    if viewer is None or not viewer.is_admin:
+    if not can(viewer, Capability.MODERATE_MARKET):
         # Private offers are few: the ones this viewer may see are picked in
         # Python, the rest of the filtering and the paging stay in SQL.
         visible_private = [
