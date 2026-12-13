@@ -137,7 +137,13 @@ def cached_file(db: Session, user_id: int) -> Optional[Path]:
         data = download(account.discord_id, avatar)
     except (OSError, ValueError) as exc:
         # Discord down, or the picture changed since: shown again later
-        logger.warning("Discord avatar of user %s not downloaded: %s", user_id, exc)
+        # Nothing from the request in the log line (an id taken from the
+        # address): the stored account id and the kind of failure only
+        logger.warning(
+            "Discord avatar of user %d not downloaded: %s",
+            account.user_id,
+            type(exc).__name__,
+        )
         _failures[key] = time.monotonic()
         return None
     _failures.pop(key, None)
