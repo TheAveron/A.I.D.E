@@ -209,7 +209,7 @@ export default function AdminUsers() {
             />
             {message && <p role="status">{message}</p>}
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Compte</th>
@@ -236,13 +236,15 @@ export default function AdminUsers() {
                             users.map((u) => (
                                 <Fragment key={u.user_id}>
                                     <tr>
-                                        <td>
+                                        <td data-label="Compte">
                                             <Link to={`/user/${u.user_id}`}>
                                                 {u.username}
                                             </Link>
                                         </td>
-                                        <td>{u.email ?? "-"}</td>
-                                        <td>
+                                        <td data-label="Email">
+                                            {u.email ?? "-"}
+                                        </td>
+                                        <td data-label="Faction">
                                             {u.faction_name ?? "-"}
                                             {u.role_name && (
                                                 <small> ({u.role_name})</small>
@@ -260,7 +262,10 @@ export default function AdminUsers() {
                                                 </>
                                             )}
                                         </td>
-                                        <td>
+                                        <td
+                                            className="card-wide"
+                                            data-label="Rôles globaux"
+                                        >
                                             {GLOBAL_ROLES.map((r) => (
                                                 <label key={r}>
                                                     <input
@@ -276,7 +281,7 @@ export default function AdminUsers() {
                                                 </label>
                                             ))}
                                         </td>
-                                        <td>
+                                        <td className="card-actions">
                                             <button
                                                 type="button"
                                                 className="button button-quiet"

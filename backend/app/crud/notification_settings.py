@@ -54,6 +54,11 @@ KINDS: tuple[NotificationKind, ...] = (
     NotificationKind("faction_deleted", "Votre faction est supprimée", "Faction"),
     NotificationKind("faction_announcement", "Annonce de votre faction", "Faction"),
     NotificationKind(
+        "followed_faction",
+        "Annonce publique ou événement d'une faction que vous suivez",
+        "Faction",
+    ),
+    NotificationKind(
         "faction_approval",
         "L'équipe approuve votre faction, ou retire son approbation",
         "Faction",
@@ -61,6 +66,12 @@ KINDS: tuple[NotificationKind, ...] = (
     NotificationKind("server_announcement", "Annonce du serveur", "Serveur"),
     NotificationKind(
         "event", "Nouvel événement (du serveur, ou de votre faction)", "Serveur"
+    ),
+    NotificationKind(
+        "followed_line",
+        "Perturbation, travaux ou fermeture sur une ligne ou une gare que vous "
+        "suivez, puis retour à la normale",
+        "Serveur",
     ),
     NotificationKind(
         "station_transferred",

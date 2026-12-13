@@ -5,7 +5,10 @@ import { useMe } from "../../hooks/users/me";
 import { useRole } from "../../hooks/factions/role";
 import { isLeaderRole } from "../../utils/roles";
 
-/** A faction's announcements, for its members (and admins). */
+/**
+ * A faction's announcements: all of them for its members (and admins), the
+ * public ones for the other players (hidden when there are none).
+ */
 export default function FactionAnnouncements({
     factionId,
 }: {
@@ -21,17 +24,18 @@ export default function FactionAnnouncements({
     const canManage =
         !!user?.is_admin ||
         (isMember && (isLeaderRole(role) || !!role?.manage_announcements));
-    const canRead = !!user && (!!user.is_admin || isMember);
+    const readsAll = !!user && (!!user.is_admin || isMember);
 
     const { announcements, error, refresh } = useFactionAnnouncements(
-        canRead ? factionId : null,
+        user ? factionId : null,
         canManage,
     );
 
-    if (!canRead) return null;
+    if (!user) return null;
+    if (!readsAll && !error && announcements.length === 0) return null;
     return (
         <AnnouncementBoard
-            title="Annonces de la faction"
+            title={readsAll ? "Annonces de la faction" : "Annonces publiques"}
             factionId={id}
             announcements={announcements}
             error={error}

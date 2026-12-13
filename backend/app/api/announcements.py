@@ -1,7 +1,7 @@
 """Announcements: server-wide ones, and each faction's own.
 
 Server announcements are public (they are shown on the home page); a
-faction's are for its members (and admins). Writing follows
+faction's are for its members (and admins), except those it made public. Writing follows
 crud/announcement.py.
 """
 
@@ -43,15 +43,15 @@ def list_faction_announcements(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """A faction's announcements: its members and admins read them.
+    """A faction's announcements: its members and admins read them all,
+    the other players its public ones.
 
     Those who write them can also ask for the expired ones.
     """
-    if not crud.can_read_faction(current_user, faction_id):
-        raise crud._forbid("Faction announcements are for its members")
     if include_expired:
         crud.check_can_manage(current_user, faction_id)
-    return crud.list_faction(db, faction_id, include_expired)
+    public_only = not crud.can_read_faction(current_user, faction_id)
+    return crud.list_faction(db, faction_id, include_expired, public_only)
 
 
 @router.post("", response_model=AnnouncementOut, status_code=status.HTTP_201_CREATED)
@@ -87,7 +87,7 @@ def update_announcement(
     announcement = crud.get_announcement(db, announcement_id)
     crud.check_can_manage(current_user, announcement.faction_id)
     old_title = announcement.title
-    crud.update_announcement(db, announcement, body)
+    crud.update_announcement(db, announcement, body, current_user)
     if crud.is_override(current_user, announcement.faction_id):
         audit.record(
             db,

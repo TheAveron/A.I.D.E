@@ -70,7 +70,7 @@ export default function PlatformsPanel({
                 <p className="empty-state">Aucun quai renseigné.</p>
             ) : (
                 <div className="table-container">
-                    <table>
+                    <table className="card-table">
                         <thead>
                             <tr>
                                 <th>Quai</th>
@@ -81,7 +81,7 @@ export default function PlatformsPanel({
                         <tbody>
                             {platforms.map((p) => (
                                 <tr key={p.platform_id}>
-                                    <td>
+                                    <td data-label="Quai">
                                         {editing === p.platform_id ? (
                                             <input
                                                 type="text"
@@ -97,7 +97,10 @@ export default function PlatformsPanel({
                                             p.name
                                         )}
                                     </td>
-                                    <td>
+                                    <td
+                                        className="card-wide"
+                                        data-label="Description"
+                                    >
                                         {editing === p.platform_id ? (
                                             <input
                                                 type="text"
@@ -115,7 +118,7 @@ export default function PlatformsPanel({
                                         )}
                                     </td>
                                     {canManage && (
-                                        <td>
+                                        <td className="card-actions">
                                             {editing === p.platform_id ? (
                                                 <>
                                                     <button

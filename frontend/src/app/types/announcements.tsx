@@ -5,6 +5,8 @@ export interface AnnouncementType {
     title: string;
     content: string;
     pinned: boolean;
+    /** A faction's announcement readable by all, sent to its followers */
+    is_public: boolean;
     ends_at: string | null;
     author_user_id: number | null;
     author_name: string | null;

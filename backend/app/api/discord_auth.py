@@ -47,7 +47,7 @@ from ..core import create_user_token, discord_oauth, get_current_user, settings
 from ..core.logger import setup_logger
 from ..core.ratelimit import LoginLimiter
 from ..core.security import ALGORITHM, hash_password, verify_password
-from ..crud import discord_ghost
+from ..crud import discord_avatar, discord_ghost
 from ..crud.notification import notify
 from ..crud.user import username_taken
 from ..database import DiscordAccount, DiscordAuthCode, User, get_db
@@ -323,6 +323,7 @@ def unlink(
         "/parametres",
     )
     db.commit()
+    discord_avatar.forget(current_user.user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -430,6 +431,7 @@ def signup(
                 user_id=user.user_id,
                 discord_id=discord_id,
                 discord_username=str(claims["name"])[:100],
+                discord_avatar=discord_avatar.valid_hash(claims.get("av")),
                 last_login_at=utcnow(),
             )
         )
@@ -523,6 +525,7 @@ def callback(
                 user_id=user.user_id,
                 discord_id=account.discord_id,
                 discord_username=account.username,
+                discord_avatar=discord_avatar.valid_hash(account.avatar),
             )
         )
         discord_ghost.adopt(db, user, account.discord_id)
@@ -560,6 +563,7 @@ def callback(
         )
     existing.last_login_at = utcnow()
     existing.discord_username = account.username
+    discord_avatar.update(existing, account.avatar)
     one_time = secrets.token_urlsafe(32)
     db.add(
         DiscordAuthCode(
@@ -596,6 +600,7 @@ def _offer_signup(account: discord_oauth.DiscordUser) -> RedirectResponse:
                 "purpose": _SIGNUP_PURPOSE,
                 "did": account.discord_id,
                 "name": account.username,
+                "av": account.avatar,
                 "exp": utcnow() + SIGNUP_LIFETIME,
             },
             settings.SECRET_KEY,

@@ -69,7 +69,7 @@ export default function TrainPage() {
             <div className="snippet-container">
                 <h2>Historique</h2>
                 <div className="table-container">
-                    <table>
+                    <table className="card-table">
                         <thead>
                             <tr>
                                 <th>Date</th>
@@ -82,13 +82,19 @@ export default function TrainPage() {
                         <tbody>
                             {history.map((h) => (
                                 <tr key={h.history_id}>
-                                    <td>
+                                    <td data-label="Date">
                                         {formatDateTime(h.created_at)}
                                     </td>
-                                    <td>{ACTIONS[h.action]}</td>
-                                    <td>{h.old_name ?? "-"}</td>
-                                    <td>{h.new_name ?? "-"}</td>
-                                    <td>
+                                    <td data-label="Événement">
+                                        {ACTIONS[h.action]}
+                                    </td>
+                                    <td data-label="Ancien nom">
+                                        {h.old_name ?? "-"}
+                                    </td>
+                                    <td data-label="Nouveau nom">
+                                        {h.new_name ?? "-"}
+                                    </td>
+                                    <td data-label="Par">
                                         {h.actor_user_id ? (
                                             <Username
                                                 userId={String(h.actor_user_id)}

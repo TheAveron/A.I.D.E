@@ -11,6 +11,8 @@ export interface MapDisplay {
 export interface PreferencesType {
     theme: ThemePreference;
     map_display: MapDisplay | null;
+    /** "Ne pas utiliser ma photo Discord" */
+    hide_discord_avatar: boolean;
 }
 
 /** One kind of notification, and where the account gets it. */
