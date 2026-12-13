@@ -24,6 +24,8 @@ class MapDisplay(BaseModel):
 class PreferencesOut(BaseModel):
     theme: Theme
     map_display: Optional[MapDisplay] = None
+    # "Ne pas utiliser ma photo Discord"
+    hide_discord_avatar: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -31,5 +33,6 @@ class PreferencesOut(BaseModel):
 class PreferencesUpdate(PartialUpdate):
     theme: Optional[Theme] = None
     map_display: Optional[MapDisplay] = None
+    hide_discord_avatar: Optional[bool] = None
 
-    non_nullable = ("theme",)
+    non_nullable = ("theme", "hide_discord_avatar")

@@ -89,7 +89,7 @@ export default function AdminOffers() {
             />
             {message && <p role="status">{message}</p>}
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Offre</th>
@@ -116,7 +116,7 @@ export default function AdminOffers() {
                         ) : (
                             offers.map((o) => (
                                 <tr key={o.offer_id}>
-                                    <td>
+                                    <td data-label="Offre">
                                         {o.offer_type === "BUY"
                                             ? "Achat"
                                             : "Vente"}{" "}
@@ -130,7 +130,7 @@ export default function AdminOffers() {
                                             </>
                                         )}
                                     </td>
-                                    <td>
+                                    <td data-label="Propriétaire">
                                         {o.owner_id !== null ? (
                                             <Link
                                                 to={
@@ -146,15 +146,15 @@ export default function AdminOffers() {
                                             "-"
                                         )}
                                     </td>
-                                    <td>
+                                    <td data-label="Quantité">
                                         {o.status === "OPEN"
                                             ? o.quantity
                                             : o.init_quantity}
                                     </td>
-                                    <td>
+                                    <td data-label="Prix">
                                         {o.price_per_unit} {o.currency_name}
                                     </td>
-                                    <td>
+                                    <td data-label="État">
                                         {STATUS_LABELS[o.status] ?? o.status}
                                         {o.status === "OPEN" &&
                                             o.expires_at && (
@@ -165,7 +165,7 @@ export default function AdminOffers() {
                                                 </small>
                                             )}
                                     </td>
-                                    <td>
+                                    <td className="card-actions">
                                         {o.status === "OPEN" && (
                                             <button
                                                 type="button"

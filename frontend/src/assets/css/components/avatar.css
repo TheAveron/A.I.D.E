@@ -1,0 +1,39 @@
+/* A player's Discord profile picture (components/common/user_avatar.tsx) */
+.user-avatar {
+    flex: none;
+    object-fit: cover;
+    border-radius: 50%;
+    background-color: var(--background-200);
+}
+
+.user-avatar-small {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+/* In the page header, in place of the section's icon */
+.user-avatar-large {
+    width: 4rem;
+    height: 4rem;
+}
+
+@media only screen and (max-width: 720px) {
+    .user-avatar-large {
+        width: 3rem;
+        height: 3rem;
+    }
+}
+
+/* Settings, "Compte Discord": the picture next to the choice */
+.discord-avatar-choice {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.discord-avatar-help {
+    margin: 0.25rem 0 0;
+    font-size: 0.9rem;
+    color: var(--text-700);
+}

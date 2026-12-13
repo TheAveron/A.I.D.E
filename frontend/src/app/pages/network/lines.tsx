@@ -25,7 +25,7 @@ export default function LinesPage() {
             />
             <div className="snippet-container">
                 <div className="table-container">
-                    <table>
+                    <table className="card-table">
                         <thead>
                             <tr>
                                 <th>Ligne</th>
@@ -59,7 +59,7 @@ export default function LinesPage() {
                                             ?.station;
                                     return (
                                         <tr key={line.code}>
-                                            <td>
+                                            <td data-label="Ligne">
                                                 <Link to={`/line/${line.code}`}>
                                                     <LineSwatch
                                                         code={line.code}
@@ -67,15 +67,21 @@ export default function LinesPage() {
                                                     />
                                                 </Link>
                                             </td>
-                                            <td>{line.name ?? "-"}</td>
-                                            <td>{first?.name ?? "-"}</td>
-                                            <td>
+                                            <td data-label="Nom">
+                                                {line.name ?? "-"}
+                                            </td>
+                                            <td data-label="De">
+                                                {first?.name ?? "-"}
+                                            </td>
+                                            <td data-label="À">
                                                 {line.stops.length > 1
                                                     ? last?.name
                                                     : "-"}
                                             </td>
-                                            <td>{line.stops.length}</td>
-                                            <td>
+                                            <td data-label="Gares">
+                                                {line.stops.length}
+                                            </td>
+                                            <td data-label="État">
                                                 <LineStatusBadge
                                                     status={lineStatus(
                                                         notices,

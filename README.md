@@ -277,6 +277,7 @@ Suivez l'[installation](#installation) du backend (le frontend n'est pas nécess
 | `AIDE_CADDY` | `1` : `scripts\start.bat` lance Caddy (HTTPS) devant le backend. Absent : HTTP simple sur le port 80 |
 | `SCHEMATICS_DIR` | Dossier des schematics envoyés par les joueurs. Par défaut `backend/uploads/schematics` ; de préférence hors du dépôt |
 | `PREVIEWS_DIR` | Dossier des images d'aperçu des liens de la carte partagés sur Discord. Par défaut `backend/uploads/previews` |
+| `AVATARS_DIR` | Dossier des photos de profil Discord des comptes liés, téléchargées par le site (un cache, qu'on peut vider). Par défaut `backend/uploads/avatars` |
 | `PREVIEWS_MAX_MB`, `PREVIEWS_PER_HOUR` | Plafonds de ces images : place sur le disque (1024 Mo par défaut) et nouvelles images par heure pour tout le site (120 par défaut). Au-delà, les liens restent sans image |
 | `AIDE_BACKUP_DIR` | Dossier des [sauvegardes automatiques](#sauvegardes-automatiques) |
 | `AIDE_SITE_URL` | Adresse publique du site (liens, connexion Discord). Par défaut `https://cubecrusader.serveminecraft.net` : en HTTP simple, mettez `http://cubecrusader.serveminecraft.net` |

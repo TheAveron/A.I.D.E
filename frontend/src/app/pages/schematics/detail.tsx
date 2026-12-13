@@ -187,7 +187,7 @@ export default function SchematicPage() {
             <div className="snippet-container">
                 <h2>Versions</h2>
                 <div className="table-container">
-                    <table>
+                    <table className="card-table">
                         <thead>
                             <tr>
                                 <th>Version</th>
@@ -202,13 +202,15 @@ export default function SchematicPage() {
                         <tbody>
                             {schematic.versions.map((v) => (
                                 <tr key={v.number}>
-                                    <td>v{v.number}</td>
-                                    <td>{formatDateTime(v.uploaded_at)}</td>
-                                    <td>
+                                    <td data-label="Version">v{v.number}</td>
+                                    <td data-label="Date">
+                                        {formatDateTime(v.uploaded_at)}
+                                    </td>
+                                    <td data-label="Par">
                                         {v.uploaded_by_name ?? "-"}
                                         {v.uploaded_by_discord_only && " (Discord)"}
                                     </td>
-                                    <td>
+                                    <td data-label="Taille">
                                         {formatSize(v)}
                                         <br />
                                         <small>
@@ -216,8 +218,10 @@ export default function SchematicPage() {
                                             {formatBytes(v.size_bytes)}
                                         </small>
                                     </td>
-                                    <td>{v.comment ?? ""}</td>
-                                    <td>
+                                    <td className="card-wide" data-label="Note">
+                                        {v.comment ?? ""}
+                                    </td>
+                                    <td data-label="Normes">
                                         {schematic.can_review ? (
                                             <label>
                                                 <input
@@ -238,7 +242,7 @@ export default function SchematicPage() {
                                             ""
                                         )}
                                     </td>
-                                    <td>
+                                    <td className="card-actions">
                                         <button
                                             type="button"
                                             className="button"

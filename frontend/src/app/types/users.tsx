@@ -20,6 +20,9 @@ export interface UserType extends UserBase {
     // Declared by the player, never checked against the game
     mc_username?: string | null;
     bio?: string | null;
+    // The Discord profile picture, served by the site; null without one (only
+    // on /users/me and a player's own page)
+    avatar_url?: string | null;
     // False for an account created with Discord, until a password is set
     // (only on /users/me)
     has_password?: boolean;

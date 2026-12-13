@@ -15,7 +15,7 @@ from ..database import Line, LineNotice, User
 from ..database.clock import utcnow
 from ..misc import LineStatus
 from ..schemas import LineNoticeCreate, LineNoticeOut, LineNoticeUpdate
-from . import discord
+from . import discord, follow
 
 HISTORY_LIMIT = 50
 
@@ -108,7 +108,9 @@ def create_notice(
         author_user_id=user.user_id,
     )
     db.add(notice)
+    db.flush()
     discord.line_notice_published(db, line, notice, user)
+    follow.notice_published(db, line, notice, user)
     db.commit()
     db.refresh(notice)
     return notice
@@ -141,6 +143,7 @@ def close_notice(db: Session, user: User, notice: LineNotice) -> LineNotice:
     notice.closed_at = utcnow()
     notice.closed_by_user_id = user.user_id
     discord.line_notice_closed(db, notice.line, notice, user)
+    follow.notice_closed(db, notice.line, notice, user)
     db.commit()
     db.refresh(notice)
     return notice

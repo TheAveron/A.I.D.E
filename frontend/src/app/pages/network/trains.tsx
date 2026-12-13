@@ -115,7 +115,7 @@ export default function TrainsPage() {
                 />
 
                 <div className="table-container">
-                    <table>
+                    <table className="card-table">
                         <thead>
                             <tr>
                                 <th>Nom</th>
@@ -142,6 +142,7 @@ export default function TrainsPage() {
                                 pageItems.map((train) => (
                                     <tr key={train.train_id}>
                                         <td
+                                            data-label="Nom"
                                             className={
                                                 train.retired_at
                                                     ? "train-retired"
@@ -154,16 +155,18 @@ export default function TrainsPage() {
                                                 {train.display_name}
                                             </Link>
                                         </td>
-                                        <td>
+                                        <td data-label="Service">
                                             {train.service
                                                 ? SERVICE_NAMES[train.service]
                                                 : "Entretien"}
                                         </td>
-                                        <td>{train.legacy_id ?? "-"}</td>
-                                        <td>
+                                        <td data-label="Ancien nom">
+                                            {train.legacy_id ?? "-"}
+                                        </td>
+                                        <td data-label="Propriétaire">
                                             <TrainOwner train={train} />
                                         </td>
-                                        <td>
+                                        <td data-label="État">
                                             {train.retired_at
                                                 ? "Retiré"
                                                 : "En service"}
