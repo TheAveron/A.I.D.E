@@ -283,6 +283,45 @@ def map_position(entry: AddressCode) -> Optional[tuple[str, int, int]]:
     return dimension, round((min(xs) + max(xs)) / 2), round((min(zs) + max(zs)) / 2)
 
 
+# ---- delivery addresses (market) ----
+
+
+def codes_of(
+    db: Session, user_id: Optional[int] = None, faction_id: Optional[int] = None
+) -> list[AddressCode]:
+    """The codes in use held by a player (their own territories and projects)
+    or by a faction (its places, or the faction itself)."""
+    if user_id is None and faction_id is None:
+        return []
+    return [
+        entry
+        for entry in list_codes(db)
+        if (user_id is not None and entry.owner_user_id == user_id)
+        or (faction_id is not None and entry.owner_faction_id == faction_id)
+    ]
+
+
+def check_delivery_address(
+    db: Session,
+    address: Optional[str],
+    user_id: Optional[int] = None,
+    faction_id: Optional[int] = None,
+) -> Optional[str]:
+    """`address` ("06" or "06-gare", already checked for its shape) if its
+    code belongs to the player or the faction receiving the goods."""
+    if address is None:
+        return None
+    code = code_of_address(address)
+    if code is None or code not in {
+        entry.code for entry in codes_of(db, user_id, faction_id)
+    }:
+        raise _error(
+            status.HTTP_400_BAD_REQUEST,
+            "The delivery address must use one of the receiver's address codes",
+        )
+    return address
+
+
 # ---- requests ----
 
 
