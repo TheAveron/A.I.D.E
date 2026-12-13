@@ -69,6 +69,7 @@ export const NAV_SECTIONS: NavSection[] = [
                 label: "Normes ferroviaires",
                 public: true,
             },
+            { to: "/nouveautes", label: "Nouveautés", public: true },
             { to: "/archives", label: "Archives", public: true },
         ],
     },
