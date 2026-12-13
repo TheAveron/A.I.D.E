@@ -102,7 +102,13 @@ export default function LinePage() {
                                 title={`Modifier la ligne ${line.code}`}
                                 buttonClassName="button button-quiet"
                             >
-                                <LineEditor line={line} onChanged={refresh} />
+                                {(close) => (
+                                    <LineEditor
+                                        line={line}
+                                        onChanged={refresh}
+                                        onClose={close}
+                                    />
+                                )}
                             </FormDialog>
                             <FormDialog
                                 label="Quais"

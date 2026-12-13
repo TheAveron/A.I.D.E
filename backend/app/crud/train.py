@@ -144,8 +144,33 @@ def update_line(db: Session, user: User, line: Line, data: LineUpdate) -> Line:
             )
         if changes["owner_faction_id"] is not None:
             _owner_faction(db, changes["owner_faction_id"], line.owner_faction_id)
+    if changes.get("code") in (None, line.code):
+        changes.pop("code", None)
+    elif line.code == MAINTENANCE_LINE:
+        raise _error(
+            status.HTTP_409_CONFLICT, "The maintenance line keeps its letter Z"
+        )
+    running = (
+        db.query(Train)
+        .filter(Train.line_id == line.line_id, Train.retired_at.is_(None))
+        .order_by(Train.number)
+        .all()
+        if "code" in changes
+        else []
+    )
+    old_names = [train.display_name for train in running]
     for field, value in changes.items():
         setattr(line, field, value)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise _error(
+            status.HTTP_409_CONFLICT, f"The line {changes['code']} already exists"
+        )
+    # The trains are renamed with their line: their history says so
+    for train, old_name in zip(running, old_names):
+        _record(db, train, TrainAction.UPDATED, user, old_name, train.display_name)
     db.commit()
     db.refresh(line)
     return line

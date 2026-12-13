@@ -3,7 +3,7 @@
 import pytest
 
 from app.crud import train as crud_train
-from app.database import Faction, Line, Role, Train
+from app.database import AuditLog, Faction, Line, Role, Train
 
 
 def _names(env, **params):
@@ -230,6 +230,52 @@ def test_a_station_on_a_line_cannot_be_deleted(tenv):
     assert (
         tenv.client.delete(f"/stations/{a}", headers=tenv.h("alice")).status_code == 204
     )
+
+
+def test_changing_the_letter_of_a_line(tenv):
+    tenv.line("A", who="mina")
+    tenv.line("B")
+    first = tenv.train(line="A", service="O", common_name="Aurore").json()
+    second = tenv.train(line="A", service="E").json()
+    retired = tenv.train(line="A", service="F").json()
+    r = tenv.client.delete(f"/trains/{retired['train_id']}", headers=tenv.h("newbie"))
+    assert r.status_code == 204
+
+    def rename(old, new, who="mina"):
+        return tenv.client.put(f"/lines/{old}", json={"code": new}, headers=tenv.h(who))
+
+    assert rename("A", "C", who="rory").status_code == 403
+    assert rename("A", "B").status_code == 409  # taken
+    assert rename("A", "Z").status_code == 422  # maintenance
+    assert rename("A", "AA").status_code == 422
+    r = rename("A", "c")
+    assert r.status_code == 200, r.text
+    assert r.json()["code"] == "C"
+    assert tenv.client.get("/lines/A").status_code == 404
+    assert _names(tenv, line="C") == ["C-O01 Aurore", "C-E02"]
+    hist = tenv.client.get(f"/trains/{first['train_id']}/history").json()
+    assert [(h["action"], h["old_name"], h["new_name"]) for h in hist] == [
+        ("CREATED", None, "A-O01 Aurore"),
+        ("UPDATED", "A-O01 Aurore", "C-O01 Aurore"),
+    ]
+    # A retired train only keeps the name it had when it left
+    hist = tenv.client.get(f"/trains/{retired['train_id']}/history").json()
+    assert [h["action"] for h in hist] == ["CREATED", "RETIRED"]
+    # The same letter again changes nothing
+    assert rename("C", "C").status_code == 200
+    assert len(tenv.client.get(f"/trains/{second['train_id']}/history").json()) == 2
+    # A train admin acting on a faction's line leaves a trace
+    assert rename("C", "D", who="rails").status_code == 200
+    s = tenv.Session()
+    details = [a.detail for a in s.query(AuditLog).filter_by(action="line_changed")]
+    s.close()
+    assert details == ["C -> D"]
+
+
+def test_the_maintenance_line_keeps_its_letter(tenv):
+    tenv.train(who="rails", line="Z")
+    r = tenv.client.put("/lines/Z", json={"code": "Y"}, headers=tenv.h("rails"))
+    assert r.status_code == 409
 
 
 def test_deleting_a_line(tenv):
