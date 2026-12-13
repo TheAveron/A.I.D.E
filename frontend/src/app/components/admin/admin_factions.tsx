@@ -111,7 +111,7 @@ export default function AdminFactions() {
             />
             {message && <p role="status">{message}</p>}
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Faction</th>
@@ -138,7 +138,7 @@ export default function AdminFactions() {
                             factions.map((f) => (
                                 <Fragment key={f.faction_id}>
                                     <tr>
-                                        <td>
+                                        <td data-label="Faction">
                                             <Link
                                                 to={`/faction/${f.faction_id}`}
                                                 className="faction-name-with-emblem"
@@ -151,20 +151,22 @@ export default function AdminFactions() {
                                                 {f.name}
                                             </Link>
                                         </td>
-                                        <td>{f.member_count}</td>
-                                        <td>
+                                        <td data-label="Membres">
+                                            {f.member_count}
+                                        </td>
+                                        <td data-label="Adhésion">
                                             {f.requires_approval
                                                 ? "Sur demande"
                                                 : "Libre"}
                                         </td>
-                                        <td>
+                                        <td data-label="État">
                                             {f.deleted_at
                                                 ? `Archivée le ${formatDate(f.deleted_at)}`
                                                 : f.is_approved
                                                   ? "Approuvée"
                                                   : "En attente"}
                                         </td>
-                                        <td>
+                                        <td className="card-actions">
                                             <button
                                                 type="button"
                                                 className="button button-quiet"
