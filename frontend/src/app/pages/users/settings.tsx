@@ -2,6 +2,7 @@ import PageHeader from "../../components/common/page_header";
 import { LeaveFactionButton } from "../../components/factions/leavefaction";
 import ChangePassword from "../../components/users/change_password";
 import DiscordAccount from "../../components/users/discord_account";
+import FollowsPanel from "../../components/users/follows_panel";
 import LogoutAll from "../../components/users/logout_all";
 import NotificationSettingsPanel from "../../components/users/notification_settings";
 import PreferencesPanel from "../../components/users/preferences_panel";
@@ -36,8 +37,8 @@ export default function SettingsPage() {
                 title="Paramètres"
                 description="Votre profil public, vos préférences et la sécurité du compte."
             />
-            {/* Two columns: the account on the left, the long list of
-                notifications on the right (one column on a phone) */}
+            {/* Two columns: the account on the left, what is followed and the
+                long list of notifications on the right (one column on a phone) */}
             <div className="settings-column">
                 <ProfileEditor user={user} onSaved={refresh} />
                 <PreferencesPanel />
@@ -48,6 +49,7 @@ export default function SettingsPage() {
                 <LeaveFactionButton />
             </div>
             <div className="settings-column">
+                <FollowsPanel />
                 <NotificationSettingsPanel />
             </div>
         </div>

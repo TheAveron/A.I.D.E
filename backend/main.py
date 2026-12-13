@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api import (address_codes, admin, admin_market, announcements, auth,
                      bot_internal, currencies, dashboard, discord,
-                     discord_auth, documentation, events, faction,
+                     discord_auth, documentation, events, faction, follows,
                      global_roles, health, join_requests, line_notices, lines,
                      map_overlay, network, notifications, offer, offer_history,
                      offer_watches, preferences, previews, role, schematics,
@@ -240,6 +240,7 @@ app.include_router(events.router)
 app.include_router(dashboard.router)
 app.include_router(search.router)
 app.include_router(offer_watches.router)
+app.include_router(follows.router)
 app.include_router(stats.router)
 app.include_router(notifications.router)
 app.include_router(preferences.router)
