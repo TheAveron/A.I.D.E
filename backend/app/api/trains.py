@@ -86,6 +86,30 @@ def update_train(
     return updated
 
 
+@router.post("/{train_id}/restore", response_model=TrainOut)
+def restore_train(
+    train_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Put a retired train back in service (its old number if still free)."""
+    train = crud.get_train(db, train_id)
+    crud.check_can_manage_train(current_user, train)
+    override = crud.is_train_override(current_user, train)
+    restored = crud.restore_train(db, current_user, train)
+    if override:
+        audit.record(
+            db,
+            current_user,
+            audit.AuditAction.TRAIN_RESTORED,
+            "train",
+            restored.train_id,
+            restored.display_name,
+        )
+        db.commit()
+    return restored
+
+
 @router.delete("/{train_id}", status_code=status.HTTP_204_NO_CONTENT)
 def retire_train(
     train_id: int,

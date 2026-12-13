@@ -4,6 +4,7 @@ import { useTrain, useTrainHistory } from "../../hooks/network/trains";
 import { useTrainRights } from "../../hooks/network/trainrights";
 import TrainBoard from "../../components/network/train_board";
 import TrainEditor from "../../components/network/train_editor";
+import TrainRestore from "../../components/network/train_restore";
 import TrainOwner from "../../components/network/train_owner";
 import Username from "../../components/users/username";
 import { formatDate, formatDateTime } from "../../utils/dates";
@@ -13,6 +14,7 @@ const ACTIONS = {
     CREATED: "Enregistré",
     UPDATED: "Modifié",
     RETIRED: "Retiré",
+    RESTORED: "Remis en service",
 } as const;
 
 /** One train: its name, owner, history, and (for those who may) its editor. */
@@ -113,6 +115,9 @@ export default function TrainPage() {
                     isTrainAdmin={rights.isTrainAdmin}
                     onChanged={changed}
                 />
+            )}
+            {rights.user && train.retired_at && rights.canManage(train) && (
+                <TrainRestore train={train} onChanged={changed} />
             )}
         </div>
     );
