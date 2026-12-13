@@ -1,6 +1,7 @@
-import { useParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 
 import FactionAnnouncements from "../../components/announcements/faction_announcements";
+import LoginHint from "../../components/common/login_hint";
 import PageTabs from "../../components/common/page_tabs";
 import CurrencyInfo from "../../components/currencies/currency_info";
 import FactionActivity from "../../components/factions/faction_activity";
@@ -18,16 +19,21 @@ import { useFaction } from "../../hooks/factions/faction";
 import { useRoles } from "../../hooks/factions/factionroles";
 import { useRole } from "../../hooks/factions/role";
 import { useMe } from "../../hooks/users/me";
+import { useAuth } from "../../utils/authcontext";
 import { usePageTitle } from "../../utils/pagetitle";
 
 // The parts of the page, by address segment ("" is the overview)
+// (`public`: shown to visitors, whose page leaves out the members' parts)
 const TABS = [
-    { slug: "", label: "Aperçu" },
-    { slug: "membres", label: "Membres" },
-    { slug: "monnaie", label: "Monnaie" },
-    { slug: "marche", label: "Marché" },
-    { slug: "documents", label: "Documents" },
+    { slug: "", label: "Aperçu", public: true },
+    { slug: "membres", label: "Membres", public: false },
+    { slug: "monnaie", label: "Monnaie", public: false },
+    { slug: "marche", label: "Marché", public: false },
+    { slug: "documents", label: "Documents", public: true },
 ] as const;
+
+const MEMBERS_PARTS =
+    "pour voir les membres, la monnaie, le marché et l'activité de la faction.";
 
 type TabSlug = (typeof TABS)[number]["slug"];
 
@@ -40,6 +46,8 @@ export default function FactionDashboard() {
     const slug = tabParam ?? "";
     const tab: TabSlug = isTab(slug) ? slug : "";
 
+    const { token } = useAuth();
+    const loggedIn = !!token;
     const { faction, loading, error, refresh } = useFaction(factionid ?? null);
     usePageTitle(faction?.name);
     const { user } = useMe();
@@ -92,7 +100,7 @@ export default function FactionDashboard() {
             <PageTabs
                 label="Parties de la faction"
                 current={tab ? `${base}/${tab}` : base}
-                tabs={TABS.map((t) => ({
+                tabs={TABS.filter((t) => loggedIn || t.public).map((t) => ({
                     to: t.slug ? `${base}/${t.slug}` : base,
                     label: t.label,
                 }))}
@@ -101,12 +109,24 @@ export default function FactionDashboard() {
             {tab === "" && (
                 <>
                     <FactionInfo faction={faction} onChanged={refresh} />
-                    <FactionAnnouncements factionId={factionid} />
-                    <FactionActivity factionId={factionid} />
+                    {loggedIn ? (
+                        <>
+                            <FactionAnnouncements factionId={factionid} />
+                            <FactionActivity factionId={factionid} />
+                        </>
+                    ) : (
+                        <LoginHint>{MEMBERS_PARTS}</LoginHint>
+                    )}
                 </>
             )}
 
-            {tab === "membres" && (
+            {/* A visitor following a link to a members' part: the overview
+                says what logging in shows */}
+            {!loggedIn && !TABS.find((t) => t.slug === tab)?.public && (
+                <Navigate to={base} replace />
+            )}
+
+            {loggedIn && tab === "membres" && (
                 <>
                     <UsersTable />
                     {canHandleRequests && (
@@ -116,9 +136,9 @@ export default function FactionDashboard() {
                 </>
             )}
 
-            {tab === "monnaie" && <CurrencyInfo />}
+            {loggedIn && tab === "monnaie" && <CurrencyInfo />}
 
-            {tab === "marche" && (
+            {loggedIn && tab === "marche" && (
                 <>
                     <OfferList
                         factionId={factionid}

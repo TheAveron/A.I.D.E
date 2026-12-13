@@ -11,6 +11,7 @@ export function useStations(search = "", dimension = "") {
     const { data, loading, error, refresh } = useApiGet<StationType[]>(
         `/stations?${params.toString()}`,
         "Erreur lors du chargement des gares",
+        { public: true },
     );
     return { stations: data ?? [], loading, error, refresh };
 }
@@ -19,6 +20,7 @@ export function useStation(stationId: string | undefined) {
     const { data, loading, error, refresh } = useApiGet<StationType>(
         stationId ? `/stations/${stationId}` : null,
         "Erreur lors du chargement de la gare",
+        { public: true },
     );
     return { station: data, loading, error, refresh };
 }

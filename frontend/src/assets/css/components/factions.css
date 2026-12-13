@@ -103,6 +103,12 @@
     grid-column: 2 / span 2;
 }
 
+/* A visitor: what logging in shows, under "À propos" */
+.information-container.faction-tab-apercu > .login-hint {
+    grid-column: 1 / -1;
+    text-align: center;
+}
+
 .information-container.faction-tab-apercu > .activity-container,
 .information-container.faction-tab-membres > .roles-container {
     grid-column: 1 / -1;

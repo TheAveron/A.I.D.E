@@ -28,7 +28,12 @@ export const NAV_SECTIONS: NavSection[] = [
         id: "economie",
         label: "Économie",
         items: [
-            { to: "/factions", label: "Factions", match: ["/faction/"] },
+            {
+                to: "/factions",
+                label: "Factions",
+                match: ["/faction/"],
+                public: true,
+            },
             { to: "/offers", label: "Marché" },
             { to: "/transactions", label: "Transactions" },
         ],
@@ -38,8 +43,18 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Réseau ferré",
         items: [
             { to: "/network", label: "Plan du réseau", public: true },
-            { to: "/lines", label: "Lignes", match: ["/line/"] },
-            { to: "/stations", label: "Gares", match: ["/station/"] },
+            {
+                to: "/lines",
+                label: "Lignes",
+                match: ["/line/"],
+                public: true,
+            },
+            {
+                to: "/stations",
+                label: "Gares",
+                match: ["/station/"],
+                public: true,
+            },
             { to: "/trains", label: "Trains", match: ["/train/"] },
         ],
     },
@@ -92,7 +107,10 @@ export function findActive(pathname: string): {
     section: NavSection | null;
     item: NavItem | null;
 } {
-    let best = { section: null as NavSection | null, item: null as NavItem | null };
+    let best = {
+        section: null as NavSection | null,
+        item: null as NavItem | null,
+    };
     let bestLength = -1;
     for (const section of NAV_SECTIONS) {
         for (const item of section.items) {
@@ -109,6 +127,9 @@ export function findActive(pathname: string): {
 }
 
 /** The items of a section that the visitor may open. */
-export function visibleItems(section: NavSection, loggedIn: boolean): NavItem[] {
+export function visibleItems(
+    section: NavSection,
+    loggedIn: boolean,
+): NavItem[] {
     return loggedIn ? section.items : section.items.filter((i) => i.public);
 }

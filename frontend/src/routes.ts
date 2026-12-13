@@ -18,7 +18,6 @@ const aideRoutes = [
 
     layout("./app/utils/requireauth.tsx", [
         route("contribuer", "./app/pages/contribution.tsx"),
-        route("factions", "./app/pages/factions/factions.tsx"),
         route("profile", "./app/pages/users/profile.tsx"),
         route("parametres", "./app/pages/users/settings.tsx"),
         route("offers", "./app/pages/offers/offers.tsx"),
@@ -27,10 +26,6 @@ const aideRoutes = [
         route("trains", "./app/pages/network/trains.tsx"),
         route("trains/new", "./app/pages/network/train_new.tsx"),
         route("train/:trainid", "./app/pages/network/train_page.tsx"),
-        route("lines", "./app/pages/network/lines.tsx"),
-        route("line/:code", "./app/pages/network/line_page.tsx"),
-        route("stations", "./app/pages/network/stations.tsx"),
-        route("station/:stationid", "./app/pages/network/station_page.tsx"),
         route("schematiques", "./app/pages/schematics/gallery.tsx"),
         route("schematiques/nouveau", "./app/pages/schematics/new.tsx"),
         route(
@@ -39,10 +34,6 @@ const aideRoutes = [
         ),
         route("admin", "./app/pages/admin/admin.tsx"),
 
-        route(
-            "faction/:factionid/:tab?",
-            "./app/pages/factions/faction_page.tsx",
-        ),
         route(
             "faction/:factionid/documents/new",
             "./app/pages/factions/document_editor.tsx",
@@ -78,6 +69,15 @@ const aideRoutes = [
             route(":page", "./app/pages/archives/maps/mappage.tsx"),
         ]),
     ]),
+
+    // Lines, stations and factions are public (issue 201): a visitor reads
+    // them, the actions and the members' parts ask for a login
+    route("factions", "./app/pages/factions/factions.tsx"),
+    route("faction/:factionid/:tab?", "./app/pages/factions/faction_page.tsx"),
+    route("lines", "./app/pages/network/lines.tsx"),
+    route("line/:code", "./app/pages/network/line_page.tsx"),
+    route("stations", "./app/pages/network/stations.tsx"),
+    route("station/:stationid", "./app/pages/network/station_page.tsx"),
 
     // The factions' documents are public, like the API that serves them
     route(

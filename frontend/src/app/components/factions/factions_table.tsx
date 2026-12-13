@@ -10,8 +10,9 @@ import FactionEmblem from "./faction_emblem";
 type Props = {
     factions: FactionType[];
     memberCounts: Record<string, number>;
-    // The name of each faction's currency (null: still loading)
-    currencyByFaction: Record<number, string> | null;
+    // The name of each faction's currency (null: still loading, undefined:
+    // not shown, for visitors)
+    currencyByFaction: Record<number, string> | null | undefined;
     // The viewer's faction, left when joining another (null: none to leave)
     currentFactionName: string | null;
     // Called once the user has joined a faction
@@ -43,9 +44,11 @@ export default function FactionTable({
     const { user, refresh: refreshMe } = useMe();
     const { role } = useRole(user?.role_id ?? null);
 
-    // A leader can't leave their faction (hand it over first): nothing to join
-    const showActions = !isLeaderRole(role);
-    const columns = showActions ? 6 : 5;
+    // A leader can't leave their faction (hand it over first): nothing to
+    // join; a visitor has to log in first
+    const showActions = !!user && !isLeaderRole(role);
+    const showCurrency = currencyByFaction !== undefined;
+    const columns = 4 + (showActions ? 1 : 0) + (showCurrency ? 1 : 0);
 
     return (
         <div className="table-container">
@@ -55,7 +58,7 @@ export default function FactionTable({
                         <th>Nom</th>
                         <th>Description</th>
                         <th>Nombre de membres</th>
-                        <th>Monnaie</th>
+                        {showCurrency && <th>Monnaie</th>}
                         <th>Statut</th>
                         {showActions && <th>Action</th>}
                     </tr>
@@ -106,13 +109,15 @@ export default function FactionTable({
                                     <td>
                                         {memberCounts[faction.faction_id] ?? 0}
                                     </td>
-                                    <td>
-                                        {currencyByFaction === null
-                                            ? "Chargement..."
-                                            : (currencyByFaction[
-                                                  faction.faction_id
-                                              ] ?? "Pas de monnaie")}
-                                    </td>
+                                    {currencyByFaction !== undefined && (
+                                        <td>
+                                            {currencyByFaction === null
+                                                ? "Chargement..."
+                                                : (currencyByFaction[
+                                                      faction.faction_id
+                                                  ] ?? "Pas de monnaie")}
+                                        </td>
+                                    )}
                                     <td>
                                         <div
                                             className={`status ${
