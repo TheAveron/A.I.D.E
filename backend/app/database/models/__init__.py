@@ -14,6 +14,7 @@ from .faction import Faction, FactionEmblem
 from .faction_document import FactionDocument, FactionDocumentVersion
 from .faction_event import FactionEvent
 from .faction_role import Role
+from .follow import Follow
 from .global_role import GlobalRole, GlobalRoleName
 from .join_request import JoinRequest
 from .line_notice import LineNotice
