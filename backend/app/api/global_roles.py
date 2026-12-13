@@ -3,14 +3,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from ..core import require_global_role
+from ..core.permissions import Capability, require
 from ..crud import audit
 from ..database import GlobalRole, GlobalRoleName, User, get_db
 from ..schemas import GlobalRoleOut
 
 router = APIRouter(prefix="/global-roles", tags=["Global roles"])
 
-_admin_only = require_global_role(GlobalRoleName.ADMIN.value)
+_admin_only = require(Capability.MANAGE_ROLES)
 
 
 def _out(grant: GlobalRole, username: str) -> GlobalRoleOut:

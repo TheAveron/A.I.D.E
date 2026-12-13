@@ -6,13 +6,8 @@ import TransactionsTable from "../transactions/transaction_table";
 import Profile from "./profile";
 import UserCreations from "./user_creations";
 import type { UserType } from "../../types/users";
+import { GLOBAL_ROLES, GLOBAL_ROLE_LABELS } from "../../utils/permissions";
 
-const STAFF_ROLES: [string, string][] = [
-    ["admin", "Administrateur"],
-    ["train_admin", "Admin trains"],
-    ["money_admin", "Admin monnaies"],
-    ["discord_admin", "Admin Discord"],
-];
 
 /**
  * A player's page, the same for everyone: who they are, what they built,
@@ -26,11 +21,11 @@ export default function PlayerProfile({
     user: UserType;
     own: boolean;
 }) {
-    const staff = STAFF_ROLES.filter(
-        ([role]) =>
+    const staff = GLOBAL_ROLES.filter(
+        (role) =>
             (role === "admin" && user.is_admin) ||
             user.global_roles?.includes(role),
-    ).map(([, label]) => label);
+    ).map((role) => GLOBAL_ROLE_LABELS[role]);
 
     return (
         <div className="information-container player-page">

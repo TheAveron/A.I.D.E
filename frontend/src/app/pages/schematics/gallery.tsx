@@ -10,6 +10,7 @@ import { formatSize } from "../../utils/schematics";
 import type { SchematicSummaryType } from "../../types/schematics";
 import PageHeader from "../../components/common/page_header";
 import { useMe } from "../../hooks/users/me";
+import { can } from "../../utils/permissions";
 
 /** The schematics gallery. Filters live in the URL, so a view can be shared. */
 export default function SchematicsGallery() {
@@ -18,7 +19,7 @@ export default function SchematicsGallery() {
     const selected = params.getAll("tag");
     const compliantOnly = params.get("conforme") === "1";
     const { user } = useMe();
-    const isAdmin = !!user?.is_admin;
+    const isAdmin = can(user, "moderate_schematics");
     const hidden = isAdmin && params.get("masques") === "1";
 
     const { schematics, loading, error } = useSchematics({

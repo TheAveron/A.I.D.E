@@ -12,6 +12,7 @@ import AdminTransactions from "../../components/admin/admin_transactions";
 import AdminUsers from "../../components/admin/admin_users";
 import PageHeader from "../../components/common/page_header";
 import ServerAnnouncements from "../../components/announcements/server_announcements";
+import { GLOBAL_ROLE_LABELS, can, isStaff } from "../../utils/permissions";
 
 type Tab =
     | "apercu"
@@ -25,16 +26,9 @@ type Tab =
     | "discord"
     | "journal";
 
-const ROLE_LABELS: Record<string, string> = {
-    admin: "Admin",
-    train_admin: "Admin trains",
-    money_admin: "Admin monnaies",
-    discord_admin: "Admin Discord",
-};
-
 const ADMIN_SECTION = { id: "admin", label: "Administration" };
 
-/** The administration panel; the tabs shown depend on the server-wide roles. */
+/** The administration panel; the tabs shown depend on the capabilities. */
 export default function AdminPage() {
     const { user, loading, error } = useMe();
     const [params, setParams] = useSearchParams();
@@ -44,12 +38,18 @@ export default function AdminPage() {
     if (loading || !user) return <p>Chargement...</p>;
 
     const roles = user.global_roles ?? [];
-    const isAdmin = roles.includes("admin");
-    const isTrainAdmin = roles.includes("train_admin");
-    const isMoneyAdmin = roles.includes("money_admin");
-    const isDiscordAdmin = roles.includes("discord_admin");
+    const accounts = can(user, "manage_accounts");
+    const factions = can(user, "approve_factions");
+    const market = can(user, "moderate_market");
+    const currencies = can(user, "manage_currencies") || market;
+    const network = can(user, "manage_network");
+    // The network tab also tells whoever hands out roles who runs it
+    const networkTab = network || can(user, "manage_roles");
+    const announcements = can(user, "manage_announcements");
+    const addressCodes = can(user, "manage_address_codes");
+    const discord = can(user, "manage_discord");
 
-    if (!isAdmin && !isTrainAdmin && !isMoneyAdmin && !isDiscordAdmin) {
+    if (!isStaff(user)) {
         return (
             <div className="information-container">
                 <PageHeader
@@ -63,25 +63,22 @@ export default function AdminPage() {
 
     const tabs: [Tab, string][] = [
         ["apercu", "Aperçu"],
-        ...(isAdmin
+        ...(accounts ? ([["comptes", "Comptes"]] as [Tab, string][]) : []),
+        ...(factions ? ([["factions", "Factions"]] as [Tab, string][]) : []),
+        ...(market
             ? ([
-                  ["comptes", "Comptes"],
-                  ["factions", "Factions"],
                   ["offres", "Offres"],
                   ["transactions", "Transactions"],
               ] as [Tab, string][])
             : []),
-        ...(isAdmin || isMoneyAdmin
-            ? ([["monnaies", "Monnaies"]] as [Tab, string][])
-            : []),
-        ...(isAdmin || isTrainAdmin
+        ...(currencies ? ([["monnaies", "Monnaies"]] as [Tab, string][]) : []),
+        ...(networkTab
             ? ([["trains", "Réseau ferré"]] as [Tab, string][])
             : []),
-        ...(isAdmin ? ([["annonces", "Annonces"]] as [Tab, string][]) : []),
-        // Not for every admin: the role is handed out like the others
-        ...(isDiscordAdmin
-            ? ([["discord", "Discord"]] as [Tab, string][])
+        ...(announcements
+            ? ([["annonces", "Annonces"]] as [Tab, string][])
             : []),
+        ...(discord ? ([["discord", "Discord"]] as [Tab, string][]) : []),
         ["journal", "Journal"],
     ];
     const requested = params.get("onglet");
@@ -121,7 +118,7 @@ export default function AdminPage() {
                 description={
                     <>
                         Connecté en tant que{" "}
-                        {roles.map((r) => ROLE_LABELS[r] ?? r).join(", ")}.
+                        {roles.map((r) => GLOBAL_ROLE_LABELS[r] ?? r).join(", ")}.
                         Les actions sur ce qui appartient à d&apos;autres
                         joueurs sont inscrites au journal.
                     </>
@@ -161,24 +158,24 @@ export default function AdminPage() {
             >
                 {tab === "apercu" && (
                     <AdminOverview
-                        isAdmin={isAdmin}
-                        canTrains={isAdmin || isTrainAdmin}
+                        canAccounts={accounts}
+                        canFactions={factions}
+                        canAddressCodes={addressCodes}
+                        canTrains={networkTab}
                         onOpen={select}
                     />
                 )}
-                {tab === "comptes" && isAdmin && <AdminUsers />}
-                {tab === "factions" && isAdmin && <AdminFactions />}
-                {tab === "offres" && isAdmin && <AdminOffers />}
-                {tab === "transactions" && isAdmin && <AdminTransactions />}
-                {tab === "monnaies" && (isAdmin || isMoneyAdmin) && (
-                    <AdminCurrencies />
-                )}
-                {tab === "trains" && <AdminTrains isTrainAdmin={isTrainAdmin} />}
-                {tab === "annonces" && isAdmin && (
+                {tab === "comptes" && accounts && <AdminUsers />}
+                {tab === "factions" && factions && <AdminFactions />}
+                {tab === "offres" && market && <AdminOffers />}
+                {tab === "transactions" && market && <AdminTransactions />}
+                {tab === "monnaies" && currencies && <AdminCurrencies />}
+                {tab === "trains" && <AdminTrains isTrainAdmin={network} />}
+                {tab === "annonces" && announcements && (
                     <ServerAnnouncements manage />
                 )}
-                {tab === "discord" && isDiscordAdmin && (
-                    <AdminDiscord isAdmin={isAdmin} />
+                {tab === "discord" && discord && (
+                    <AdminDiscord canBotKey={can(user, "manage_bot_key")} />
                 )}
                 {tab === "journal" && <AdminAudit />}
             </div>
@@ -188,11 +185,15 @@ export default function AdminPage() {
 
 /** The first tab: the size of things, and what is waiting for the staff. */
 function AdminOverview({
-    isAdmin,
+    canAccounts,
+    canFactions,
+    canAddressCodes,
     canTrains,
     onOpen,
 }: {
-    isAdmin: boolean;
+    canAccounts: boolean;
+    canFactions: boolean;
+    canAddressCodes: boolean;
     canTrains: boolean;
     onOpen: (tab: Tab) => void;
 }) {
@@ -211,7 +212,7 @@ function AdminOverview({
 
     return (
         <div className="admin-overview">
-            {isAdmin && overview.factions_pending > 0 && (
+            {canFactions && overview.factions_pending > 0 && (
                 <div className="admin-todo" role="status">
                     <p>
                         <strong>
@@ -231,7 +232,7 @@ function AdminOverview({
                     </button>
                 </div>
             )}
-            {isAdmin && overview.address_requests_pending > 0 && (
+            {canAddressCodes && overview.address_requests_pending > 0 && (
                 <div className="admin-todo" role="status">
                     <p>
                         <strong>
@@ -247,9 +248,8 @@ function AdminOverview({
                 </div>
             )}
             {!(
-                isAdmin &&
-                (overview.factions_pending > 0 ||
-                    overview.address_requests_pending > 0)
+                (canFactions && overview.factions_pending > 0) ||
+                (canAddressCodes && overview.address_requests_pending > 0)
             ) && (
                 <p className="admin-all-clear">✓ Rien n&apos;attend votre intervention.</p>
             )}
@@ -267,7 +267,7 @@ function AdminOverview({
             <div className="admin-shortcuts">
                 <h2>Raccourcis</h2>
                 <ul>
-                    {isAdmin && (
+                    {canAccounts && (
                         <li>
                             <button type="button" className="link-button" onClick={() => onOpen("comptes")}>
                                 Gérer les comptes et les rôles
@@ -279,7 +279,7 @@ function AdminOverview({
                             <Link to="/lines">Lignes, gares et trains</Link>
                         </li>
                     )}
-                    {isAdmin && (
+                    {canAddressCodes && (
                         <li>
                             <Link to="/codes-adresse">Registre des codes d&apos;adresse</Link>
                         </li>

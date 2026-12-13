@@ -5,7 +5,8 @@ from fastapi import (APIRouter, Depends, File, HTTPException, Query, Response,
                      UploadFile, status)
 from sqlalchemy.orm import Session
 
-from ..core import get_current_user
+from ..core import get_current_user, permissions
+from ..core.permissions import Capability
 from ..crud import audit
 from ..crud import faction as faction_crud
 from ..crud import faction_emblem as emblem_crud
@@ -14,7 +15,7 @@ from ..crud import faction_role as faction_role_crud
 from ..crud import normalize
 from ..crud.faction_event import FactionEventKind
 from ..crud.notification import members_with_permission, notify, notify_many
-from ..database import FactionEvent, GlobalRole, GlobalRoleName, User, get_db
+from ..database import FactionEvent, User, get_db
 from ..misc import (DEPUTY_ROLE_NAME, LEADER_ROLE_NAME, FactionPermission,
                     check_faction_permission)
 from ..schemas import (FactionApprovalOut, FactionCreate, FactionEventOut,
@@ -92,13 +93,11 @@ def create_faction(
         db, faction.faction_id, FactionEventKind.FACTION_CREATED, actor=user
     )
     # A new faction waits for the staff's approval before it may act on the
-    # economy: the admins hear of it at once.
-    admins = db.query(GlobalRole.user_id).filter(
-        GlobalRole.role == GlobalRoleName.ADMIN.value
-    )
+    # economy: whoever approves factions hears of it at once.
+    approvers = permissions.holders(db, Capability.APPROVE_FACTIONS)
     notify_many(
         db,
-        [user_id for (user_id,) in admins],
+        [user_id for (user_id,) in approvers],
         "faction_pending",
         f"Nouvelle faction à approuver : {faction.name}",
         "/admin?onglet=factions",
@@ -144,7 +143,9 @@ def faction_approval(
     faction = faction_crud.get_faction(db, faction_id)
     if not faction:
         raise HTTPException(status_code=404, detail="Faction not found")
-    if current_user.faction_id != faction_id and not current_user.is_admin:
+    if current_user.faction_id != faction_id and not permissions.can(
+        current_user, Capability.APPROVE_FACTIONS
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only the faction's members can read its approval",
@@ -228,7 +229,7 @@ def update_faction(
     # staff one).
     if (
         "is_approved" in provided_fields or "approval_note" in provided_fields
-    ) and not current_user.is_admin:
+    ) and not permissions.can(current_user, Capability.APPROVE_FACTIONS):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only a server admin can approve or unapprove a faction",
@@ -459,7 +460,10 @@ def delete_faction(
     if faction.name == NO_FACTION_NAME:
         raise HTTPException(status_code=400, detail="This faction can't be deleted")
 
-    if not (_is_leader_of(current_user, faction) or current_user.is_admin):
+    if not (
+        _is_leader_of(current_user, faction)
+        or permissions.can(current_user, Capability.DELETE_FACTIONS)
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only the faction's leader can delete it",
@@ -554,7 +558,7 @@ def delete_emblem(
             current_user, FactionPermission.MANAGE_ROLES, target_faction_id=faction_id
         )
     except HTTPException:
-        if not current_user.is_admin:
+        if not permissions.can(current_user, Capability.MODERATE_PROFILES):
             raise
         audit.record(
             db,

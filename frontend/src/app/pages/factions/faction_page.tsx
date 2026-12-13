@@ -19,6 +19,7 @@ import { useRoles } from "../../hooks/factions/factionroles";
 import { useRole } from "../../hooks/factions/role";
 import { useMe } from "../../hooks/users/me";
 import { usePageTitle } from "../../utils/pagetitle";
+import { can } from "../../utils/permissions";
 
 // The parts of the page, by address segment ("" is the overview)
 const TABS = [
@@ -86,7 +87,7 @@ export default function FactionDashboard() {
             {/* Members (and admins) read what waits for the approval */}
             {!faction.is_approved &&
                 !faction.deleted_at &&
-                (user?.faction_id === id || user?.is_admin) && (
+                (user?.faction_id === id || can(user, "approve_factions")) && (
                     <FactionApprovalNotice factionId={id} />
                 )}
             <PageTabs

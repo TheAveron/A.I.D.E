@@ -13,8 +13,8 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..database import (Faction, GlobalRoleName, LineStop, Platform, Station,
-                        User)
+from ..core.permissions import Capability, can
+from ..database import Faction, LineStop, Platform, Station, User
 from ..misc import StationDimension
 from ..schemas import (PlatformCreate, PlatformUpdate, StationCreate,
                        StationTransfer, StationUpdate)
@@ -26,7 +26,7 @@ MAX_PLATFORMS_PER_STATION = 30
 
 
 def is_train_admin(user: User) -> bool:
-    return user.has_global_role(GlobalRoleName.TRAIN_ADMIN.value)
+    return can(user, Capability.MANAGE_NETWORK)
 
 
 def owns_station(user: User, station: Station) -> bool:

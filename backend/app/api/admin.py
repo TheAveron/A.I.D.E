@@ -1,8 +1,7 @@
 """The administration panel's API.
 
-Everything here is for admins, except the audit trail, which train admins may
-read for what concerns trains, lines and stations, money admins for what
-concerns currencies, and discord admins for the Discord settings.
+Each route asks for a capability (core/permissions.py). The audit trail is
+for the whole staff, each member reading the part of their capabilities.
 """
 
 from datetime import timedelta
@@ -13,13 +12,13 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from ..core import hash_password, require_global_role
+from ..core import hash_password
+from ..core.permissions import Capability, capabilities_of, require
 from ..crud import audit
 from ..crud import faction as faction_crud
 from ..crud.notification import notify
 from ..database import (AddressCodeRequest, AuditLog, DiscordAccount, Faction,
-                        GlobalRole, GlobalRoleName, Offer, Role, Schematic,
-                        User, get_db)
+                        GlobalRole, Offer, Role, Schematic, User, get_db)
 from ..database.clock import utcnow
 from ..misc import JoinRequestStatus, OfferStatus
 from ..schemas import (AdminFactionOut, AdminPasswordReset, AdminUserOut,
@@ -28,13 +27,11 @@ from .user import LEADER_ROLE_NAME, _in_a_real_faction, _send_to_no_faction
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
 
-ADMIN = GlobalRoleName.ADMIN.value
-TRAIN_ADMIN = GlobalRoleName.TRAIN_ADMIN.value
-MONEY_ADMIN = GlobalRoleName.MONEY_ADMIN.value
-DISCORD_ADMIN = GlobalRoleName.DISCORD_ADMIN.value
-
-_admin_only = require_global_role(ADMIN)
-_staff = require_global_role(ADMIN, TRAIN_ADMIN, MONEY_ADMIN, DISCORD_ADMIN)
+_accounts = require(Capability.MANAGE_ACCOUNTS)
+_profiles = require(Capability.MODERATE_PROFILES)
+_factions = require(Capability.APPROVE_FACTIONS)
+# Anybody who holds a capability
+_staff = require()
 
 
 def _escape_like(text: str) -> str:
@@ -50,21 +47,12 @@ def read_audit(
     db: Session = Depends(get_db),
     staff: User = Depends(_staff),
 ):
-    """The staff trail, newest first. A train admin only sees train matters
-    (and the schematics' standards reviews), a money admin currency matters,
-    a discord admin the Discord settings (all of them, for somebody holding
-    every role)."""
+    """The staff trail, newest first: everything with view_full_audit, else
+    the part of the caller's capabilities (crud/audit.AUDIT_SCOPES)."""
     query = db.query(AuditLog)
-    if not staff.has_global_role(ADMIN):
-        targets: list[str] = []
-        actions: list[str] = []
-        if staff.has_global_role(TRAIN_ADMIN):
-            targets += audit.TRAIN_TARGETS
-            actions += audit.TRAIN_ACTIONS
-        if staff.has_global_role(MONEY_ADMIN):
-            targets += audit.MONEY_TARGETS
-        if staff.has_global_role(DISCORD_ADMIN):
-            targets += audit.DISCORD_TARGETS
+    held = capabilities_of(staff)
+    if Capability.VIEW_FULL_AUDIT not in held:
+        targets, actions = audit.visible_scope(held)
         query = query.filter(
             or_(AuditLog.target_type.in_(targets), AuditLog.action.in_(actions))
         )
@@ -103,7 +91,7 @@ def search_users(
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     db: Session = Depends(get_db),
-    _: User = Depends(_admin_only),
+    _: User = Depends(_accounts),
 ):
     """Accounts, by name or email, with their faction and global roles."""
     from ..database import GlobalRole
@@ -156,7 +144,7 @@ def reset_password(
     user_id: int,
     body: AdminPasswordReset,
     db: Session = Depends(get_db),
-    admin: User = Depends(_admin_only),
+    admin: User = Depends(_accounts),
 ):
     """Give an account a new password (the owner is told to change it)."""
     user = _target_user(db, user_id)
@@ -181,7 +169,7 @@ def reset_password(
 def unlink_discord(
     user_id: int,
     db: Session = Depends(get_db),
-    admin: User = Depends(_admin_only),
+    admin: User = Depends(_accounts),
 ):
     """Unlink a player's Discord account (lost or stolen Discord account)."""
     user = _target_user(db, user_id)
@@ -213,7 +201,7 @@ def unlink_discord(
 def clear_profile(
     user_id: int,
     db: Session = Depends(get_db),
-    admin: User = Depends(_admin_only),
+    admin: User = Depends(_profiles),
 ):
     """Erase a player's declared Minecraft name and presentation (moderation)."""
     user = _target_user(db, user_id)
@@ -245,7 +233,7 @@ def clear_profile(
 def remove_from_faction(
     user_id: int,
     db: Session = Depends(get_db),
-    admin: User = Depends(_admin_only),
+    admin: User = Depends(_accounts),
 ):
     """Send somebody back to "Sans Faction". A leader must hand over first."""
     user = _target_user(db, user_id)
@@ -289,7 +277,7 @@ def list_all_factions(
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     db: Session = Depends(get_db),
-    _: User = Depends(_admin_only),
+    _: User = Depends(_factions),
 ):
     """Every faction, archived ones included, to approve or review them."""
     query = db.query(Faction)

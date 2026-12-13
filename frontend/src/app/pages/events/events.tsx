@@ -8,6 +8,7 @@ import { useRole } from "../../hooks/factions/role";
 import { useMe } from "../../hooks/users/me";
 import { eventState } from "../../utils/events";
 import { isLeaderRole } from "../../utils/roles";
+import { can } from "../../utils/permissions";
 
 /** Server and faction events: coming ones first, the last 30 days below. */
 export default function Events() {
@@ -20,7 +21,7 @@ export default function Events() {
     // Same rule as the API (crud/announcement.check_can_manage)
     const isMember = factionId !== null && role?.faction_id === factionId;
     const organisers: Organiser[] = [];
-    if (user?.is_admin) organisers.push({ factionId: null, label: "Le serveur" });
+    if (can(user, "manage_announcements")) organisers.push({ factionId: null, label: "Le serveur" });
     if (isMember && (isLeaderRole(role) || role?.manage_announcements)) {
         organisers.push({
             factionId,

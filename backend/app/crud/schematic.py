@@ -21,9 +21,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core.nbt import NbtError, StructureInfo, read_structure
+from ..core.permissions import Capability, can
 from ..core.settings import SCHEMATICS_DIR
-from ..database import (DiscordGhost, DiscordThread, GlobalRoleName, Schematic,
-                        SchematicTag, SchematicVersion, User)
+from ..database import (DiscordGhost, DiscordThread, Schematic, SchematicTag,
+                        SchematicVersion, User)
 from ..database.clock import utcnow
 from ..schemas.schematic import (MaterialCount, SchematicOut, SchematicSummary,
                                  VersionOut, clean_comment, clean_description,
@@ -66,7 +67,7 @@ def _valid(clean, value):
 
 def can_edit(user: User, schematic: Schematic) -> bool:
     """The author, or an admin."""
-    return user.is_admin or (
+    return can(user, Capability.MODERATE_SCHEMATICS) or (
         schematic.author_user_id is not None
         and schematic.author_user_id == user.user_id
     )
@@ -89,12 +90,15 @@ def check_can_edit_text(schematic: Schematic) -> None:
 
 def is_override(user: User, schematic: Schematic) -> bool:
     """An admin acting on a schematic that is not theirs (audited)."""
-    return user.is_admin and schematic.author_user_id != user.user_id
+    return (
+        can(user, Capability.MODERATE_SCHEMATICS)
+        and schematic.author_user_id != user.user_id
+    )
 
 
 def can_review(user: User) -> bool:
     """Who may say a schematic complies with the railway standards."""
-    return user.is_admin or user.has_global_role(GlobalRoleName.TRAIN_ADMIN.value)
+    return can(user, Capability.REVIEW_SCHEMATICS)
 
 
 def check_can_edit(user: User, schematic: Schematic) -> None:
@@ -211,7 +215,9 @@ def get_schematic(
     """A schematic; a hidden one only for an admin (with `viewer`)."""
     schematic = db.get(Schematic, schematic_id)
     if schematic is None or (
-        viewer is not None and schematic.hidden_at is not None and not viewer.is_admin
+        viewer is not None
+        and schematic.hidden_at is not None
+        and not can(viewer, Capability.MODERATE_SCHEMATICS)
     ):
         raise _error(status.HTTP_404_NOT_FOUND, "Schematic not found")
     return schematic

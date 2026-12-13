@@ -9,6 +9,7 @@ import { useMe } from "../../hooks/users/me";
 import { useRole } from "../../hooks/factions/role";
 import CurrencyHistoryTable from "./currency_history_table";
 import FormDialog from "../common/form_dialog";
+import { can } from "../../utils/permissions";
 
 export default function CurrencyInfo() {
     const { factionid } = useParams();
@@ -29,7 +30,7 @@ export default function CurrencyInfo() {
     // currency; money admins act for any faction (API: currencies._check_approved)
     const frozen =
         user?.faction_approved === false &&
-        !user?.global_roles?.includes("money_admin");
+        !can(user, "manage_currencies");
     const pendingHint = (
         <p className="pending-hint">
             Votre faction attend l'approbation de l'équipe : la monnaie se gère

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..core import require_global_role
+from ..core.permissions import Capability, require
 from ..crud import audit
 from ..crud import currencies as currency_crud
 from ..crud import faction as faction_crud
@@ -19,9 +19,8 @@ from ..crud import offer as offer_crud
 from ..crud.faction_event import FactionEventKind
 from ..crud.notification import members_with_permission, notify_many
 from ..crud.offer_history import create_offer_history
-from ..database import (Currency, Faction, GlobalRoleName, JoinRequest,
-                        Notification, Offer, Role, Train, Transaction, User,
-                        get_db)
+from ..database import (Currency, Faction, JoinRequest, Notification, Offer,
+                        Role, Train, Transaction, User, get_db)
 from ..database.clock import utcnow
 from ..misc import FactionPermission, OfferAction, OfferStatus
 from ..schemas import (AdminCurrencyOut, AdminFactionOut, AdminFactionState,
@@ -29,10 +28,12 @@ from ..schemas import (AdminCurrencyOut, AdminFactionOut, AdminFactionState,
                        AdminTransactionCancelled, AdminTransactionOut,
                        AdminUserState, CurrencyCreate, CurrencyFactionOut,
                        CurrencyUpdate)
-from .admin import (LEADER_ROLE_NAME, _admin_only, _escape_like, _target_user,
-                    _user_out)
+from .admin import (LEADER_ROLE_NAME, _accounts, _escape_like, _factions,
+                    _target_user, _user_out)
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
+
+_market = require(Capability.MODERATE_MARKET)
 
 
 # ── Offers ────────────────────────────────────────────────────────────────
@@ -70,7 +71,7 @@ def list_all_offers(
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     db: Session = Depends(get_db),
-    _: User = Depends(_admin_only),
+    _: User = Depends(_market),
 ):
     """Every offer, private ones included, newest first."""
     offer_crud.expire_overdue(db)
@@ -95,7 +96,7 @@ def cancel_offer(
     offer_id: int,
     body: AdminReason,
     db: Session = Depends(get_db),
-    admin: User = Depends(_admin_only),
+    admin: User = Depends(_market),
 ):
     """Cancel an open offer, whoever owns it. Its owner is told why."""
     offer_crud.expire_overdue(db)
@@ -181,7 +182,7 @@ def list_all_transactions(
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     db: Session = Depends(get_db),
-    _: User = Depends(_admin_only),
+    _: User = Depends(_market),
 ):
     """Every transaction, newest first."""
     query = db.query(Transaction).join(Offer, Transaction.offer_id == Offer.offer_id)
@@ -209,7 +210,7 @@ def cancel_transaction(
     transaction_id: int,
     body: AdminReason,
     db: Session = Depends(get_db),
-    admin: User = Depends(_admin_only),
+    admin: User = Depends(_market),
 ):
     """Cancel a transaction: the units go back on their offer.
 
@@ -296,10 +297,8 @@ def cancel_transaction(
 
 # ── Currencies ────────────────────────────────────────────────────────────
 
-# A money admin runs every currency: these tools are theirs as well
-_currency_staff = require_global_role(
-    GlobalRoleName.ADMIN.value, GlobalRoleName.MONEY_ADMIN.value
-)
+# Whoever runs every currency, and the market's moderators
+_currency_staff = require(Capability.MANAGE_CURRENCIES, Capability.MODERATE_MARKET)
 
 
 def _currency_out(currency: Currency) -> AdminCurrencyOut:
@@ -452,7 +451,7 @@ def _offers_by_status(db: Session, **owner) -> dict[str, int]:
 def user_state(
     user_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(_admin_only),
+    _: User = Depends(_accounts),
 ):
     """What the server knows of an account (never the password hash)."""
     user = _target_user(db, user_id)
@@ -491,7 +490,7 @@ def user_state(
 def faction_state(
     faction_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(_admin_only),
+    _: User = Depends(_factions),
 ):
     """What the server knows of a faction, archived ones included."""
     faction = faction_crud.get_faction(db, faction_id)

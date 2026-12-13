@@ -6,11 +6,12 @@ The page of the site is /codes-adresse; the API is /address-codes.
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
-from ..core import get_current_user, require_global_role
+from ..core import get_current_user
+from ..core.permissions import Capability, require
 from ..crud import address_code as crud
 from ..crud import audit
 from ..crud.notification import notify
-from ..database import GlobalRoleName, User, get_db
+from ..database import User, get_db
 from ..misc import JoinRequestStatus
 from ..schemas.address_code import (AddressCodeOut, AddressCodePlace,
                                     AddressCodeRefusal,
@@ -19,7 +20,7 @@ from ..schemas.address_code import (AddressCodeOut, AddressCodePlace,
 
 router = APIRouter(prefix="/address-codes", tags=["Address codes"])
 
-_admin_only = require_global_role(GlobalRoleName.ADMIN.value)
+_admin_only = require(Capability.MANAGE_ADDRESS_CODES)
 
 REGISTRY_LINK = "/codes-adresse"
 

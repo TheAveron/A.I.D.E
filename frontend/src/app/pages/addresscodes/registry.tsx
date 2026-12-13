@@ -17,6 +17,7 @@ import {
 } from "../../utils/addresscodes";
 import { useApiGet } from "../../utils/useapiget";
 import type { AddressCodeType } from "../../types/addresscodes";
+import { can } from "../../utils/permissions";
 
 /**
  * The package address registry: each territory or project has a two-digit
@@ -24,7 +25,7 @@ import type { AddressCodeType } from "../../types/addresscodes";
  */
 export default function AddressCodeRegistry() {
     const { user } = useMe();
-    const isAdmin = !!user?.is_admin;
+    const isAdmin = can(user, "manage_address_codes");
     const [params, setParams] = useSearchParams();
     const search = params.get("q") ?? "";
     const [showRetired, setShowRetired] = useState(false);

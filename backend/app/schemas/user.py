@@ -127,3 +127,8 @@ class UserFull(UserPublic):
     global_roles: list[str] = Field(
         default_factory=list, validation_alias="global_role_names"
     )
+    # What those roles allow (core/permissions.Capability values): the
+    # frontend shows the staff's tools by capability, never by role
+    capabilities: list[str] = Field(
+        default_factory=list, validation_alias="capability_names"
+    )

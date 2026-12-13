@@ -13,6 +13,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from ..core.permissions import Capability, can
 from ..database import Announcement, Faction, User
 from ..database.clock import utcnow
 from ..misc import is_faction_announcer
@@ -29,7 +30,7 @@ def _forbid(detail: str) -> HTTPException:
 
 
 def can_manage(user: User, faction_id: Optional[int]) -> bool:
-    if user.is_admin:
+    if can(user, Capability.MANAGE_ANNOUNCEMENTS):
         return True
     return faction_id is not None and is_faction_announcer(user, faction_id)
 
@@ -38,7 +39,7 @@ def is_override(user: User, faction_id: Optional[int]) -> bool:
     """An admin acting on the announcements of a faction they don't write for."""
     return (
         faction_id is not None
-        and user.is_admin
+        and can(user, Capability.MANAGE_ANNOUNCEMENTS)
         and not is_faction_announcer(user, faction_id)
     )
 
@@ -52,7 +53,7 @@ def check_can_manage(user: User, faction_id: Optional[int]) -> None:
 
 
 def can_read_faction(user: User, faction_id: int) -> bool:
-    return user.is_admin or user.faction_id == faction_id
+    return can(user, Capability.MANAGE_ANNOUNCEMENTS) or user.faction_id == faction_id
 
 
 def get_announcement(db: Session, announcement_id: int) -> Announcement:

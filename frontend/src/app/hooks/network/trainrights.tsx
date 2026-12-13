@@ -2,13 +2,14 @@ import { useMe } from "../users/me";
 import { useRole } from "../factions/role";
 
 import type { StationType, TrainType } from "../../types/trains";
+import { can } from "../../utils/permissions";
 
 /** What the logged-in user may do with trains, lines and stations. */
 export function useTrainRights() {
     const { user, loading: userLoading } = useMe();
     const { role, loading: roleLoading } = useRole(user?.role_id ?? null);
 
-    const isTrainAdmin = !!user?.global_roles?.includes("train_admin");
+    const isTrainAdmin = can(user, "manage_network");
     // manage_trains in the user's own faction
     const factionId =
         role?.manage_trains && user?.faction_id ? user.faction_id : null;

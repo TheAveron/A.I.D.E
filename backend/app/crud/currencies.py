@@ -11,8 +11,8 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..database import (Currency, CurrencyFaction, GlobalRoleName, Offer,
-                        Transaction, User)
+from ..core.permissions import Capability, can
+from ..database import Currency, CurrencyFaction, Offer, Transaction, User
 from ..misc import FactionPermission, check_faction_permission
 from ..schemas import CurrencyCreate, CurrencyUpdate
 from .currency_history import create_currency_history
@@ -74,7 +74,7 @@ def is_currency_referenced(db: Session, currency_id: int) -> bool:
 
 
 def is_money_admin(user: User) -> bool:
-    return user.has_global_role(GlobalRoleName.MONEY_ADMIN.value)
+    return can(user, Capability.MANAGE_CURRENCIES)
 
 
 def holds_manage_funds(user: User, faction_id: Optional[int]) -> bool:

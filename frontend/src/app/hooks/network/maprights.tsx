@@ -1,6 +1,7 @@
 import type { MarkerType, TerritoryType } from "../../types/map";
 import { useMe } from "../users/me";
 import { useRole } from "../factions/role";
+import { can } from "../../utils/permissions";
 
 /**
  * What the logged-in user may change on the map, by the same rules as the API:
@@ -12,7 +13,7 @@ export function useMapRights() {
     const { user, loading: userLoading } = useMe();
     const { role, loading: roleLoading } = useRole(user?.role_id ?? null);
 
-    const isAdmin = !!user?.is_admin;
+    const isAdmin = can(user, "manage_map");
     // The faction the user can draw for, if any (not before the staff
     // approved it: crud/map_overlay.check_faction_may_draw)
     const factionId =

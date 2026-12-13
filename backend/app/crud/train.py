@@ -19,8 +19,9 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..database import (Faction, GlobalRoleName, Line, LineStop, Platform,
-                        Station, Train, TrainHistory, User)
+from ..core.permissions import Capability, can
+from ..database import (Faction, Line, LineStop, Platform, Station, Train,
+                        TrainHistory, User)
 from ..database.clock import utcnow
 from ..database.models.train import MAINTENANCE_LINE
 from ..misc import (FactionPermission, TrainAction, check_faction_approved,
@@ -38,7 +39,7 @@ def _error(code: int, detail: str) -> HTTPException:
 
 
 def is_train_admin(user: User) -> bool:
-    return user.has_global_role(GlobalRoleName.TRAIN_ADMIN.value)
+    return can(user, Capability.MANAGE_NETWORK)
 
 
 def holds_manage_trains(user: User, faction_id: Optional[int]) -> bool:

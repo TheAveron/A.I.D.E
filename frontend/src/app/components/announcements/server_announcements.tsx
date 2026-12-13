@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import AnnouncementBoard from "./announcement_board";
 import { useServerAnnouncements } from "../../hooks/announcements/announcements";
 import { useMe } from "../../hooks/users/me";
+import { can } from "../../utils/permissions";
 
 // On the home page: the latest ones, the rest behind a button
 const HOME_LIMIT = 3;
@@ -17,7 +18,7 @@ export default function ServerAnnouncements({
     manage?: boolean;
 }) {
     const { user } = useMe();
-    const isAdmin = !!user?.is_admin;
+    const isAdmin = can(user, "manage_announcements");
     const canManage = manage && isAdmin;
     const { announcements, error, refresh } =
         useServerAnnouncements(canManage);

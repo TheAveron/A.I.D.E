@@ -45,6 +45,7 @@ from sqlalchemy.orm import Session
 
 from ..core import create_user_token, discord_oauth, get_current_user, settings
 from ..core.logger import setup_logger
+from ..core.permissions import is_staff
 from ..core.ratelimit import LoginLimiter
 from ..core.security import ALGORITHM, hash_password, verify_password
 from ..crud import discord_ghost
@@ -145,10 +146,6 @@ def _check_enabled() -> None:
 
 def _hash(code: str) -> str:
     return hashlib.sha256(code.encode("ascii")).hexdigest()
-
-
-def _is_staff(user: User) -> bool:
-    return bool(user.global_roles)
 
 
 def _check_password(request: Request, user: User, password: str) -> None:
@@ -547,7 +544,7 @@ def callback(
     user = db.get(User, existing.user_id)
     if user is None:
         return _back(page, "inconnu")
-    if _is_staff(user):
+    if is_staff(user):
         return _back(page, "equipe")
     if existing.last_login_at is None:
         notify(
@@ -634,7 +631,7 @@ def exchange(
         user = db.get(User, row.user_id)
         db.delete(row)  # once
     db.commit()
-    if user is None or _is_staff(user):
+    if user is None or is_staff(user):
         exchange_limiter.record_failure(host)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
