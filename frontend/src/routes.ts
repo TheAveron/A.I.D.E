@@ -91,6 +91,7 @@ const aideRoutes = [
     route("codes-adresse", "./app/pages/addresscodes/registry.tsx"),
 
     route("documentation", "./app/pages/documentation/documentation.tsx"),
+    route("nouveautes", "./app/pages/news/news.tsx"),
 
     route("mentions-legales", "./app/pages/legal/legal_notice.tsx"),
     route("confidentialite", "./app/pages/legal/privacy.tsx"),
