@@ -25,6 +25,47 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "2.1.0",
+        date: "2026-12-13",
+        summary:
+            "Le réseau ferré s'ouvre aux visiteurs, vous pouvez suivre vos lignes, gares et factions, et le site devient agréable sur téléphone.",
+        groups: [
+            {
+                title: "Site",
+                items: [
+                    "Les lignes, les gares et les factions se consultent sans compte : partagez-les avec qui vous voulez.",
+                    "Suivez une ligne ou une gare pour être prévenu de ses perturbations, et une faction pour ses annonces publiques et ses événements. Vos suivis se retrouvent dans les Paramètres.",
+                    "Les factions peuvent rendre une annonce publique : elle s'affiche sur la page de la faction, pour tous.",
+                    "Une adresse de livraison peut accompagner une offre, à partir de vos codes d'adresse.",
+                    "Sur téléphone, les tableaux s'affichent en cartes faciles à lire.",
+                    "Votre photo de profil Discord apparaît sur le site si votre compte est lié. Vous pouvez la masquer dans les Paramètres.",
+                    "Cette page Nouveautés, pour suivre les changements à chaque version.",
+                ],
+            },
+            {
+                title: "Réseau ferré",
+                items: [
+                    "Un train retiré peut être remis en service.",
+                    "La lettre d'une ligne peut être changée, et ses trains sont renommés avec elle.",
+                    "Les quais d'une gare peuvent être renommés.",
+                    "Une ligne peut passer plusieurs fois par la même gare, par exemple pour une boucle.",
+                ],
+            },
+            {
+                title: "Discord",
+                items: [
+                    "La commande /aide présente les autres commandes, page par page et par thème.",
+                ],
+            },
+            {
+                title: "Équipe",
+                items: [
+                    "L'équipe s'organise en catégories (économie, réseau, communauté, Discord), chacune avec ses propres outils de modération.",
+                ],
+            },
+        ],
+    },
+    {
         version: "2.0.0",
         date: "2026-12-13",
         summary:
