@@ -9,6 +9,7 @@ export function useFactions(): FactionsHook {
     const { data, loading, error, refresh } = useApiGet<FactionType[]>(
         FACTIONS_URL,
         "Impossible de charger les factions",
+        { public: true },
     );
 
     return { factions: data, loading, error, refresh };

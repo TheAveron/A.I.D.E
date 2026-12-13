@@ -14,6 +14,7 @@ from ..misc import (FactionPermission, OfferAction, OfferStatus, OfferType,
                     check_faction_approved)
 from ..schemas import OfferAccept, OfferCreate, OfferUpdate
 from . import discord, faction_event
+from .address_code import check_delivery_address
 from .faction_event import FactionEventKind
 from .notification import members_with_permission, notify_many
 from .offer_history import create_offer_history
@@ -230,6 +231,14 @@ def _deal(quantity: int, offer: Offer) -> str:
     return f"{quantity} × {offer.price_per_unit} {offer.currency_name}"
 
 
+def _no_address_on_sell(offer_type: OfferType) -> None:
+    if offer_type != OfferType.BUY:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only a buy offer has a delivery address",
+        )
+
+
 def create_offer(
     db: Session, offer_in: OfferCreate, actor: Optional[User] = None
 ) -> Offer:
@@ -257,6 +266,11 @@ def create_offer(
     data["allowed_faction_ids"] = _clean_ids(offer_in.allowed_faction_ids)
     check_allowed_parties(db, data["allowed_user_ids"], data["allowed_faction_ids"])
     data["is_private"] = bool(data["allowed_user_ids"] or data["allowed_faction_ids"])
+    if offer_in.delivery_address is not None:
+        _no_address_on_sell(offer_in.offer_type)
+        check_delivery_address(
+            db, offer_in.delivery_address, offer_in.user_id, offer_in.faction_id
+        )
 
     offer = Offer(**data, status=OfferStatus.OPEN)
     db.add(offer)
@@ -334,6 +348,11 @@ def update_offer(
             db,
             changes.get("allowed_user_ids"),
             changes.get("allowed_faction_ids"),
+        )
+    if changes.get("delivery_address") is not None:
+        _no_address_on_sell(offer.offer_type)
+        check_delivery_address(
+            db, changes["delivery_address"], offer.user_id, offer.faction_id
         )
 
     try:
@@ -466,8 +485,26 @@ def accept_offer(db: Session, current_user: User, offer_id: int, request: OfferA
             status_code=400, detail="Not enough quantity available for this offer"
         )
 
+    # The goods go to the buyer: the one accepting a sell offer chooses one of
+    # their addresses, a buy offer carries its author's
+    if offer.offer_type == OfferType.BUY:
+        if request.delivery_address is not None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A buy offer's delivery address is given by its author",
+            )
+        delivery_address = offer.delivery_address
+    else:
+        delivery_address = check_delivery_address(
+            db,
+            request.delivery_address,
+            buyer_identity.get("buyer_user_id"),
+            buyer_identity.get("buyer_faction_id"),
+        )
+
     transaction = Transaction(
         offer_id=offer.offer_id,
+        delivery_address=delivery_address,
         amount=quantity * offer.price_per_unit,
         currency_id=offer.currency_id,
         timestamp=utcnow(),
@@ -516,7 +553,12 @@ def accept_offer(db: Session, current_user: User, offer_id: int, request: OfferA
         [u for u in offer_owner_ids(db, offer) if u != current_user.user_id],
         "offer_accepted",
         f"{buyer} a accepté votre offre « {offer.item_description} » "
-        f"({quantity} × {offer.price_per_unit} {offer.currency_name})",
+        f"({quantity} × {offer.price_per_unit} {offer.currency_name})"
+        + (
+            f", à livrer à {delivery_address}"
+            if delivery_address and offer.offer_type == OfferType.SELL
+            else ""
+        ),
         "/transactions",
     )
 
@@ -529,4 +571,5 @@ def accept_offer(db: Session, current_user: User, offer_id: int, request: OfferA
         "offer_id": offer.offer_id,
         "transaction_id": transaction.transaction_id,
         "status": offer.status.value,
+        "delivery_address": delivery_address,
     }

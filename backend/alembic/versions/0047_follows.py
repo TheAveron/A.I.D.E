@@ -1,8 +1,8 @@
 """follows: users follow a line, a station or a faction; public faction
 announcements
 
-Revision ID: 0046
-Revises: 0045
+Revision ID: 0047
+Revises: 0046
 Create Date: 2026-12-13 11:00:00.000000
 """
 
@@ -12,8 +12,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0046"
-down_revision: Union[str, Sequence[str], None] = "0045"
+revision: str = "0047"
+down_revision: Union[str, Sequence[str], None] = "0046"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

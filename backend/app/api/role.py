@@ -33,7 +33,12 @@ def _check_can_grant(actor: User, wanted: dict[str, bool]) -> None:
             )
 
 
-@router.get("/faction/{faction_id}", response_model=list[RoleOut])
+@router.get(
+    "/faction/{faction_id}",
+    response_model=list[RoleOut],
+    # Like its members, a faction's roles are shown to players only (issue 201)
+    dependencies=[Depends(get_current_user)],
+)
 def list_faction_roles(faction_id: int, db: Session = Depends(get_db)):
     roles = crud_role.get_roles_by_faction(db, faction_id)
     if not roles:

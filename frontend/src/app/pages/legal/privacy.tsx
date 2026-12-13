@@ -10,7 +10,7 @@ export default function Privacy() {
     return (
         <section className="text-section legal-page">
             <h1>Politique de confidentialité</h1>
-            <p className="legal-updated">Dernière mise à jour : 10 décembre 2026</p>
+            <p className="legal-updated">Dernière mise à jour : 13 décembre 2026</p>
             <p>
                 A.I.D.E collecte le strict nécessaire pour faire fonctionner le
                 site du serveur Cube Crusader. Rien n&apos;est vendu, rien
@@ -248,7 +248,8 @@ export default function Privacy() {
                 </li>
                 <li>
                     <strong>Vos choix d&apos;affichage</strong> (thème clair ou
-                    sombre, options de la carte), enregistrés dans votre
+                    sombre, options de la carte, dernière version des
+                    nouveautés que vous avez vue), enregistrés dans votre
                     navigateur et jamais envoyés au serveur.
                 </li>
             </ul>
