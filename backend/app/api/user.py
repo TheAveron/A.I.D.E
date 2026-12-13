@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
+from ..crud import discord_avatar
 from ..crud import faction as crud_faction
 from ..crud import faction_event
 from ..crud import faction_role as crud_role
@@ -20,9 +22,17 @@ NO_FACTION_NAME = "Sans Faction"
 router = APIRouter(prefix="/users", tags=["Users"])
 
 
+def _with_avatar(db: Session, user: User, schema: type[UserPublic]) -> UserPublic:
+    out = schema.model_validate(user)
+    out.avatar_url = discord_avatar.avatar_url(db, user.user_id)
+    return out
+
+
 @router.get("/me", response_model=UserFull, status_code=status.HTTP_200_OK)
-def read_current_user(current_user: User = Depends(get_current_user)):
-    return current_user
+def read_current_user(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+    return _with_avatar(db, current_user, UserFull)
 
 
 @router.patch("/me/profile", response_model=UserFull)
@@ -36,8 +46,24 @@ def update_my_profile(
     Fields left out are unchanged; an empty value clears one. The Minecraft
     name is only what the player says: nothing checks it against the game.
     """
-    return crud_user.update_profile(
+    user = crud_user.update_profile(
         db, current_user, body.model_dump(include=body.model_fields_set)
+    )
+    return _with_avatar(db, user, UserFull)
+
+
+@router.get("/{user_id}/avatar", response_class=FileResponse)
+def read_avatar(user_id: int, db: Session = Depends(get_db)):
+    """The player's Discord profile picture, kept and served by the site
+    (browsers never ask Discord). 404 without one, or when refused."""
+    path = discord_avatar.cached_file(db, user_id)
+    if path is None:
+        raise HTTPException(status_code=404, detail="No avatar")
+    # The address carries the picture's hash: a new picture, a new address
+    return FileResponse(
+        path,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
     )
 
 
@@ -71,7 +97,7 @@ def read_user_by_name(username: str, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
-    return user
+    return _with_avatar(db, user, UserPublic)
 
 
 @router.get(
@@ -83,7 +109,7 @@ def read_user_by_id(user_id: int, db: Session = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
-    return user
+    return _with_avatar(db, user, UserPublic)
 
 
 def _join_faction(

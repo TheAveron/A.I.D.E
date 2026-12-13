@@ -33,6 +33,7 @@
 @import "./components/documents.css";
 @import "./components/events.css";
 @import "./components/addresscodes.css";
+@import "./components/avatar.css";
 
 /* layout */
 @import "./layout/header.css";

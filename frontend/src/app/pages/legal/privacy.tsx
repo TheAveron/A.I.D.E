@@ -10,7 +10,7 @@ export default function Privacy() {
     return (
         <section className="text-section legal-page">
             <h1>Politique de confidentialité</h1>
-            <p className="legal-updated">Dernière mise à jour : 10 décembre 2026</p>
+            <p className="legal-updated">Dernière mise à jour : 13 décembre 2026</p>
             <p>
                 A.I.D.E collecte le strict nécessaire pour faire fonctionner le
                 site du serveur Cube Crusader. Rien n&apos;est vendu, rien
@@ -59,6 +59,18 @@ export default function Privacy() {
                     Votre identifiant Discord, votre nom d&apos;utilisateur
                     Discord, la date de la liaison et celle de votre dernière
                     connexion par Discord.
+                </li>
+                <li>
+                    Votre photo de profil Discord : sa référence est relevée à
+                    chaque connexion par Discord et quand vous utilisez une
+                    commande ou un bouton du bot. Le site télécharge
+                    l&apos;image lui-même et l&apos;affiche sur votre page de
+                    joueur et dans le menu du site ; les navigateurs des
+                    visiteurs ne contactent jamais Discord pour l&apos;afficher.
+                    Vous pouvez la refuser dans les{" "}
+                    <Link to="/parametres">paramètres</Link> (« Ne pas utiliser
+                    ma photo Discord ») : l&apos;image gardée par le site est
+                    alors effacée.
                 </li>
                 <li>
                     Lors d&apos;une connexion, le site demande seulement à
@@ -147,7 +159,8 @@ export default function Privacy() {
             <ul>
                 <li>
                     <strong>Les autres joueurs</strong> voient votre profil
-                    public (nom, pseudo Minecraft, présentation, faction) et ce
+                    public (nom, pseudo Minecraft, présentation, faction, photo
+                    de profil Discord si vous ne l&apos;avez pas refusée) et ce
                     que vous publiez. Votre mot de passe et vos préférences ne
                     sont jamais visibles.
                 </li>
@@ -191,6 +204,14 @@ export default function Privacy() {
                         <td>
                             Jusqu&apos;à ce que vous la retiriez (page
                             Paramètres) ou que le compte soit supprimé
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Photo de profil Discord</td>
+                        <td>
+                            Tant que Discord est lié et que vous ne l&apos;avez
+                            pas refusée ; une nouvelle photo remplace
+                            l&apos;ancienne
                         </td>
                     </tr>
                     <tr>
@@ -252,7 +273,8 @@ export default function Privacy() {
                 Vous pouvez à tout moment demander à consulter, corriger,
                 exporter ou supprimer vos données, ou vous opposer à leur
                 utilisation. Une partie se fait directement sur le site :
-                modifier votre profil ou délier Discord dans les{" "}
+                modifier votre profil, refuser l&apos;affichage de votre photo
+                Discord ou délier Discord dans les{" "}
                 <Link to="/parametres">paramètres</Link>. Pour le reste,
                 notamment la suppression du compte, écrivez à Averon sur
                 Discord (<strong>@the_averon</strong>). À la suppression,
