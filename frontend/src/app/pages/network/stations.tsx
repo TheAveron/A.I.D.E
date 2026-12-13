@@ -59,7 +59,7 @@ export default function StationsPage() {
                     }
                 />
                 <div className="table-container">
-                    <table>
+                    <table className="card-table">
                         <thead>
                             <tr>
                                 <th>Gare</th>
@@ -86,18 +86,24 @@ export default function StationsPage() {
                             ) : (
                                 pageItems.map((station) => (
                                     <tr key={station.station_id}>
-                                        <td>
+                                        <td data-label="Gare">
                                             <Link
                                                 to={`/station/${station.station_id}`}
                                             >
                                                 {station.name}
                                             </Link>
                                         </td>
-                                        <td>{DIMENSIONS[station.dimension]}</td>
-                                        <td>{station.x}</td>
-                                        <td>{station.y ?? "-"}</td>
-                                        <td>{station.z}</td>
-                                        <td>{station.platforms.length}</td>
+                                        <td data-label="Dimension">
+                                            {DIMENSIONS[station.dimension]}
+                                        </td>
+                                        <td data-label="X">{station.x}</td>
+                                        <td data-label="Y">
+                                            {station.y ?? "-"}
+                                        </td>
+                                        <td data-label="Z">{station.z}</td>
+                                        <td data-label="Quais">
+                                            {station.platforms.length}
+                                        </td>
                                     </tr>
                                 ))
                             )}

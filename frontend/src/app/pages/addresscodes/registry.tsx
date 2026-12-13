@@ -123,7 +123,7 @@ export default function AddressCodeRegistry() {
 
                 {shown.length > 0 && (
                     <div className="address-table-wrap">
-                        <table className="address-table">
+                        <table className="address-table card-table">
                             <thead>
                                 <tr>
                                     <th scope="col">Code</th>
@@ -172,13 +172,13 @@ function CodeRow({
 
     return (
         <tr className={entry.retired_at ? "address-retired" : undefined}>
-            <td>
+            <td data-label="Code">
                 <span className="address-code-badge">{entry.code}</span>
                 {entry.retired_at && (
                     <span className="address-tag">Retiré</span>
                 )}
             </td>
-            <td>
+            <td data-label="Titulaire">
                 {entry.owner_faction_id !== null ? (
                     <Link to={`/faction/${entry.owner_faction_id}`}>
                         {entry.holder}
@@ -187,15 +187,17 @@ function CodeRow({
                     (entry.holder ?? "—")
                 )}
             </td>
-            <td>
+            <td data-label="Lieu">
                 {place ?? "—"}
                 {entry.place_lost && (
                     <span className="address-tag">Supprimé de la carte</span>
                 )}
             </td>
-            <td>{entry.note ?? ""}</td>
+            <td className="card-wide" data-label="Note">
+                {entry.note ?? ""}
+            </td>
             {isAdmin && (
-                <td className="address-actions">
+                <td className="address-actions card-actions">
                     <FormDialog
                         label="Modifier"
                         title={`Code ${entry.code}`}

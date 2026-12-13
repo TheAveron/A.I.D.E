@@ -86,7 +86,7 @@ export function CurrencyFactions({
     return (
         <div className="info-values">
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Faction</th>
@@ -105,21 +105,21 @@ export function CurrencyFactions({
                             const name = f.faction_name ?? `#${f.faction_id}`;
                             return (
                                 <tr key={f.faction_id}>
-                                    <td>
+                                    <td data-label="Faction">
                                         <Link to={`/faction/${f.faction_id}`}>
                                             {name}
                                         </Link>
                                     </td>
-                                    <td>
+                                    <td data-label="Rôle">
                                         {f.is_issuer
                                             ? "Émettrice"
                                             : "Utilisatrice"}
                                     </td>
-                                    <td>
+                                    <td data-label="Depuis">
                                         {formatDate(f.joined_at)}
                                     </td>
                                     {anyAction && (
-                                        <td>
+                                        <td className="card-actions">
                                             {manager && !lastIssuer && (
                                                 <button
                                                     type="button"
@@ -196,7 +196,7 @@ export function CurrencyFactions({
                     </form>
                     {requests.length > 0 && (
                         <div className="table-container">
-                            <table>
+                            <table className="card-table">
                                 <thead>
                                     <tr>
                                         <th>Faction</th>
@@ -208,7 +208,7 @@ export function CurrencyFactions({
                                 <tbody>
                                     {requests.map((r) => (
                                         <tr key={r.request_id}>
-                                            <td>
+                                            <td data-label="Faction">
                                                 <Link
                                                     to={`/faction/${r.faction_id}`}
                                                 >
@@ -216,15 +216,15 @@ export function CurrencyFactions({
                                                         `#${r.faction_id}`}
                                                 </Link>
                                             </td>
-                                            <td>
+                                            <td data-label="En attente">
                                                 {r.kind === "REQUEST"
                                                     ? "Demande à utiliser la monnaie"
                                                     : "Proposition envoyée"}
                                             </td>
-                                            <td>
+                                            <td data-label="Date">
                                                 {formatDate(r.created_at)}
                                             </td>
-                                            <td>
+                                            <td className="card-actions">
                                                 {r.kind === "REQUEST" ? (
                                                     <>
                                                         <button

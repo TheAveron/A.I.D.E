@@ -23,20 +23,22 @@ export function OfferRow({ transaction }: { transaction: TransactionType }) {
     return (
         <tr className={transaction.cancelled_at ? "train-retired" : undefined}>
             {/* The server sends what the row shows of the offer */}
-            <td>{transaction.offer_item_description ?? "-"}</td>
-            <td>
+            <td data-label="Offre">
+                {transaction.offer_item_description ?? "-"}
+            </td>
+            <td data-label="Créateur">
                 <Actor
                     userId={transaction.offer_user_id}
                     factionId={transaction.offer_faction_id}
                 />
             </td>
-            <td>
+            <td data-label="Acceptant">
                 <Actor
                     userId={transaction.buyer_user_id}
                     factionId={transaction.buyer_faction_id}
                 />
             </td>
-            <td>
+            <td data-label="Montant">
                 {transaction.amount} {transaction.currency_name}
                 {transaction.cancelled_at && (
                     <>
@@ -50,7 +52,7 @@ export function OfferRow({ transaction }: { transaction: TransactionType }) {
                     </>
                 )}
             </td>
-            <td>
+            <td data-label="Date">
                 {formatDateTime(transaction.timestamp)}
             </td>
         </tr>
@@ -110,7 +112,7 @@ export default function TransactionsTable({
                 </div>
             )}
             <div className="info-values table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Offre</th>

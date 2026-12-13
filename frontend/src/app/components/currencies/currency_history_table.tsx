@@ -24,7 +24,7 @@ export default function CurrencyHistoryTable({
         <div className="snippet-container history-container">
             <h2>Historique de la monnaie</h2>
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Date</th>
@@ -54,10 +54,10 @@ export default function CurrencyHistoryTable({
                         ) : (
                             pageItems.map((entry) => (
                                 <tr key={entry.history_id}>
-                                    <td>
+                                    <td data-label="Date">
                                         {formatDateTime(entry.timestamp)}
                                     </td>
-                                    <td>
+                                    <td data-label="Par">
                                         {entry.actor_user_id ? (
                                             <Username
                                                 userId={entry.actor_user_id.toString()}
@@ -66,9 +66,18 @@ export default function CurrencyHistoryTable({
                                             "-"
                                         )}
                                     </td>
-                                    <td>{entry.old_total_in_circulation}</td>
-                                    <td>{entry.new_total_in_circulation}</td>
-                                    <td>{translateHistoryNote(entry.notes)}</td>
+                                    <td data-label="Avant">
+                                        {entry.old_total_in_circulation}
+                                    </td>
+                                    <td data-label="Après">
+                                        {entry.new_total_in_circulation}
+                                    </td>
+                                    <td
+                                        className="card-wide"
+                                        data-label="Motif"
+                                    >
+                                        {translateHistoryNote(entry.notes)}
+                                    </td>
                                 </tr>
                             ))
                         )}

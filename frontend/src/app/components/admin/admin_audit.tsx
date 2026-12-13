@@ -58,7 +58,7 @@ export default function AdminAudit() {
                 }
             />
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Date</th>
@@ -89,14 +89,14 @@ export default function AdminAudit() {
                                 );
                                 return (
                                     <tr key={e.log_id}>
-                                        <td>
+                                        <td data-label="Date">
                                             {formatDateTime(e.created_at)}
                                         </td>
-                                        <td>{e.actor_name}</td>
-                                        <td>
+                                        <td data-label="Par">{e.actor_name}</td>
+                                        <td data-label="Action">
                                             {AUDIT_LABELS[e.action] ?? e.action}
                                         </td>
-                                        <td>
+                                        <td data-label="Cible">
                                             {TARGET_LABELS[e.target_type] ??
                                                 e.target_type}{" "}
                                             {link ? (
@@ -108,7 +108,12 @@ export default function AdminAudit() {
                                                 (e.target_name ?? "")
                                             )}
                                         </td>
-                                        <td>{e.detail ?? "-"}</td>
+                                        <td
+                                            className="card-wide"
+                                            data-label="Détail"
+                                        >
+                                            {e.detail ?? "-"}
+                                        </td>
                                     </tr>
                                 );
                             })

@@ -94,7 +94,7 @@ export default function AdminTransactions() {
             />
             {message && <p role="status">{message}</p>}
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>N°</th>
@@ -129,22 +129,29 @@ export default function AdminTransactions() {
                                             : undefined
                                     }
                                 >
-                                    <td>{t.transaction_id}</td>
-                                    <td>
+                                    <td data-label="N°">{t.transaction_id}</td>
+                                    <td
+                                        className="card-title"
+                                        data-label="Offre"
+                                    >
                                         {t.item_description}
                                         {t.quantity !== null && (
                                             <small> ×{t.quantity}</small>
                                         )}
                                     </td>
-                                    <td>{t.seller_name ?? "-"}</td>
-                                    <td>{t.buyer_name ?? "-"}</td>
-                                    <td>
+                                    <td data-label="Vendeur">
+                                        {t.seller_name ?? "-"}
+                                    </td>
+                                    <td data-label="Acheteur">
+                                        {t.buyer_name ?? "-"}
+                                    </td>
+                                    <td data-label="Montant">
                                         {t.amount} {t.currency_name}
                                     </td>
-                                    <td>
+                                    <td data-label="Date">
                                         {formatDateTime(t.timestamp)}
                                     </td>
-                                    <td>
+                                    <td className="card-actions">
                                         {t.cancelled_at ? (
                                             <span
                                                 className="status cancelled"
