@@ -19,6 +19,7 @@ export default function PlatformsPanel({
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     const [editing, setEditing] = useState<number | null>(null);
+    const [editName, setEditName] = useState("");
     const [editDescription, setEditDescription] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -52,9 +53,10 @@ export default function PlatformsPanel({
         }
     };
 
-    const saveDescription = async (platformId: number) => {
+    const save = async (platformId: number) => {
         const ok = await run(() =>
             axios.put(`/stations/${stationId}/platforms/${platformId}`, {
+                name: editName.trim(),
                 description: editDescription.trim() || null,
             }),
         );
@@ -79,7 +81,22 @@ export default function PlatformsPanel({
                         <tbody>
                             {platforms.map((p) => (
                                 <tr key={p.platform_id}>
-                                    <td>{p.name}</td>
+                                    <td>
+                                        {editing === p.platform_id ? (
+                                            <input
+                                                type="text"
+                                                aria-label={`Nom du quai ${p.name}`}
+                                                maxLength={20}
+                                                required
+                                                value={editName}
+                                                onChange={(e) =>
+                                                    setEditName(e.target.value)
+                                                }
+                                            />
+                                        ) : (
+                                            p.name
+                                        )}
+                                    </td>
                                     <td>
                                         {editing === p.platform_id ? (
                                             <input
@@ -104,11 +121,12 @@ export default function PlatformsPanel({
                                                     <button
                                                         type="button"
                                                         className="button"
-                                                        disabled={busy}
+                                                        disabled={
+                                                            busy ||
+                                                            !editName.trim()
+                                                        }
                                                         onClick={() =>
-                                                            saveDescription(
-                                                                p.platform_id,
-                                                            )
+                                                            save(p.platform_id)
                                                         }
                                                     >
                                                         Enregistrer
@@ -132,6 +150,7 @@ export default function PlatformsPanel({
                                                             setEditing(
                                                                 p.platform_id,
                                                             );
+                                                            setEditName(p.name);
                                                             setEditDescription(
                                                                 p.description ??
                                                                     "",
