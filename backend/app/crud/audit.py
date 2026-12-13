@@ -41,6 +41,7 @@ class AuditAction(str, Enum):
     # Train admins acting on what belongs to somebody else
     TRAIN_CHANGED = "train_changed"
     TRAIN_RETIRED = "train_retired"
+    TRAIN_RESTORED = "train_restored"
     LINE_CHANGED = "line_changed"
     LINE_DELETED = "line_deleted"
     LINE_NOTICE_CHANGED = "line_notice_changed"

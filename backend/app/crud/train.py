@@ -576,3 +576,51 @@ def retire_train(db: Session, user: User, train: Train) -> None:
     train.retired_at = utcnow()
     _record(db, train, TrainAction.RETIRED, user, train.display_name, None)
     db.commit()
+
+
+def restore_train(db: Session, user: User, train: Train) -> Train:
+    """Put a retired train back in service, on the line it left.
+
+    It takes back its old number when nobody took it meanwhile, otherwise the
+    first free one of the line.
+    """
+    if train.retired_at is None:
+        raise _error(status.HTTP_409_CONFLICT, "This train is not retired")
+    if train.owner_faction_id is not None:
+        faction = db.get(Faction, train.owner_faction_id)
+        if faction is None or faction.deleted_at is not None:
+            raise _error(
+                status.HTTP_409_CONFLICT,
+                "The faction that owned this train no longer exists",
+            )
+    _check_legacy_free(db, train.legacy_id, train.train_id)
+    old_name = train.display_name
+    # Restorers and creators on the same line queue up here
+    db.query(Line.line_id).filter(
+        Line.line_id == train.line_id
+    ).with_for_update().first()
+    taken = (
+        db.query(Train.train_id)
+        .filter(
+            Train.line_id == train.line_id,
+            Train.number == train.number,
+            Train.retired_at.is_(None),
+        )
+        .first()
+    )
+    if taken is not None:
+        train.number = _first_free_number(db, train.line_id, train.train_id)
+    train.retired_at = None
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise _error(
+            status.HTTP_409_CONFLICT, "This number is already taken on the line, retry"
+        )
+    db.refresh(train)
+    _record(db, train, TrainAction.RESTORED, user, old_name, train.display_name)
+    train.updated_at = utcnow()
+    db.commit()
+    db.refresh(train)
+    return train
