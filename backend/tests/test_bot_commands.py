@@ -491,6 +491,7 @@ def test_the_commands_are_registered_on_the_server_only():
     slash.SlashCommands(tree, None, SITE, 123)
     names = {c.name for c in tree.get_commands(guild=discord.Object(id=123))}
     assert names == {
+        "aide",
         "carte",
         "ligne",
         "itineraire",
