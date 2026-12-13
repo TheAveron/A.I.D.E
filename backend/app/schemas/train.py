@@ -69,10 +69,19 @@ class LineCreate(BaseModel):
 
 
 class LineUpdate(PartialUpdate):
+    # A new letter: the trains of the line keep their numbers and take it
+    code: Optional[LineCode] = None
     name: Optional[PlainText] = Field(None, max_length=60)
     color: Optional[str] = Field(None, pattern=_COLOR_RE.pattern)
     description: Optional[str] = Field(None, max_length=MAX_DESCRIPTION_LENGTH)
     owner_faction_id: Optional[PositiveInt] = None
+
+    @field_validator("code")
+    @classmethod
+    def _not_maintenance(cls, value: Optional[str]) -> Optional[str]:
+        if value == MAINTENANCE_LINE:
+            raise ValueError("The line Z is reserved for maintenance")
+        return value
 
     @field_validator("color")
     @classmethod
