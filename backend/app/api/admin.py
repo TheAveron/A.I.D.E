@@ -9,12 +9,13 @@ from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import hash_password
 from ..core.permissions import Capability, capabilities_of, require
 from ..crud import audit
+from ..crud import discord as discord_crud
 from ..crud import faction as faction_crud
 from ..crud.notification import notify
 from ..database import (AddressCodeRequest, AuditLog, DiscordAccount, Faction,
@@ -48,14 +49,11 @@ def read_audit(
     staff: User = Depends(_staff),
 ):
     """The staff trail, newest first: everything with view_full_audit, else
-    the part of the caller's capabilities (crud/audit.AUDIT_SCOPES)."""
+    the actions of the caller's capabilities (crud/audit.AUDIT_SCOPES)."""
     query = db.query(AuditLog)
     held = capabilities_of(staff)
     if Capability.VIEW_FULL_AUDIT not in held:
-        targets, actions = audit.visible_scope(held)
-        query = query.filter(
-            or_(AuditLog.target_type.in_(targets), AuditLog.action.in_(actions))
-        )
+        query = query.filter(AuditLog.action.in_(audit.visible_actions(held)))
     if action:
         query = query.filter(AuditLog.action == action)
     if target_type:
@@ -152,6 +150,12 @@ def reset_password(
     user.token_version = (user.token_version or 0) + 1  # signs them out
     audit.record(
         db, admin, audit.AuditAction.PASSWORD_RESET, "user", user.user_id, user.username
+    )
+    discord_crud.staff_alert(
+        db,
+        admin,
+        "Mot de passe réinitialisé",
+        f"{admin.username} a réinitialisé le mot de passe de {user.username}.",
     )
     notify(
         db,

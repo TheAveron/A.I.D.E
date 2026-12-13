@@ -192,7 +192,7 @@ export default function TrainEditor({
                     {isTrainAdmin && (
                         <small>
                             Pour confier le train à un autre joueur ou à une
-                            autre faction, passez par un admin trains via
+                            autre faction, passez par un admin réseau via
                             l&apos;API.
                         </small>
                     )}

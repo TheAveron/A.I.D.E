@@ -26,6 +26,8 @@ const FEED_HINTS: Record<DiscordFeed, string> = {
     events: "Les événements du serveur publiés sur le site, et leur rappel une heure avant.",
     site_status:
         "Le bot prévient ici quand le site ne lui répond plus depuis une minute et demie, puis quand il répond de nouveau. Un salon lu par l'équipe suffit.",
+    staff_alerts:
+        "Chaque rôle de l'équipe donné ou retiré, et chaque mot de passe réinitialisé par un admin. Choisissez un salon que seule l'équipe peut lire.",
 };
 
 /** The Discord settings: is the bot running, where each feed is posted. */

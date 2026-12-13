@@ -297,8 +297,7 @@ def cancel_transaction(
 
 # ── Currencies ────────────────────────────────────────────────────────────
 
-# Whoever runs every currency, and the market's moderators
-_currency_staff = require(Capability.MANAGE_CURRENCIES, Capability.MODERATE_MARKET)
+_currency_staff = require(Capability.MANAGE_CURRENCIES)
 
 
 def _currency_out(currency: Currency) -> AdminCurrencyOut:

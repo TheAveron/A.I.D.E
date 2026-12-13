@@ -5,7 +5,8 @@ export type DiscordFeed =
     | "schematics"
     | "network_board"
     | "events"
-    | "site_status";
+    | "site_status"
+    | "staff_alerts";
 
 export interface DiscordChannelType {
     channel_id: string;

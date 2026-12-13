@@ -11,18 +11,19 @@ from ..database import Base
 class GlobalRoleName(str, Enum):
     """The server-wide roles that exist."""
 
-    ADMIN = "admin"  # everything an admin may do (approve factions, ...)
-    TRAIN_ADMIN = "train_admin"  # manages every train, line and station
-    MONEY_ADMIN = "money_admin"  # manages every currency
-    # chooses the Discord channels the site posts to, watches the bot
-    DISCORD_ADMIN = "discord_admin"
+    # What each allows: app/core/permissions.CATEGORIES
+    ADMIN = "admin"  # accounts and roles, and root: everything
+    TRAIN_ADMIN = "train_admin"  # the network
+    MONEY_ADMIN = "money_admin"  # the economy
+    COMMUNITY_ADMIN = "community_admin"  # the community
+    DISCORD_ADMIN = "discord_admin"  # Discord
 
 
 class GlobalRole(Base):
     """A server-wide role held by a user, outside any faction.
 
-    One row per (user, role): "admin", "train_admin", "money_admin", and
-    whatever comes next (moderators...). Keeping them here, rather than as
+    One row per (user, role): "admin", "train_admin", "money_admin",
+    "community_admin", "discord_admin". Keeping them here, rather than as
     columns of `users`, means a new role is a new value, not a migration.
     """
 

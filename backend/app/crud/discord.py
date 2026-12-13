@@ -45,6 +45,7 @@ FEED_LABELS = {
     DiscordFeed.NETWORK_BOARD: "Tableau d'état du réseau",
     DiscordFeed.EVENTS: "Événements",
     DiscordFeed.SITE_STATUS: "Alertes : le site ne répond plus / de nouveau",
+    DiscordFeed.STAFF_ALERTS: "Alertes de l'équipe : rôles et mots de passe",
 }
 
 _STATUS_LABELS = {
@@ -190,6 +191,24 @@ def announcement_published(
             "path": "/",
             "author": _author(db, author),
             "ends_at": _iso(announcement.ends_at),
+        },
+    )
+
+
+def staff_alert(
+    db: Session, actor: User, title: str, text: str, path: str = "/admin"
+) -> Optional[DiscordOutbox]:
+    """A sensitive change made by the staff (a role, a password), for the
+    team's channel. Next to the audit trail, so that the team sees it at once."""
+    return enqueue(
+        db,
+        DiscordFeed.STAFF_ALERTS,
+        {
+            "type": "staff_alert",
+            "title": _cut(title, TITLE_MAX),
+            "text": _cut(text, TEXT_MAX),
+            "path": path,
+            "author": _author(db, actor),
         },
     )
 

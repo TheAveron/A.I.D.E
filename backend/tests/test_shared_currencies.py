@@ -342,7 +342,7 @@ def test_a_money_admin_runs_every_currency_and_is_audited(senv):
         ("mona", "currency_faction_removed"),
     ]
 
-    # mona reads the currency part of the trail, nothing else
+    # mona reads the economy's part of the trail, nothing else
     trail = c.get("/admin/audit", headers=h)
     assert trail.status_code == 200
     assert {e["target_type"] for e in trail.json()} == {"currency"}
@@ -423,8 +423,9 @@ def test_a_money_admin_has_the_currency_admin_tools(senv):
         headers=senv.h("mona"),
     )
     assert r.status_code == 201
-    # the rest of the admin tools stay for admins
-    assert c.get("/admin/offers", headers=senv.h("mona")).status_code == 403
+    # the economy's other tools are theirs too, the accounts stay the admin's
+    assert c.get("/admin/offers", headers=senv.h("mona")).status_code == 200
+    assert c.get("/admin/users", headers=senv.h("mona")).status_code == 403
     assert c.get("/admin/currencies", headers=senv.h("bob")).status_code == 403
 
 

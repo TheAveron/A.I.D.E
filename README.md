@@ -34,7 +34,17 @@ A.I.D.E est une application web full-stack qui gère l'économie virtuelle d'un 
 - **Réseau de transport** : stations, lignes et trains, avec une page dédiée pour chacun.
 - **Documentation** : documents Markdown par serveur et par faction, éditeur intégré.
 - **Archives et cartes** : documentation et cartes des anciens serveurs (Cube Crusaders, Age of Steam), carte actuelle avec calques.
-- **Administration** : panneau d'administration, rôles globaux, gestion du marché.
+- **Administration** : panneau d'administration, rôles de l'équipe par catégorie, gestion du marché, journal des actions et alertes de l'équipe sur Discord.
+
+  | Rôle | Catégorie | Ce qu'il permet |
+  |---|---|---|
+  | `admin` | Comptes et rôles | Accès complet (root) : comptes, rôles de l'équipe, suppression de factions, clé du bot, tout le journal, et tout ce que permettent les autres rôles. À réserver à très peu de comptes. |
+  | `money_admin` | Économie | Monnaies, modération des offres et des transactions, approbation des factions. |
+  | `train_admin` | Réseau | Trains, lignes, gares et perturbations de tout le monde, codes d'adresse, conformité des schematics aux normes ferroviaires. |
+  | `community_admin` | Communauté | Annonces et événements du serveur et des factions, calques de la carte, modération des schematics, des profils et des emblèmes. |
+  | `discord_admin` | Discord | Salons où le site publie, état du bot, messages en échec. |
+
+  Chacun lit dans le journal la partie de sa catégorie. Chaque rôle donné ou retiré et chaque mot de passe réinitialisé par un admin est inscrit au journal et annoncé dans le salon Discord « Alertes de l'équipe » s'il est choisi.
 
 ## Structure du dépôt
 
@@ -516,13 +526,13 @@ DISCORD_FORUM_IMPORT=0
 
 Tant que `backend/bot/.env` n'existe pas, le bot lit ses réglages (et seulement ceux-là) dans `backend/app/config/.env`, et le signale dans son journal. Pour séparer : déplacez `DISCORD_BOT_TOKEN`, `AIDE_BOT_API_KEY` et `DISCORD_ALERT_CHANNEL_ID` dans `backend/bot/.env`, copiez-y `DISCORD_GUILD_ID` et `AIDE_SITE_URL` (le site s'en sert aussi), puis relancez le bot.
 
-**La clé du bot** : un admin qui a aussi le rôle Admin Discord la crée dans l'administration, onglet **Discord**, bloc « Clé du bot ». Elle n'est affichée qu'une fois : copiez-la dans `AIDE_BOT_API_KEY` et relancez le bot. Le site n'en garde que l'empreinte. **Changer la clé** invalide aussitôt l'ancienne (le changement est inscrit au journal) : le bot s'arrête jusqu'à ce que la nouvelle soit dans ses réglages. À faire en cas de fuite.
+**La clé du bot** : un admin la crée dans l'administration, onglet **Discord**, bloc « Clé du bot ». Elle n'est affichée qu'une fois : copiez-la dans `AIDE_BOT_API_KEY` et relancez le bot. Le site n'en garde que l'empreinte. **Changer la clé** invalide aussitôt l'ancienne (le changement est inscrit au journal) : le bot s'arrête jusqu'à ce que la nouvelle soit dans ses réglages. À faire en cas de fuite.
 
 - **Windows** : `scripts\start.bat` lance le bot dans une fenêtre à part quand `DISCORD_BOT_TOKEN` et `AIDE_BOT_API_KEY` sont remplis. À la main : `cd backend` puis `.venv\Scripts\python -m bot`.
 - **Linux** : `cd backend && .venv/bin/python -m bot`.
 - **Docker** : le service `bot` de `compose.prod.yaml` (même image que le backend). Il n'est relié qu'au backend, par un réseau à part (`botlink`), et à Internet pour joindre Discord. Il ne voit pas la base. Sans jeton, il s'arrête aussitôt et ne redémarre pas.
 
-Ensuite, sur le site, un admin donne le rôle **Admin Discord** à qui gérera le bot (onglet **Comptes** de l'administration). Être admin ne suffit pas. L'onglet **Discord** de l'administration montre l'état du bot. Il sert à choisir le salon de chaque publication, à attribuer à chaque faction son salon d'annonces et à envoyer un message de test. La faction active ensuite la publication depuis sa page, sous ses annonces. Qui peut lire chaque salon se règle sur Discord.
+Ensuite, sur le site, un admin donne le rôle **Admin Discord** à qui gérera le bot (onglet **Comptes** de l'administration). Un admin a aussi accès à tout cela. L'onglet **Discord** de l'administration montre l'état du bot. Il sert à choisir le salon de chaque publication, à attribuer à chaque faction son salon d'annonces et à envoyer un message de test. La faction active ensuite la publication depuis sa page, sous ses annonces. Qui peut lire chaque salon se règle sur Discord.
 
 Une faction peut aussi publier son **journal d'activité** dans son salon, groupe par groupe (membres, rôles, faction, offres, documents), depuis le bloc « Sur Discord » de ses annonces. Le journal est réservé aux membres : seul un membre de la faction qui écrit ses annonces peut l'activer, en confirmant que le salon n'est lisible que par la faction ; un changement de salon le désactive. Les demandes d'adhésion ont leur propre case, qu'un membre qui gère les adhésions est seul à pouvoir cocher : chaque nouvelle demande arrive alors avec les boutons **Accepter** et **Refuser**, qui agissent avec les droits du compte du site lié à Discord de celui qui clique (sans compte lié ou sans le droit, rien ne se passe) ; le message indique ensuite qui a décidé. Les échecs d'envoi n'apparaissent pas dans l'onglet Discord de l'administration.
 
@@ -575,11 +585,11 @@ Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au 
 
 Chaque joueur choisit, type par type, ce qu'il reçoit sur le site et en message privé du bot (Paramètres > Notifications, ou `/notification`). Les messages privés sont coupés par défaut et demandent un compte lié. Les avis de sécurité (mot de passe réinitialisé, liaison Discord) arrivent toujours sur le site et jamais sur Discord. Si le joueur a fermé ses messages privés, le message est abandonné ; ces échecs n'apparaissent pas dans l'onglet Discord de l'administration.
 
-Les commandes sont exécutées par le site (`backend/app/discord_commands.py`), à la demande du bot. Le bot transmet l'identifiant Discord de la personne. Le site retrouve le compte lié et n'accepte que les commandes de sa liste : jamais de mot de passe, de page d'administration ou de suppression de compte. Les commandes qui modifient le site passent par les mêmes fonctions que le site : mêmes droits (chef ou rôle « annonces » pour une faction, admin pour le serveur, admin trains ou faction responsable pour une ligne), mêmes notifications, même journal d'audit. Ce qui en sort est signé du compte du site et du compte Discord, avec la mention « publié depuis Discord ».
+Les commandes sont exécutées par le site (`backend/app/discord_commands.py`), à la demande du bot. Le bot transmet l'identifiant Discord de la personne. Le site retrouve le compte lié et n'accepte que les commandes de sa liste : jamais de mot de passe, de page d'administration ou de suppression de compte. Les commandes qui modifient le site passent par les mêmes fonctions que le site : mêmes droits (chef ou rôle « annonces » pour une faction, admin communauté pour le serveur, admin réseau ou faction responsable pour une ligne), mêmes notifications, même journal d'audit. Ce qui en sort est signé du compte du site et du compte Discord, avec la mention « publié depuis Discord ».
 
 ### Connexion avec Discord
 
-Un joueur peut lier son compte du site à son compte Discord (Paramètres > Compte Discord, avec son mot de passe), puis se connecter avec le bouton « Se connecter avec Discord ». Le site ne reçoit de Discord que l'identifiant et le pseudo (portée `identify`, plus `guilds.members.read` si la création de compte par Discord est active, voir plus bas), et ne garde aucun jeton Discord. Les comptes de l'équipe (admin, admin trains, admin monnaies, admin Discord) peuvent lier Discord mais se connectent toujours avec leur mot de passe. Si un joueur perd son compte Discord, un admin le délie depuis l'onglet Comptes et lui donne un nouveau mot de passe.
+Un joueur peut lier son compte du site à son compte Discord (Paramètres > Compte Discord, avec son mot de passe), puis se connecter avec le bouton « Se connecter avec Discord ». Le site ne reçoit de Discord que l'identifiant et le pseudo (portée `identify`, plus `guilds.members.read` si la création de compte par Discord est active, voir plus bas), et ne garde aucun jeton Discord. Les comptes de l'équipe (admin, admin réseau, admin économie, admin communauté, admin Discord) peuvent lier Discord mais se connectent toujours avec leur mot de passe. Si un joueur perd son compte Discord, un admin le délie depuis l'onglet Comptes et lui donne un nouveau mot de passe.
 
 Pour l'activer :
 

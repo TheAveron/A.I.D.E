@@ -43,13 +43,15 @@ export const GLOBAL_ROLES = [
     "admin",
     "train_admin",
     "money_admin",
+    "community_admin",
     "discord_admin",
 ] as const;
 
 /** What each server-wide role is called on screen. */
 export const GLOBAL_ROLE_LABELS: Record<string, string> = {
     admin: "Administrateur",
-    train_admin: "Admin trains",
-    money_admin: "Admin monnaies",
+    train_admin: "Admin réseau",
+    money_admin: "Admin économie",
+    community_admin: "Admin communauté",
     discord_admin: "Admin Discord",
 };

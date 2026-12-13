@@ -307,8 +307,8 @@ function AdminTrains({ isTrainAdmin }: { isTrainAdmin: boolean }) {
             <h2>Réseau ferré</h2>
             <p>
                 {isTrainAdmin
-                    ? "En tant qu'admin trains, vous pouvez modifier ou retirer tous les trains, lignes et gares depuis leurs pages. Ces actions sont inscrites au journal."
-                    : "Seul un admin trains peut modifier les trains, lignes et gares des autres. Donnez ce rôle depuis l'onglet Comptes."}
+                    ? "En tant qu'admin réseau, vous pouvez modifier ou retirer tous les trains, lignes et gares depuis leurs pages. Ces actions sont inscrites au journal."
+                    : "Seul un admin réseau peut modifier les trains, lignes et gares des autres. Donnez ce rôle depuis l'onglet Comptes."}
             </p>
             <div className="toolbar">
                 <Link className="button" to="/trains">

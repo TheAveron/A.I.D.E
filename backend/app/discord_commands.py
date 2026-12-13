@@ -554,7 +554,7 @@ def post_disruption(
         return Reply(f"❌ Aucune ligne « {code[:20]} » sur le site.")
     if not can_manage_line(user, line):
         return Reply(
-            "❌ Seuls un admin trains et la faction responsable de la ligne "
+            "❌ Seuls un admin réseau et la faction responsable de la ligne "
             "peuvent publier un avis."
         )
     token = crud_discord.published_via.set("discord")
@@ -592,7 +592,7 @@ def end_disruption(db: Session, site_url: str, discord_id: int, code: str) -> Re
         return Reply(f"❌ Aucune ligne « {code[:20]} » sur le site.")
     if not can_manage_line(user, line):
         return Reply(
-            "❌ Seuls un admin trains et la faction responsable de la ligne "
+            "❌ Seuls un admin réseau et la faction responsable de la ligne "
             "peuvent clore un avis."
         )
     active = [n for n in crud_notice.list_notices(db, line) if n.active]
