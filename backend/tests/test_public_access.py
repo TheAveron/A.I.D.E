@@ -14,6 +14,8 @@ PUBLIC_FACTION_READS = [
 
 # What the faction page shows to its visitors only once they log in
 MEMBERS_ONLY = [
+    "/users/faction/1",
+    "/roles/faction/1",
     "/factions/1/activity",
     "/announcements/faction/1",
     "/currencies",

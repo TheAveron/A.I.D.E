@@ -21,7 +21,9 @@ def test_counts_every_faction_including_empty_ones(env):
 def test_counts_match_the_per_faction_member_lists(env):
     counts = env.client.get("/factions/member_counts").json()
     for faction_id, count in counts.items():
-        members = env.client.get(f"/users/faction/{faction_id}").json()
+        members = env.client.get(
+            f"/users/faction/{faction_id}", headers=env.h("alice")
+        ).json()
         assert len(members) == count
 
 
