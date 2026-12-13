@@ -15,6 +15,7 @@ import FormDialog from "../../components/common/form_dialog";
 import { readableOn } from "../../utils/mapcolors";
 import { MAINTENANCE_LINE, SERVICE_NAMES } from "../../utils/trains";
 import Factionname from "../../components/factions/factionname";
+import { useAuth } from "../../utils/authcontext";
 
 /**
  * One line: its state, its stations in order and its trains. Those who may
@@ -26,6 +27,8 @@ export default function LinePage() {
     const { trains } = useTrains({ line: code }, !!code);
     const { notices, refresh: refreshNotices } = useLineNoticesOf(code);
     const rights = useTrainRights();
+    // The trains' pages are for players: a visitor reads their names only
+    const { token } = useAuth();
 
     if (error) return <p role="alert">{error}</p>;
     if (loading) return <p>Chargement...</p>;
@@ -155,9 +158,13 @@ export default function LinePage() {
                     <ul>
                         {trains.map((t) => (
                             <li key={t.train_id}>
-                                <Link to={`/train/${t.train_id}`}>
-                                    {t.display_name}
-                                </Link>
+                                {token ? (
+                                    <Link to={`/train/${t.train_id}`}>
+                                        {t.display_name}
+                                    </Link>
+                                ) : (
+                                    t.display_name
+                                )}
                                 {t.service && (
                                     <small> ({SERVICE_NAMES[t.service]})</small>
                                 )}

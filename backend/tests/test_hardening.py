@@ -101,7 +101,7 @@ class TestUsersDoNotLeakEmails:
     def test_lookups_by_id_name_and_faction_hide_the_email(self, env):
         by_id = env.client.get("/users/detail/1").json()
         by_name = env.client.get("/users/from_name/alice").json()
-        by_faction = env.client.get("/users/faction/1").json()
+        by_faction = env.client.get("/users/faction/1", headers=env.h("newbie")).json()
         for payload in (by_id, by_name, *by_faction):
             assert "email" not in payload
             assert payload["username"] == "alice"
