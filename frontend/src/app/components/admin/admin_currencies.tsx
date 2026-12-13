@@ -241,7 +241,7 @@ export default function AdminCurrencies() {
             </form>
             {message && <p role="status">{message}</p>}
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Monnaie</th>
@@ -266,13 +266,13 @@ export default function AdminCurrencies() {
                         ) : (
                             currencies.map((c) => (
                                 <tr key={c.currency_id}>
-                                    <td>
+                                    <td data-label="Monnaie">
                                         {c.name}
                                         {c.symbol && (
                                             <small> ({c.symbol})</small>
                                         )}
                                     </td>
-                                    <td>
+                                    <td data-label="Factions">
                                         {c.factions.length === 0
                                             ? "-"
                                             : c.factions.map((f, i) => (
@@ -293,8 +293,10 @@ export default function AdminCurrencies() {
                                                   </span>
                                               ))}
                                     </td>
-                                    <td>{c.total_in_circulation}</td>
-                                    <td>
+                                    <td data-label="Total en circulation">
+                                        {c.total_in_circulation}
+                                    </td>
+                                    <td className="card-actions">
                                         <CurrencyEditor
                                             key={`${c.name}/${c.symbol}/${c.total_in_circulation}`}
                                             currency={c}

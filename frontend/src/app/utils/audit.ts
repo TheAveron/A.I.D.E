@@ -12,6 +12,7 @@ export const AUDIT_LABELS: Record<string, string> = {
     faction_emblem_removed: "Emblème de faction retiré",
     train_changed: "Train modifié",
     train_retired: "Train retiré",
+    train_restored: "Train remis en service",
     line_changed: "Ligne modifiée",
     line_deleted: "Ligne supprimée",
     line_notice_changed: "Avis de ligne modifié",

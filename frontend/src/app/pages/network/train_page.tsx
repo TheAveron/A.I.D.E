@@ -4,6 +4,7 @@ import { useTrain, useTrainHistory } from "../../hooks/network/trains";
 import { useTrainRights } from "../../hooks/network/trainrights";
 import TrainBoard from "../../components/network/train_board";
 import TrainEditor from "../../components/network/train_editor";
+import TrainRestore from "../../components/network/train_restore";
 import TrainOwner from "../../components/network/train_owner";
 import Username from "../../components/users/username";
 import { formatDate, formatDateTime } from "../../utils/dates";
@@ -13,6 +14,7 @@ const ACTIONS = {
     CREATED: "Enregistré",
     UPDATED: "Modifié",
     RETIRED: "Retiré",
+    RESTORED: "Remis en service",
 } as const;
 
 /** One train: its name, owner, history, and (for those who may) its editor. */
@@ -69,7 +71,7 @@ export default function TrainPage() {
             <div className="snippet-container">
                 <h2>Historique</h2>
                 <div className="table-container">
-                    <table>
+                    <table className="card-table">
                         <thead>
                             <tr>
                                 <th>Date</th>
@@ -82,13 +84,19 @@ export default function TrainPage() {
                         <tbody>
                             {history.map((h) => (
                                 <tr key={h.history_id}>
-                                    <td>
+                                    <td data-label="Date">
                                         {formatDateTime(h.created_at)}
                                     </td>
-                                    <td>{ACTIONS[h.action]}</td>
-                                    <td>{h.old_name ?? "-"}</td>
-                                    <td>{h.new_name ?? "-"}</td>
-                                    <td>
+                                    <td data-label="Événement">
+                                        {ACTIONS[h.action]}
+                                    </td>
+                                    <td data-label="Ancien nom">
+                                        {h.old_name ?? "-"}
+                                    </td>
+                                    <td data-label="Nouveau nom">
+                                        {h.new_name ?? "-"}
+                                    </td>
+                                    <td data-label="Par">
                                         {h.actor_user_id ? (
                                             <Username
                                                 userId={String(h.actor_user_id)}
@@ -113,6 +121,9 @@ export default function TrainPage() {
                     isTrainAdmin={rights.isTrainAdmin}
                     onChanged={changed}
                 />
+            )}
+            {rights.user && train.retired_at && rights.canManage(train) && (
+                <TrainRestore train={train} onChanged={changed} />
             )}
         </div>
     );

@@ -21,7 +21,7 @@ export interface TrainType {
 
 export interface TrainHistoryType {
     history_id: number;
-    action: "CREATED" | "UPDATED" | "RETIRED";
+    action: "CREATED" | "UPDATED" | "RETIRED" | "RESTORED";
     old_name: string | null;
     new_name: string | null;
     actor_user_id: number | null;

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from ..core import get_current_user
+from ..crud import discord_avatar
 from ..crud import preferences as crud
 from ..database import User, get_db
 from ..schemas import PreferencesOut, PreferencesUpdate
@@ -29,5 +30,8 @@ def update_preferences(
         db, current_user.user_id, body.model_dump(exclude_unset=True)
     )
     db.commit()
+    if row.hide_discord_avatar:
+        # Refused: nothing of the picture stays on the site
+        discord_avatar.forget(current_user.user_id)
     db.refresh(row)
     return row

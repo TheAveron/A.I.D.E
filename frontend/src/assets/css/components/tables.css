@@ -182,3 +182,121 @@ td [role="alert"] {
         width: 4.5rem;
     }
 }
+
+/* ── Tables on a phone: one card per row instead of a squeezed table ──
+   A <table class="card-table"> turns each row into a card under 700 px:
+   every cell shows its column name (data-label) on the left and its value
+   on the right. Optional cell classes:
+   - card-title: the title of the card, shown first and without a label
+     (by default the first cell, when no cell of the row is the title);
+   - card-wide: a long text (description, note), under its label;
+   - card-actions: the buttons, at the bottom right.
+   Loading, empty and error rows (td[colspan]) stay plain lines. */
+@media (max-width: 700px) {
+    /* The page scrolls, not a box inside it */
+    .table-container:has(> .card-table) {
+        max-height: none;
+    }
+
+    .card-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .card-table,
+    .card-table tbody,
+    .card-table tr {
+        display: block;
+    }
+
+    .card-table tr {
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .card-table tr:not(:has(> td[colspan])) {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .card-table tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .card-table tbody tr:hover td {
+        background-color: transparent;
+    }
+
+    .card-table td {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: baseline;
+        gap: 0.25rem 0.5rem;
+        padding: 0.2rem 0;
+        border: 0;
+        text-align: right;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .card-table td[data-label]::before {
+        content: attr(data-label);
+        flex: none;
+        /* The label on the left, the value (one or more elements) on the right */
+        margin-right: auto;
+        padding-right: 0.5rem;
+        color: var(--muted);
+        font-size: 0.85rem;
+        text-align: left;
+    }
+
+    /* A cell left empty or without value takes no line */
+    .card-table td:empty {
+        display: none;
+    }
+
+    .card-table td.card-title,
+    .card-table tr:not(:has(> .card-title)) > td:first-child:not([colspan]) {
+        order: -1;
+        justify-content: flex-start;
+        padding-bottom: 0.4rem;
+        font-weight: 600;
+        text-align: left;
+    }
+
+    .card-table td.card-title::before,
+    .card-table tr:not(:has(> .card-title)) > td:first-child::before {
+        display: none;
+    }
+
+    .card-table td.card-wide {
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .card-table td.card-actions {
+        justify-content: flex-end;
+        padding-top: 0.5rem;
+    }
+
+    .card-table td.card-actions::before {
+        display: none;
+    }
+
+    .card-table td.card-actions form {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .card-table td[colspan] {
+        display: block;
+        text-align: center;
+    }
+}

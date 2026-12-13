@@ -18,7 +18,7 @@ from ..database import Announcement, Faction, User
 from ..database.clock import utcnow
 from ..misc import is_faction_announcer
 from ..schemas import AnnouncementCreate, AnnouncementUpdate
-from . import discord
+from . import discord, follow
 from .notification import notify_many
 
 # What the home page and a faction page show at most
@@ -85,9 +85,15 @@ def list_global(db: Session, include_expired: bool = False) -> list[Announcement
 
 
 def list_faction(
-    db: Session, faction_id: int, include_expired: bool = False
+    db: Session,
+    faction_id: int,
+    include_expired: bool = False,
+    public_only: bool = False,
 ) -> list[Announcement]:
-    return _list(db, Announcement.faction_id == faction_id, include_expired)
+    scope = Announcement.faction_id == faction_id
+    if public_only:
+        scope = scope & Announcement.is_public.is_(True)
+    return _list(db, scope, include_expired)
 
 
 def create_announcement(
@@ -106,6 +112,7 @@ def create_announcement(
         title=body.title,
         content=body.content,
         pinned=body.pinned,
+        is_public=body.is_public if faction is not None else False,
         ends_at=body.ends_at,
         author_user_id=author.user_id,
     )
@@ -141,13 +148,22 @@ def create_announcement(
             f"Annonce de {faction.name} : {body.title}",
             f"/faction/{faction.faction_id}",
         )
+        if announcement.is_public:
+            follow.announcement_published(db, faction, announcement, author)
     discord.announcement_published(db, announcement, author)
     return announcement, faction
 
 
 def update_announcement(
-    db: Session, announcement: Announcement, body: AnnouncementUpdate
+    db: Session, announcement: Announcement, body: AnnouncementUpdate, author: User
 ) -> Announcement:
+    """Change it; a faction's announcement made public is then sent to
+    the faction's followers (the caller commits)."""
+    was_public = announcement.is_public
     for field, value in body.model_dump(exclude_unset=True).items():
+        if field == "is_public" and announcement.faction_id is None:
+            continue
         setattr(announcement, field, value)
+    if announcement.is_public and not was_public:
+        follow.announcement_published(db, announcement.faction, announcement, author)
     return announcement

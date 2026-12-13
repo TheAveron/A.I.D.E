@@ -19,6 +19,7 @@ def test_the_defaults_when_nothing_was_saved(penv):
     assert r.json() == {
         "theme": "dark",
         "map_display": None,
+        "hide_discord_avatar": False,
     }
     s = penv.Session()
     assert s.query(UserPreferences).count() == 0  # reading creates nothing
@@ -37,6 +38,7 @@ def test_a_change_only_touches_what_was_sent(penv):
     assert r.json() == {
         "theme": "light",
         "map_display": None,
+        "hide_discord_avatar": False,
     }
     assert penv.client.get("/preferences", headers=h).json()["theme"] == "light"
     # somebody else's are their own
@@ -44,6 +46,7 @@ def test_a_change_only_touches_what_was_sent(penv):
     assert other == {
         "theme": "dark",
         "map_display": None,
+        "hide_discord_avatar": False,
     }
 
 

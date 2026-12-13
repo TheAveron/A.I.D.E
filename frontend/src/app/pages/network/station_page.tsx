@@ -10,6 +10,7 @@ import StationTransfer from "../../components/network/station_transfer";
 import Username from "../../components/users/username";
 import { DIMENSIONS, type LineType } from "../../types/trains";
 import { usePageTitle } from "../../utils/pagetitle";
+import FollowButton from "../../components/follows/follow_button";
 
 /** " (quai 1 vers Gamma, quai 2 vers Alpha)" for a line at this station. */
 function servedPlatforms(line: LineType, stationId: number): string {
@@ -88,6 +89,10 @@ export default function StationPage() {
                     <Link className="button button-quiet" to="/stations">
                         Toutes les gares
                     </Link>
+                    <FollowButton
+                        target="station"
+                        targetKey={String(station.station_id)}
+                    />
                     {canManage && (
                         <StationTransfer
                             station={station}

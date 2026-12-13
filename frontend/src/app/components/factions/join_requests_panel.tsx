@@ -44,7 +44,7 @@ export default function JoinRequestsPanel({
             {error && <p role="alert">{error}</p>}
             {actionError && <p role="alert">{actionError}</p>}
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Utilisateur</th>
@@ -65,16 +65,21 @@ export default function JoinRequestsPanel({
                         ) : (
                             requests.map((request) => (
                                 <tr key={request.request_id}>
-                                    <td>
+                                    <td data-label="Utilisateur">
                                         <Link to={`/user/${request.user_id}`}>
                                             {request.username}
                                         </Link>
                                     </td>
-                                    <td>{request.message ?? ""}</td>
-                                    <td>
+                                    <td
+                                        className="card-wide"
+                                        data-label="Message"
+                                    >
+                                        {request.message ?? ""}
+                                    </td>
+                                    <td data-label="Date">
                                         {formatDate(request.created_at)}
                                     </td>
-                                    <td>
+                                    <td className="card-actions">
                                         <button
                                             type="button"
                                             className="button"

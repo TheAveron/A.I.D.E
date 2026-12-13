@@ -22,6 +22,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 from .api import Api, ApiRefused, ApiUnavailable
+from .avatars import AvatarSync
 from .board import BOARD_EVERY, Board
 from .config import BotConfig
 from .embeds import build_embed
@@ -274,6 +275,7 @@ class AideBot(discord.Client):
         self.board = Board(api, config.site_url, self._find_channel)
         self.events = EventSync(api, lambda: self.guild)
         self.forum = ForumWatch(api, config.guild_id)
+        self.avatars = AvatarSync(api)
         self._reports = 0
         self.tree = app_commands.CommandTree(self)
         self.slash = SlashCommands(self.tree, api, config.site_url, config.guild_id)
@@ -369,7 +371,14 @@ class AideBot(discord.Client):
 
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         """Clicks on the buttons of the bot's messages (the slash commands
-        are answered by the command tree)."""
+        are answered by the command tree). Any interaction on the server
+        shows the player's profile picture: the site may want it."""
+        user = interaction.user
+        if interaction.guild_id == self.config.guild_id and not user.bot:
+            # The global picture, as Discord's login gives it (not the one
+            # a member may set for this server only)
+            avatar = user.avatar.key if user.avatar is not None else None
+            self.avatars.seen(user.id, avatar)
         if interaction.type != discord.InteractionType.component:
             return
         custom_id = str((interaction.data or {}).get("custom_id", ""))
