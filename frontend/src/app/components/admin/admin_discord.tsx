@@ -425,7 +425,7 @@ function Failures({
                 renvoyez-les.
             </p>
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th scope="col">Date</th>
@@ -438,13 +438,19 @@ function Failures({
                     <tbody>
                         {settings.failures.map((f) => (
                             <tr key={f.outbox_id}>
-                                <td>{formatDateTime(f.created_at)}</td>
-                                <td>{labels[f.feed] ?? f.feed}</td>
-                                <td>{f.title}</td>
-                                <td>
+                                <td data-label="Date">
+                                    {formatDateTime(f.created_at)}
+                                </td>
+                                <td data-label="Type">
+                                    {labels[f.feed] ?? f.feed}
+                                </td>
+                                <td className="card-wide" data-label="Message">
+                                    {f.title}
+                                </td>
+                                <td className="card-wide" data-label="Erreur">
                                     {f.last_error ?? "-"} ({f.attempts} essais)
                                 </td>
-                                <td>
+                                <td className="card-actions">
                                     <button
                                         type="button"
                                         className="button button-quiet"

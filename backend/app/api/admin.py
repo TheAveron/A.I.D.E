@@ -17,6 +17,7 @@ from ..core.permissions import (ROLE_CAPABILITIES, ROOT_ROLE, Capability,
                                 capabilities_of, require)
 from ..crud import audit
 from ..crud import discord as discord_crud
+from ..crud import discord_avatar
 from ..crud import faction as faction_crud
 from ..crud.notification import notify
 from ..database import (AddressCodeRequest, AuditLog, DiscordAccount, Faction,
@@ -212,6 +213,7 @@ def unlink_discord(
         "/parametres",
     )
     db.commit()
+    discord_avatar.forget(user.user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

@@ -104,7 +104,7 @@ export default function LinePlatformsEditor({
     return (
         <form onSubmit={submit}>
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Gare</th>
@@ -118,8 +118,8 @@ export default function LinePlatformsEditor({
                             const c = choices[id];
                             return (
                                 <tr key={id}>
-                                    <td>{s.station.name}</td>
-                                    <td>
+                                    <td data-label="Gare">{s.station.name}</td>
+                                    <td data-label={`Vers ${last}`}>
                                         {i === stops.length - 1
                                             ? "Terminus"
                                             : select(
@@ -131,7 +131,7 @@ export default function LinePlatformsEditor({
                                                       choose(id, { toLast: v }),
                                               )}
                                     </td>
-                                    <td>
+                                    <td data-label={`Vers ${first}`}>
                                         {i === 0
                                             ? "Terminus"
                                             : select(

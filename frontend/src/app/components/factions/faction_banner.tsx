@@ -11,10 +11,12 @@ import type { FactionType } from "../../types/factions";
 import { DeleteFactionButton } from "./deletefaction";
 import { FactionEditor } from "./faction_editor";
 import FactionEmblem from "./faction_emblem";
+import FollowButton from "../follows/follow_button";
 
 /**
- * The top of a faction's page: its emblem and name, how to join it, and the
- * leader's actions (edit in a dialog, delete).
+ * The top of a faction's page: its emblem and name, how to join it, the
+ * button to follow it (non-members), and the leader's actions (edit in a
+ * dialog, delete).
  */
 export default function FactionBanner({
     faction,
@@ -48,6 +50,8 @@ export default function FactionBanner({
             window.alert(getErrorMessage(err));
         }
     };
+    // Members already get every announcement and event of their faction
+    const canFollow = !archived && !!user && !inFaction;
 
     const facts = archived
         ? ["Faction supprimée : seul son historique reste consultable"]
@@ -72,8 +76,14 @@ export default function FactionBanner({
                 />
             }
             actions={
-                canEdit || isLeader || moderateEmblem ? (
+                canFollow || canEdit || isLeader || moderateEmblem ? (
                     <>
+                        {canFollow && (
+                            <FollowButton
+                                target="faction"
+                                targetKey={String(faction.faction_id)}
+                            />
+                        )}
                         {moderateEmblem && (
                             <button
                                 type="button"

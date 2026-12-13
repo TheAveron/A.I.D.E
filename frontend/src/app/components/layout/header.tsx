@@ -9,6 +9,7 @@ import {
 import { Link, useLocation } from "react-router";
 
 import SearchDialog from "./search_dialog";
+import UserAvatar from "../common/user_avatar";
 import { useAuth } from "../../utils/authcontext";
 import { useMe } from "../../hooks/users/me";
 import { useUnreadCount } from "../../hooks/users/notifications";
@@ -295,19 +296,25 @@ function AccountMenu() {
             active={active}
             label={
                 <>
-                    <svg
-                        className="nav-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                    >
-                        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                        <circle cx="12" cy="7" r="4" />
-                    </svg>
+                    <UserAvatar
+                        url={user?.avatar_url}
+                        size="small"
+                        fallback={
+                            <svg
+                                className="nav-icon"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
+                        }
+                    />
                     <span>{user?.username ?? "Compte"}</span>
                 </>
             }

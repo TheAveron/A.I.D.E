@@ -114,6 +114,9 @@ class UserPublic(UserOut):
 
     mc_username: str | None = None
     bio: str | None = None
+    # The Discord profile picture, served by the site (None: initials instead).
+    # Only filled on a player's own page and /users/me.
+    avatar_url: str | None = None
 
 
 class UserFull(UserPublic):

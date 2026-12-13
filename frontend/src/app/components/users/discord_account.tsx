@@ -3,7 +3,10 @@ import { useId, useState, type FormEvent } from "react";
 import { useLocation } from "react-router";
 
 import FormDialog from "../common/form_dialog";
+import UserAvatar from "../common/user_avatar";
 import { useDiscordLink } from "../../hooks/discord/discord";
+import { useMe } from "../../hooks/users/me";
+import { usePreferences } from "../../hooks/users/preferences";
 import { getErrorMessage } from "../../utils/apierror";
 import { formatDate } from "../../utils/dates";
 import { discordResult } from "../../utils/discordlogin";
@@ -127,6 +130,44 @@ function NewPasswordForm() {
     );
 }
 
+/**
+ * The Discord profile picture on the site (profile, header): shown unless
+ * the player refuses it. Refused, the site deletes the image it kept.
+ */
+function AvatarChoice() {
+    const { preferences, saving, saveError, save } = usePreferences();
+    const { user, refresh } = useMe();
+    if (!preferences) return null;
+
+    const change = async (hide: boolean) => {
+        if (await save({ hide_discord_avatar: hide })) refresh();
+    };
+
+    return (
+        <div className="discord-avatar-choice">
+            <UserAvatar url={user?.avatar_url} size="large" />
+            <div>
+                <label>
+                    <input
+                        type="checkbox"
+                        checked={preferences.hide_discord_avatar}
+                        disabled={saving}
+                        onChange={(e) => void change(e.target.checked)}
+                    />
+                    Ne pas utiliser ma photo Discord
+                </label>
+                <p className="discord-avatar-help">
+                    Sans cette case, votre photo de profil Discord s'affiche sur
+                    votre page de joueur et dans le menu du site. Le site la
+                    télécharge et l'affiche lui-même : votre navigateur et celui
+                    des visiteurs ne contactent pas Discord.
+                </p>
+                {saveError && <p role="alert">{saveError}</p>}
+            </div>
+        </div>
+    );
+}
+
 /** Settings: link the account to Discord (to log in with it), or unlink. */
 export default function DiscordAccount() {
     const { link, error, refresh } = useDiscordLink();
@@ -173,6 +214,7 @@ export default function DiscordAccount() {
                             <NewPasswordForm />
                         </FormDialog>
                     )}
+                    <AvatarChoice />
                 </>
             ) : link.linked ? (
                 <>
@@ -190,6 +232,7 @@ export default function DiscordAccount() {
                     >
                         <PasswordForm action="Délier" send={unlink} />
                     </FormDialog>
+                    <AvatarChoice />
                 </>
             ) : !link.enabled ? (
                 <p>
@@ -201,8 +244,9 @@ export default function DiscordAccount() {
                 <>
                     <p>
                         Liez votre compte Discord pour vous connecter avec lui.
-                        Le site ne reçoit que votre identifiant et votre pseudo
-                        Discord.
+                        Le site ne reçoit que votre identifiant, votre pseudo et
+                        votre photo de profil Discord (que vous pourrez choisir
+                        de ne pas afficher).
                     </p>
                     <FormDialog
                         label="Lier mon compte Discord"

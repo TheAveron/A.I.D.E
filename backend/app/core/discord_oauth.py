@@ -1,6 +1,7 @@
 """Talking to Discord for "log in with Discord" (OAuth2, authorization code).
 
-Scope "identify": the id and the name of the account, no e-mail, no list of
+Scope "identify": the id, the name and the profile picture of the account
+(its hash: the site downloads the image itself), no e-mail, no list of
 servers. Logging in also asks "guilds.members.read" when accounts can be
 created with Discord: with it the player's own token tells whether they are a
 member of the Cube Crusader server, so the site needs no bot token. The client
@@ -13,6 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from typing import Optional
 
 from . import settings
 
@@ -40,6 +42,8 @@ class DiscordUser:
     # Discord's token, for the membership check of the same request; never
     # stored, never printed
     access_token: str = field(default="", repr=False, compare=False)
+    # The hash of the profile picture (None: Discord's default picture)
+    avatar: Optional[str] = None
 
 
 def redirect_uri() -> str:
@@ -111,8 +115,12 @@ def fetch_user(access_token: str) -> DiscordUser:
         raise DiscordError("No account id")
     # The display name when there is one, else the unique name
     name = answer.get("global_name") or answer.get("username") or discord_id
+    avatar = answer.get("avatar")
     return DiscordUser(
-        discord_id=discord_id, username=str(name)[:100], access_token=access_token
+        discord_id=discord_id,
+        username=str(name)[:100],
+        avatar=avatar if isinstance(avatar, str) and len(avatar) <= 40 else None,
+        access_token=access_token,
     )
 
 

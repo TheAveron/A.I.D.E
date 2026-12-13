@@ -26,6 +26,11 @@ class Announcement(Base):
     pinned: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # A faction's announcement that everybody may read, and that is sent to
+    # the faction's followers (crud/follow.py). Server ones are all public.
+    is_public: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     # Not shown any more from this moment on (null: stays up)
     ends_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 

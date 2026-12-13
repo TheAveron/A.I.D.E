@@ -53,6 +53,7 @@ class TrainAction(str, Enum):
     CREATED = "CREATED"
     UPDATED = "UPDATED"  # a change of line, service, name or owner
     RETIRED = "RETIRED"
+    RESTORED = "RESTORED"  # back in service after a retirement
 
 
 class LineStatus(str, Enum):
