@@ -277,6 +277,7 @@ Suivez l'[installation](#installation) du backend (le frontend n'est pas nécess
 | `AIDE_CADDY` | `1` : `scripts\start.bat` lance Caddy (HTTPS) devant le backend. Absent : HTTP simple sur le port 80 |
 | `SCHEMATICS_DIR` | Dossier des schematics envoyés par les joueurs. Par défaut `backend/uploads/schematics` ; de préférence hors du dépôt |
 | `PREVIEWS_DIR` | Dossier des images d'aperçu des liens de la carte partagés sur Discord. Par défaut `backend/uploads/previews` |
+| `AVATARS_DIR` | Dossier des photos de profil Discord des comptes liés, téléchargées par le site (un cache, qu'on peut vider). Par défaut `backend/uploads/avatars` |
 | `PREVIEWS_MAX_MB`, `PREVIEWS_PER_HOUR` | Plafonds de ces images : place sur le disque (1024 Mo par défaut) et nouvelles images par heure pour tout le site (120 par défaut). Au-delà, les liens restent sans image |
 | `AIDE_BACKUP_DIR` | Dossier des [sauvegardes automatiques](#sauvegardes-automatiques) |
 | `AIDE_SITE_URL` | Adresse publique du site (liens, connexion Discord). Par défaut `https://cubecrusader.serveminecraft.net` : en HTTP simple, mettez `http://cubecrusader.serveminecraft.net` |
@@ -554,6 +555,7 @@ Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au 
 
 | Commande | Qui | Ce qu'elle fait |
 | --- | --- | --- |
+| `/aide [thème]` | tout le monde | Les commandes du bot, une page par thème (carte et réseau, marché, factions et profil, annonces et notifications), avec un menu et des boutons pour changer de page ; 🔒 marque celles qui demandent un compte lié. Réponse visible de vous seul, même quand le site est injoignable |
 | `/carte x z [dimension] [nom]` | tout le monde | Lien vers cette position de la carte, avec son aperçu |
 | `/ligne <ligne>` | tout le monde | État de la ligne et perturbations en cours |
 | `/itineraire <départ> <arrivée>` | tout le monde | Trajet en train entre deux gares, avec les perturbations sur le chemin |

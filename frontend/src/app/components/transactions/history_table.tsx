@@ -69,7 +69,7 @@ export default function HistoryTable({
                 </div>
             )}
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Nom</th>
@@ -86,15 +86,15 @@ export default function HistoryTable({
                                 paginatedHistories.length > 0 ? (
                                     paginatedHistories.map((offer) => (
                                         <tr key={offer.history_id}>
-                                            <td>
+                                            <td data-label="Nom">
                                                 <Offername
                                                     offerId={offer.offer_id}
                                                 />
                                             </td>
-                                            <td>
+                                            <td data-label="Action">
                                                 {offerActionLabel(offer.action)}
                                             </td>
-                                            <td>
+                                            <td data-label="Utilisateur">
                                                 {!offer.actor_faction_id ? (
                                                     offer.actor_user_id ? (
                                                         <Username
@@ -109,8 +109,13 @@ export default function HistoryTable({
                                                     />
                                                 )}
                                             </td>
-                                            <td>{translateHistoryNote(offer.notes)}</td>
-                                            <td>
+                                            <td
+                                                className="card-wide"
+                                                data-label="Notes"
+                                            >
+                                                {translateHistoryNote(offer.notes)}
+                                            </td>
+                                            <td data-label="Date">
                                                 {formatDateTime(offer.timestamp)}
                                             </td>
                                         </tr>

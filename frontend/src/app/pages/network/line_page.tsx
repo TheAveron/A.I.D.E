@@ -15,6 +15,8 @@ import FormDialog from "../../components/common/form_dialog";
 import { readableOn } from "../../utils/mapcolors";
 import { MAINTENANCE_LINE, SERVICE_NAMES } from "../../utils/trains";
 import Factionname from "../../components/factions/factionname";
+import FollowButton from "../../components/follows/follow_button";
+import { useAuth } from "../../utils/authcontext";
 
 /**
  * One line: its state, its stations in order and its trains. Those who may
@@ -26,6 +28,8 @@ export default function LinePage() {
     const { trains } = useTrains({ line: code }, !!code);
     const { notices, refresh: refreshNotices } = useLineNoticesOf(code);
     const rights = useTrainRights();
+    // The trains' pages are for players: a visitor reads their names only
+    const { token } = useAuth();
 
     if (error) return <p role="alert">{error}</p>;
     if (loading) return <p>Chargement...</p>;
@@ -91,38 +95,43 @@ export default function LinePage() {
                     </span>
                 }
                 actions={
-                    canManage ? (
+                    !isMaintenance ? (
                         <>
-                            <LineNoticeForm
-                                code={line.code}
-                                onChanged={refreshNotices}
-                            />
-                            <FormDialog
-                                label="Modifier la ligne"
-                                title={`Modifier la ligne ${line.code}`}
-                                buttonClassName="button button-quiet"
-                            >
-                                {(close) => (
-                                    <LineEditor
-                                        line={line}
-                                        onChanged={refresh}
-                                        onClose={close}
+                            <FollowButton target="line" targetKey={line.code} />
+                            {canManage && (
+                                <>
+                                    <LineNoticeForm
+                                        code={line.code}
+                                        onChanged={refreshNotices}
                                     />
-                                )}
-                            </FormDialog>
-                            <FormDialog
-                                label="Quais"
-                                title={`Quais de la ligne ${line.code}`}
-                                buttonClassName="button button-quiet"
-                            >
-                                {(close) => (
-                                    <LinePlatformsEditor
-                                        line={line}
-                                        onChanged={refresh}
-                                        close={close}
-                                    />
-                                )}
-                            </FormDialog>
+                                    <FormDialog
+                                        label="Modifier la ligne"
+                                        title={`Modifier la ligne ${line.code}`}
+                                        buttonClassName="button button-quiet"
+                                    >
+                                        {(close) => (
+                                            <LineEditor
+                                                line={line}
+                                                onChanged={refresh}
+                                                onClose={close}
+                                            />
+                                        )}
+                                    </FormDialog>
+                                    <FormDialog
+                                        label="Quais"
+                                        title={`Quais de la ligne ${line.code}`}
+                                        buttonClassName="button button-quiet"
+                                    >
+                                        {(close) => (
+                                            <LinePlatformsEditor
+                                                line={line}
+                                                onChanged={refresh}
+                                                close={close}
+                                            />
+                                        )}
+                                    </FormDialog>
+                                </>
+                            )}
                         </>
                     ) : undefined
                 }
@@ -161,9 +170,13 @@ export default function LinePage() {
                     <ul>
                         {trains.map((t) => (
                             <li key={t.train_id}>
-                                <Link to={`/train/${t.train_id}`}>
-                                    {t.display_name}
-                                </Link>
+                                {token ? (
+                                    <Link to={`/train/${t.train_id}`}>
+                                        {t.display_name}
+                                    </Link>
+                                ) : (
+                                    t.display_name
+                                )}
                                 {t.service && (
                                     <small> ({SERVICE_NAMES[t.service]})</small>
                                 )}

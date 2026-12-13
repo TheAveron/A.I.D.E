@@ -10,8 +10,9 @@ import FactionEmblem from "./faction_emblem";
 type Props = {
     factions: FactionType[];
     memberCounts: Record<string, number>;
-    // The name of each faction's currency (null: still loading)
-    currencyByFaction: Record<number, string> | null;
+    // The name of each faction's currency (null: still loading, undefined:
+    // not shown, for visitors)
+    currencyByFaction: Record<number, string> | null | undefined;
     // The viewer's faction, left when joining another (null: none to leave)
     currentFactionName: string | null;
     // Called once the user has joined a faction
@@ -43,19 +44,21 @@ export default function FactionTable({
     const { user, refresh: refreshMe } = useMe();
     const { role } = useRole(user?.role_id ?? null);
 
-    // A leader can't leave their faction (hand it over first): nothing to join
-    const showActions = !isLeaderRole(role);
-    const columns = showActions ? 6 : 5;
+    // A leader can't leave their faction (hand it over first): nothing to
+    // join; a visitor has to log in first
+    const showActions = !!user && !isLeaderRole(role);
+    const showCurrency = currencyByFaction !== undefined;
+    const columns = 4 + (showActions ? 1 : 0) + (showCurrency ? 1 : 0);
 
     return (
         <div className="table-container">
-            <table>
+            <table className="card-table">
                 <thead>
                     <tr>
                         <th>Nom</th>
                         <th>Description</th>
                         <th>Nombre de membres</th>
-                        <th>Monnaie</th>
+                        {showCurrency && <th>Monnaie</th>}
                         <th>Statut</th>
                         {showActions && <th>Action</th>}
                     </tr>
@@ -86,7 +89,7 @@ export default function FactionTable({
                         factions.map((faction) => {
                             return (
                                 <tr key={faction.faction_id}>
-                                    <td>
+                                    <td data-label="Nom">
                                         <Link
                                             to={`/faction/${faction.faction_id}`}
                                             className="faction-name-with-emblem"
@@ -99,21 +102,26 @@ export default function FactionTable({
                                             {faction.name}
                                         </Link>
                                     </td>
-                                    <td className="faction-description">
+                                    <td
+                                        data-label="Description"
+                                        className="faction-description card-wide"
+                                    >
                                         {faction.description?.trim() ||
                                             "Pas de description"}
                                     </td>
-                                    <td>
+                                    <td data-label="Membres">
                                         {memberCounts[faction.faction_id] ?? 0}
                                     </td>
-                                    <td>
-                                        {currencyByFaction === null
-                                            ? "Chargement..."
-                                            : (currencyByFaction[
-                                                  faction.faction_id
-                                              ] ?? "Pas de monnaie")}
-                                    </td>
-                                    <td>
+                                    {currencyByFaction !== undefined && (
+                                        <td data-label="Monnaie">
+                                            {currencyByFaction === null
+                                                ? "Chargement..."
+                                                : (currencyByFaction[
+                                                      faction.faction_id
+                                                  ] ?? "Pas de monnaie")}
+                                        </td>
+                                    )}
+                                    <td data-label="Statut">
                                         <div
                                             className={`status ${
                                                 faction.is_approved
@@ -127,7 +135,7 @@ export default function FactionTable({
                                         </div>
                                     </td>
                                     {showActions && (
-                                        <td>
+                                        <td className="card-actions">
                                             {user &&
                                                 user.faction_id !=
                                                     faction.faction_id &&

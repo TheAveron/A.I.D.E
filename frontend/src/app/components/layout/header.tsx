@@ -9,9 +9,11 @@ import {
 import { Link, useLocation } from "react-router";
 
 import SearchDialog from "./search_dialog";
+import UserAvatar from "../common/user_avatar";
 import { useAuth } from "../../utils/authcontext";
 import { useMe } from "../../hooks/users/me";
 import { useUnreadCount } from "../../hooks/users/notifications";
+import { useUnseenRelease } from "../../utils/changelog";
 import {
     NAV_SECTIONS,
     findActive,
@@ -26,13 +28,16 @@ const closeOnLink = (close: () => void) => (event: ReactMouseEvent) => {
 
 /**
  * The navigation: on a wide screen it is part of the header, on a narrow one
- * it hides behind a menu button (with a dot when there are unread notifications).
+ * it hides behind a menu button (with a dot when there are unread
+ * notifications or news not seen yet).
  */
 function NavShell({
     unread = 0,
+    news = false,
     children,
 }: {
     unread?: number;
+    news?: boolean;
     children: ReactNode;
 }) {
     const [open, setOpen] = useState(false);
@@ -62,7 +67,9 @@ function NavShell({
                 onClick={() => setOpen((current) => !current)}
             >
                 <span className="nav-toggle-bars" aria-hidden="true" />
-                {unread > 0 && <span className="nav-dot" aria-hidden="true" />}
+                {(unread > 0 || news) && (
+                    <span className="nav-dot" aria-hidden="true" />
+                )}
             </button>
             <nav
                 id={navId}
@@ -158,18 +165,34 @@ function NavDropdown({
     );
 }
 
-/** A section of the site: a menu of its pages, or a link if it has one. */
+/** The mark of a page with something new (the news not seen yet). */
+function NewMark() {
+    return (
+        <span className="nav-new">
+            <span aria-hidden="true">●</span>
+            <span className="visually-hidden"> (nouveau)</span>
+        </span>
+    );
+}
+
+/**
+ * A section of the site: a menu of its pages, or a link if it has one.
+ * `fresh` is the page with something new, marked with its section.
+ */
 function SectionMenu({
     section,
     loggedIn,
+    fresh = null,
 }: {
     section: NavSection;
     loggedIn: boolean;
+    fresh?: string | null;
 }) {
     const { pathname } = useLocation();
     const { section: activeSection, item: activeItem } = findActive(pathname);
     const items = visibleItems(section, loggedIn);
     const active = activeSection?.id === section.id;
+    const hasFresh = items.some((item) => item.to === fresh);
 
     if (items.length === 0) return null;
     if (items.length === 1) {
@@ -180,11 +203,20 @@ function SectionMenu({
                 aria-current={active ? "page" : undefined}
             >
                 {section.label}
+                {hasFresh && <NewMark />}
             </Link>
         );
     }
     return (
-        <NavDropdown label={section.label} active={active}>
+        <NavDropdown
+            label={
+                <>
+                    {section.label}
+                    {hasFresh && <NewMark />}
+                </>
+            }
+            active={active}
+        >
             {items.map((item) => (
                 <Link
                     key={item.to}
@@ -193,6 +225,7 @@ function SectionMenu({
                     aria-current={item === activeItem ? "page" : undefined}
                 >
                     {item.label}
+                    {item.to === fresh && <NewMark />}
                 </Link>
             ))}
         </NavDropdown>
@@ -262,19 +295,25 @@ function AccountMenu() {
             active={active}
             label={
                 <>
-                    <svg
-                        className="nav-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                    >
-                        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                        <circle cx="12" cy="7" r="4" />
-                    </svg>
+                    <UserAvatar
+                        url={user?.avatar_url}
+                        size="small"
+                        fallback={
+                            <svg
+                                className="nav-icon"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
+                        }
+                    />
                     <span>{user?.username ?? "Compte"}</span>
                 </>
             }
@@ -311,13 +350,20 @@ function AccountMenu() {
 
 function LoggedInNav() {
     const { count } = useUnreadCount();
+    // Only the players with an account are told about the news
+    const { unseen } = useUnseenRelease();
 
     return (
-        <NavShell unread={count}>
+        <NavShell unread={count} news={unseen}>
             <div className="nav-links">
                 <MapLink />
                 {NAV_SECTIONS.map((section) => (
-                    <SectionMenu key={section.id} section={section} loggedIn />
+                    <SectionMenu
+                        key={section.id}
+                        section={section}
+                        loggedIn
+                        fresh={unseen ? "/nouveautes" : null}
+                    />
                 ))}
             </div>
             <div className="nav-account">

@@ -81,8 +81,14 @@ function OfferRow({
                     <small> jusqu'au {formatExpiry(offer.expires_at)}</small>
                 )}
             </td>
-            <td data-label="Item" className="offer-item">
+            <td data-label="Item" className="offer-item card-title">
                 {offer.item_description}
+                {offer.offer_type === "BUY" && offer.delivery_address && (
+                    <small title="Adresse de livraison de l'acheteur">
+                        {" "}
+                        📦 {offer.delivery_address}
+                    </small>
+                )}
                 {offer.is_private && (
                     <span
                         className="status"
@@ -111,7 +117,7 @@ function OfferRow({
                     year: "numeric",
                 })}
             </td>
-            <td className="offer-actions">
+            <td className="offer-actions card-actions">
                 {offer.status === "OPEN" &&
                 offer.user_id !== user?.user_id &&
                 (offer.faction_id == null ||
@@ -122,6 +128,7 @@ function OfferRow({
                         offerType={offer.offer_type}
                         offerUserId={offer.user_id}
                         offerFactionId={offer.faction_id}
+                        offerDeliveryAddress={offer.delivery_address}
                         onAccepted={onAccepted}
                     />
                 ) : (
@@ -372,7 +379,7 @@ export default function OfferList({
             )}
 
             <div className="table-container">
-                <table className="offers-table">
+                <table className="offers-table card-table">
                     <thead>
                         <tr>
                             <th>Type</th>

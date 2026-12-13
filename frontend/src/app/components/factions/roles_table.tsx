@@ -50,20 +50,42 @@ function RolesList({
 
     return sortedRoles.map((role) => (
         <tr key={role.role_id}>
-            <td>{role.name}</td>
-            <td>{role.description}</td>
-            <td>{role.view_transactions ? "✅" : "❌"}</td>
-            <td>{role.accept_offers ? "✅" : "❌"}</td>
-            <td>{role.create_offers ? "✅" : "❌"}</td>
-            <td>{role.manage_funds ? "✅" : "❌"}</td>
-            <td>{role.manage_docs ? "✅" : "❌"}</td>
-            <td>{role.manage_trains ? "✅" : "❌"}</td>
-            <td>{role.manage_territory ? "✅" : "❌"}</td>
-            <td>{role.manage_announcements ? "✅" : "❌"}</td>
-            <td>{role.handle_members ? "✅" : "❌"}</td>
-            <td>{role.manage_roles ? "✅" : "❌"}</td>
+            <td data-label="Nom">{role.name}</td>
+            <td className="card-wide" data-label="Description">
+                {role.description}
+            </td>
+            <td data-label="Voir les transactions">
+                {role.view_transactions ? "✅" : "❌"}
+            </td>
+            <td data-label="Accepter les offres">
+                {role.accept_offers ? "✅" : "❌"}
+            </td>
+            <td data-label="Créer des offres">
+                {role.create_offers ? "✅" : "❌"}
+            </td>
+            <td data-label="Gérer la monnaie">
+                {role.manage_funds ? "✅" : "❌"}
+            </td>
+            <td data-label="Gérer les documents">
+                {role.manage_docs ? "✅" : "❌"}
+            </td>
+            <td data-label="Gérer les trains">
+                {role.manage_trains ? "✅" : "❌"}
+            </td>
+            <td data-label="Gérer la carte">
+                {role.manage_territory ? "✅" : "❌"}
+            </td>
+            <td data-label="Publier les annonces">
+                {role.manage_announcements ? "✅" : "❌"}
+            </td>
+            <td data-label="Gérer les membres">
+                {role.handle_members ? "✅" : "❌"}
+            </td>
+            <td data-label="Gérer les rôles">
+                {role.manage_roles ? "✅" : "❌"}
+            </td>
             {canManage && (
-                <td>
+                <td className="card-actions">
                     {!isLeaderRole(role) && role.role_id !== ownRoleId && (
                         <>
                             <button
@@ -152,7 +174,7 @@ export default function RolesTable() {
                 />
             )}
             <div className="table-container">
-                <table>
+                <table className="card-table">
                     <thead>
                         <tr>
                             <th>Nom</th>

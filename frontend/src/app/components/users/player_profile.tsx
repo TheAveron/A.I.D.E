@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import PageHeader from "../common/page_header";
+import UserAvatar from "../common/user_avatar";
 import OfferList from "../offers/offerslist";
 import TransactionsTable from "../transactions/transaction_table";
 import Profile from "./profile";
@@ -40,6 +41,11 @@ export default function PlayerProfile({
                     label: own ? "Mon profil" : "Joueur",
                 }}
                 title={user.username}
+                icon={
+                    user.avatar_url ? (
+                        <UserAvatar url={user.avatar_url} size="large" />
+                    ) : undefined
+                }
                 description={
                     staff.length > 0
                         ? `Équipe du serveur : ${staff.join(", ")}`

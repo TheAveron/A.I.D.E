@@ -77,3 +77,15 @@
         text-align: center;
     }
 }
+
+.site-footer-version a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.site-footer-version a:hover,
+.site-footer-version a:focus-visible {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}

@@ -2,7 +2,9 @@ import React, { useState } from "react";
 import { useAcceptOffer } from "../../hooks/offers/acceptoffer";
 import { useMe } from "../../hooks/users/me";
 import { useRole } from "../../hooks/factions/role";
+import { useDeliveryCodes } from "../../hooks/addresscodes/addresscodes";
 import type { OfferTypeLiteral } from "../../types/offers";
+import { DeliveryAddressField } from "./delivery_address_field";
 
 interface AcceptOfferButtonProps {
     offerId: number;
@@ -11,6 +13,8 @@ interface AcceptOfferButtonProps {
     offerType: OfferTypeLiteral;
     offerUserId?: number | null;
     offerFactionId?: number | null;
+    // A buy offer: where its author wants the goods
+    offerDeliveryAddress?: string | null;
     onAccepted?: () => void;
 }
 
@@ -20,6 +24,7 @@ export function AcceptOfferButton({
     offerType,
     offerUserId,
     offerFactionId,
+    offerDeliveryAddress,
     onAccepted,
 }: AcceptOfferButtonProps) {
     const { user } = useMe();
@@ -29,6 +34,7 @@ export function AcceptOfferButton({
     const [isOpen, setIsOpen] = useState(false);
     const [quantity, setQuantity] = useState<number>(offerQuantity);
     const [chosenBuyFor, setBuyFor] = useState<"self" | "faction">("self");
+    const [deliveryAddress, setDeliveryAddress] = useState("");
 
     const quantityValid =
         Number.isInteger(quantity) &&
@@ -56,10 +62,20 @@ export function AcceptOfferButton({
           ? "faction"
           : "self";
 
+    // Buying through a sell offer: the buyer says where the goods go, with
+    // one of their codes (or their faction's when buying for it)
+    const isSell = offerType === "SELL";
+    const { codes: deliveryCodes } = useDeliveryCodes(
+        buyFor === "self" ? user?.user_id : null,
+        buyFor === "faction" ? user?.faction_id : null,
+        isOpen && isSell,
+    );
+
     // Each opening starts from the defaults
     const openModal = () => {
         setQuantity(offerQuantity);
         setBuyFor("self");
+        setDeliveryAddress("");
         setIsOpen(true);
     };
 
@@ -76,6 +92,8 @@ export function AcceptOfferButton({
             buyer_user_id: buyFor === "self" ? user?.user_id : undefined,
             buyer_faction_id:
                 buyFor === "faction" ? user?.faction_id : undefined,
+            delivery_address:
+                isSell && deliveryAddress ? deliveryAddress : undefined,
         };
 
         const acceptedOffer = await acceptOffer(offerId, payload);
@@ -142,9 +160,10 @@ export function AcceptOfferButton({
                                                     type="radio"
                                                     value="self"
                                                     checked={buyFor === "self"}
-                                                    onChange={() =>
-                                                        setBuyFor("self")
-                                                    }
+                                                    onChange={() => {
+                                                        setBuyFor("self");
+                                                        setDeliveryAddress("");
+                                                    }}
                                                 />{" "}
                                                 Moi-même
                                             </label>
@@ -158,15 +177,33 @@ export function AcceptOfferButton({
                                                     checked={
                                                         buyFor === "faction"
                                                     }
-                                                    onChange={() =>
-                                                        setBuyFor("faction")
-                                                    }
+                                                    onChange={() => {
+                                                        setBuyFor("faction");
+                                                        setDeliveryAddress("");
+                                                    }}
                                                 />{" "}
                                                 Ma faction
                                             </label>
                                         )}
                                     </div>
                                 </div>
+                            )}
+
+                            {isSell ? (
+                                <DeliveryAddressField
+                                    codes={deliveryCodes}
+                                    value={deliveryAddress}
+                                    onChange={setDeliveryAddress}
+                                />
+                            ) : (
+                                offerDeliveryAddress && (
+                                    <div className="modal-field">
+                                        <label className="field-head">
+                                            Livrer à
+                                        </label>
+                                        <span>{offerDeliveryAddress}</span>
+                                    </div>
+                                )
                             )}
 
                             <div className="modal-buttons">

@@ -28,6 +28,7 @@ export default function AnnouncementForm({
     const [title, setTitle] = useState(announcement?.title ?? "");
     const [content, setContent] = useState(announcement?.content ?? "");
     const [pinned, setPinned] = useState(announcement?.pinned ?? false);
+    const [isPublic, setIsPublic] = useState(announcement?.is_public ?? false);
     const [endsAt, setEndsAt] = useState(
         toLocalInput(announcement?.ends_at ?? null),
     );
@@ -42,6 +43,7 @@ export default function AnnouncementForm({
             title: title.trim(),
             content: content.trim(),
             pinned,
+            ...(factionId !== null && { is_public: isPublic }),
             ends_at: endsAt ? new Date(endsAt).toISOString() : null,
         };
         try {
@@ -109,11 +111,26 @@ export default function AnnouncementForm({
                     Épinglée en haut de la liste
                 </label>
             </div>
+            {factionId !== null && (
+                <div className="modal-field">
+                    <label>
+                        <input
+                            type="checkbox"
+                            checked={isPublic}
+                            onChange={(e) => setIsPublic(e.target.checked)}
+                        />{" "}
+                        Publique : lisible par tous les joueurs et envoyée à
+                        ceux qui suivent la faction
+                    </label>
+                </div>
+            )}
             {!announcement && (
                 <small>
                     {factionId === null
                         ? "Tous les joueurs recevront une notification."
-                        : "Les membres de la faction recevront une notification."}
+                        : isPublic
+                          ? "Les membres de la faction et les joueurs qui la suivent recevront une notification."
+                          : "Les membres de la faction recevront une notification."}
                 </small>
             )}
             {error && <p role="alert">{error}</p>}

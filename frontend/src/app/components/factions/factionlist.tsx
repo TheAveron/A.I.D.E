@@ -9,6 +9,8 @@ import SortControl from "../common/sort_control";
 import { sortSummary } from "../common/sort_utils";
 import { useFaction } from "../../hooks/factions/faction";
 import { useCurrencies } from "../../hooks/currencies/currency_links";
+import { useAuth } from "../../utils/authcontext";
+import LoginHint from "../common/login_hint";
 
 const NO_FACTION = "Sans Faction";
 
@@ -68,6 +70,8 @@ function FactionToolbar({
 export default function FactionList() {
     const { factions, loading, error, refresh } = useFactions();
     const { user } = useMe();
+    const { token } = useAuth();
+    const loggedIn = !!token;
     const { faction: UserFaction } = useFaction(
         user?.faction_id?.toString() ?? null,
     );
@@ -81,7 +85,7 @@ export default function FactionList() {
     const { counts: memberCounts, refresh: refreshCounts } = useMemberCounts();
 
     // Every currency with its factions, in one request (one per row before)
-    const { currencies, loading: currenciesLoading } = useCurrencies(true);
+    const { currencies, loading: currenciesLoading } = useCurrencies(loggedIn);
     const currencyByFaction = useMemo(() => {
         const names: Record<number, string> = {};
         for (const currency of currencies) {
@@ -140,15 +144,22 @@ export default function FactionList() {
         <div className="snippet-container factions-container">
             <div className="factions-header">
                 <h2>Liste des factions</h2>
-                {(!UserFaction || UserFaction.name === NO_FACTION) && (
-                    <NewFaction
-                        onCreated={() => {
-                            refresh();
-                            refreshCounts();
-                        }}
-                    />
-                )}
+                {loggedIn &&
+                    (!UserFaction || UserFaction.name === NO_FACTION) && (
+                        <NewFaction
+                            onCreated={() => {
+                                refresh();
+                                refreshCounts();
+                            }}
+                        />
+                    )}
             </div>
+
+            {!loggedIn && (
+                <LoginHint>
+                    pour rejoindre une faction ou fonder la vôtre.
+                </LoginHint>
+            )}
 
             <FactionToolbar
                 search={search}
@@ -165,7 +176,14 @@ export default function FactionList() {
             <FactionTable
                 factions={paginated}
                 memberCounts={memberCounts}
-                currencyByFaction={currenciesLoading ? null : currencyByFaction}
+                currencyByFaction={
+                    // The currencies are read by players only (/currencies)
+                    !loggedIn
+                        ? undefined
+                        : currenciesLoading
+                          ? null
+                          : currencyByFaction
+                }
                 currentFactionName={
                     UserFaction && UserFaction.name !== NO_FACTION
                         ? UserFaction.name

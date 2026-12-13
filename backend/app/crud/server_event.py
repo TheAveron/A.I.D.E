@@ -18,7 +18,7 @@ from ..database import Faction, ServerEvent, User
 from ..database.clock import utcnow
 from ..schemas.server_event import (ServerEventCreate, ServerEventUpdate,
                                     check_event)
-from . import discord
+from . import discord, follow
 from .announcement import can_manage, check_can_manage  # noqa: F401
 from .notification import notify_many
 
@@ -81,6 +81,8 @@ def create_event(
         f"{who} « {event.title} »",
         f"/evenements#evenement-{event.event_id}",
     )
+    if faction is not None:
+        follow.event_published(db, faction, event, author)
     discord.event_published(db, event, author)
     return event, faction
 

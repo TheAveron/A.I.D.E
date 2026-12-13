@@ -21,9 +21,10 @@ from .. import discord_commands
 from ..core import settings
 from ..core.bot_auth import require_bot
 from ..crud import discord as crud_discord
+from ..crud import discord_avatar
 from ..crud import discord_bot as crud
 from ..crud import schematic_discord as forum
-from ..database import get_db
+from ..database import DiscordAccount, get_db
 
 router = APIRouter(
     prefix="/internal/bot",
@@ -223,6 +224,27 @@ def run_command(
     except (ValidationError, discord_commands.BadArguments):
         raise HTTPException(422, "Invalid command arguments")
     return {"result": result}
+
+
+class AvatarIn(BaseModel):
+    discord_id: str = Snowflake
+    # The hash of the profile picture, None for Discord's default one
+    avatar: Optional[str] = Field(None, pattern=r"^(a_)?[0-9a-f]{32}$")
+
+
+@router.post("/avatars")
+def update_avatar(body: AvatarIn, db: Session = Depends(get_db)) -> dict[str, bool]:
+    """The profile picture Discord showed in an interaction of this player
+    (a command or a button): the bot sees no other change of picture."""
+    account = (
+        db.query(DiscordAccount)
+        .filter(DiscordAccount.discord_id == body.discord_id)
+        .first()
+    )
+    changed = account is not None and discord_avatar.update(account, body.avatar)
+    if changed:
+        db.commit()
+    return {"updated": changed}
 
 
 # The schematics forum (crud/schematic_discord.py): what the bot saw there.

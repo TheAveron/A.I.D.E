@@ -492,3 +492,12 @@ header nav .nav-menu .link[aria-current="page"] {
         transition: none;
     }
 }
+
+/* A page with something new (the news not seen yet): a small dot after its name */
+.nav-new {
+    margin-left: 0.35rem;
+    color: var(--success-fg);
+    font-size: 0.6em;
+    vertical-align: 0.3em;
+    line-height: 1;
+}
