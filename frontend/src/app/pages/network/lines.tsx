@@ -79,7 +79,15 @@ export default function LinesPage() {
                                                     : "-"}
                                             </td>
                                             <td data-label="Gares">
-                                                {line.stops.length}
+                                                {
+                                                    new Set(
+                                                        line.stops.map(
+                                                            (s) =>
+                                                                s.station
+                                                                    .station_id,
+                                                        ),
+                                                    ).size
+                                                }
                                             </td>
                                             <td data-label="État">
                                                 <LineStatusBadge

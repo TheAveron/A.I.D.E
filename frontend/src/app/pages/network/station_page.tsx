@@ -12,20 +12,25 @@ import { DIMENSIONS, type LineType } from "../../types/trains";
 import { usePageTitle } from "../../utils/pagetitle";
 import FollowButton from "../../components/follows/follow_button";
 
-/** " (quai 1 vers Gamma, quai 2 vers Alpha)" for a line at this station. */
+/**
+ * " (quai 1 vers Gamma, quai 2 vers Alpha)" for a line at this station; a
+ * line that passes the station twice lists the platforms of both passes.
+ */
 function servedPlatforms(line: LineType, stationId: number): string {
-    const stop = line.stops.find((s) => s.station.station_id === stationId);
-    if (!stop) return "";
-    const first = line.stops[0].station.name;
-    const last = line.stops[line.stops.length - 1].station.name;
+    const first = line.stops[0]?.station.name;
+    const last = line.stops[line.stops.length - 1]?.station.name;
     const parts: string[] = [];
-    if (stop.platform_to_last) {
-        parts.push(`quai ${stop.platform_to_last.name} vers ${last}`);
+    for (const stop of line.stops) {
+        if (stop.station.station_id !== stationId) continue;
+        if (stop.platform_to_last) {
+            parts.push(`quai ${stop.platform_to_last.name} vers ${last}`);
+        }
+        if (stop.platform_to_first) {
+            parts.push(`quai ${stop.platform_to_first.name} vers ${first}`);
+        }
     }
-    if (stop.platform_to_first) {
-        parts.push(`quai ${stop.platform_to_first.name} vers ${first}`);
-    }
-    return parts.length > 0 ? ` (${parts.join(", ")})` : "";
+    const unique = [...new Set(parts)];
+    return unique.length > 0 ? ` (${unique.join(", ")})` : "";
 }
 
 /** One station: place, platforms, the lines that serve it. */

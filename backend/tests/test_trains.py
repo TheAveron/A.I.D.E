@@ -132,13 +132,14 @@ def test_stops_get_one_platform_per_direction(tenv):
     put = lambda who, *stops: tenv.client.put(  # noqa: E731
         "/lines/A/platforms", json={"stops": list(stops)}, headers=tenv.h(who)
     )
-    stop = lambda sid, last=None, first=None: {  # noqa: E731
-        "station_id": sid,
+    # A stop is its place on the line: Alpha 0, Beta 1, Gamma 2
+    stop = lambda position, last=None, first=None: {  # noqa: E731
+        "position": position,
         "platform_to_last_id": last,
         "platform_to_first_id": first,
     }
 
-    r = put("mina", stop(a, a1), stop(b, b1, b2), stop(c, None, c1))
+    r = put("mina", stop(0, a1), stop(1, b1, b2), stop(2, None, c1))
     assert r.status_code == 200, r.text
     assert [p["name"] for p in r.json()["stops"][1]["station"]["platforms"]] == [
         "1",
@@ -150,24 +151,24 @@ def test_stops_get_one_platform_per_direction(tenv):
         ("Gamma", None, "1"),
     ]
     # stops left out keep theirs
-    r = put("mina", stop(b, b2))
+    r = put("mina", stop(1, b2))
     assert r.status_code == 200, r.text
     assert _platforms_of(r.json())[0] == ("Alpha", "1", None)
     assert _platforms_of(r.json())[1] == ("Beta", "2", None)
 
-    r = put("newbie", stop(b, b1))
+    r = put("newbie", stop(1, b1))
     assert r.status_code == 403
-    r = put("mina", stop(b, a1))  # a platform of another station
+    r = put("mina", stop(1, a1))  # a platform of another station
     assert r.status_code == 404
-    r = put("mina", stop(b, 9999))
+    r = put("mina", stop(1, 9999))
     assert r.status_code == 404
     r = put("mina", stop(9999))  # not on the line
     assert r.status_code == 404
-    r = put("mina", stop(a, None, a1))  # nothing leaves an end towards itself
+    r = put("mina", stop(0, None, a1))  # nothing leaves an end towards itself
     assert r.status_code == 409
-    r = put("mina", stop(c, c1))
+    r = put("mina", stop(2, c1))
     assert r.status_code == 409
-    r = put("mina", stop(b), stop(b))
+    r = put("mina", stop(1), stop(1))
     assert r.status_code == 422
 
 
@@ -187,9 +188,9 @@ def test_platforms_follow_the_stops(tenv):
         "/lines/A/platforms",
         json={
             "stops": [
-                {"station_id": a, "platform_to_last_id": a1},
+                {"position": 0, "platform_to_last_id": a1},
                 {
-                    "station_id": b,
+                    "position": 1,
                     "platform_to_last_id": b1,
                     "platform_to_first_id": b2,
                 },
@@ -215,6 +216,66 @@ def test_platforms_follow_the_stops(tenv):
     assert r.status_code == 204, r.text
     r = tenv.client.get("/lines/A")
     assert _platforms_of(r.json()) == [("Alpha", "1", None), ("Beta", None, None)]
+
+
+def test_a_line_can_come_back_to_a_station(tenv):
+    # lumiere - spawn - heu - spawn
+    tenv.line("A")
+    lum, spawn, heu = _stations(tenv, "Lumiere", "Spawn", "Heu")
+    s1, s2 = _platform(tenv, spawn, "1"), _platform(tenv, spawn, "2")
+    h1 = _platform(tenv, heu, "1")
+    stops = lambda ids: tenv.client.put(  # noqa: E731
+        "/lines/A/stops", json={"station_ids": ids}, headers=tenv.h("rails")
+    )
+    r = stops([lum, spawn, heu, spawn])
+    assert r.status_code == 200, r.text
+    assert [(s["position"], s["station"]["name"]) for s in r.json()["stops"]] == [
+        (0, "Lumiere"),
+        (1, "Spawn"),
+        (2, "Heu"),
+        (3, "Spawn"),
+    ]
+    assert stops([lum, spawn, spawn]).status_code == 422  # not twice in a row
+    # each pass at Spawn has its own platforms
+    r = tenv.client.put(
+        "/lines/A/platforms",
+        json={
+            "stops": [
+                {"position": 1, "platform_to_last_id": s1, "platform_to_first_id": s2},
+                {"position": 2, "platform_to_last_id": h1},
+                {"position": 3, "platform_to_first_id": s2},
+            ]
+        },
+        headers=tenv.h("rails"),
+    )
+    assert r.status_code == 200, r.text
+    assert _platforms_of(r.json()) == [
+        ("Lumiere", None, None),
+        ("Spawn", "1", "2"),
+        ("Heu", "1", None),
+        ("Spawn", None, "2"),
+    ]
+    # an extra stop at the far end: every pass keeps its platforms
+    (far,) = _stations(tenv, "Far")
+    r = stops([lum, spawn, heu, spawn, far])
+    assert _platforms_of(r.json())[:4] == [
+        ("Lumiere", None, None),
+        ("Spawn", "1", "2"),
+        ("Heu", "1", None),
+        ("Spawn", None, "2"),
+    ]
+    # reversed: each pass swaps its directions, the last pass is now the first
+    r = stops([far, spawn, heu, spawn, lum])
+    assert _platforms_of(r.json()) == [
+        ("Far", None, None),
+        ("Spawn", "2", None),
+        ("Heu", None, "1"),
+        ("Spawn", "2", "1"),
+        ("Lumiere", None, None),
+    ]
+    # the line lists both passes
+    r = tenv.client.get("/lines")
+    assert [s["station"]["name"] for s in r.json()[0]["stops"]].count("Spawn") == 2
 
 
 def test_a_station_on_a_line_cannot_be_deleted(tenv):

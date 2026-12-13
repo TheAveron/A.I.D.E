@@ -108,6 +108,26 @@ def test_changing_service_on_a_line_is_a_transfer():
     assert route.legs[0].service == OMNIBUS and route.transfers == 0
 
 
+def test_a_line_can_pass_a_station_twice():
+    # lumiere (1) - spawn (2) - heu (3) - spawn (2), as a toy
+    stations = _stations((0, 0), (10, 0), (10, 30))
+    lines = [_line("A", 1, 2, 3, 2)]
+    route = plan_route(stations, lines, 1, 3)
+    assert _summary(route) == [("A", 1, 3)]
+    assert (route.transfers, route.stops, route.distance) == (0, 2, 40.0)
+    route = plan_route(stations, lines, 3, 1)
+    assert (route.transfers, route.stops, route.distance) == (0, 2, 40.0)
+
+
+def test_an_express_on_a_loop_line_goes_nowhere():
+    stations = _stations((0, 0), (10, 0), (10, 10))
+    lines = [_line("A", 1, 2, 3, 1, services=(EXPRESS,))]
+    assert plan_route(stations, lines, 1, 2) is None
+    lines = [_line("A", 1, 2, 3, 1, services=(OMNIBUS, EXPRESS))]
+    route = plan_route(stations, lines, 3, 1)
+    assert (route.transfers, route.stops, route.distance) == (0, 1, 10 * 2**0.5)
+
+
 def test_freight_line_has_no_service():
     stations = _stations((0, 0), (10, 0))
     assert plan_route(stations, [_line("A", 1, 2, services=())], 1, 2) is None

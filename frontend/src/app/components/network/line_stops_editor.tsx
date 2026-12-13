@@ -51,8 +51,11 @@ export default function LineStopsEditor({
     const canEdit = canManage && editing;
 
     const shown = draft ?? stops;
-    const available = stations.filter(
-        (s) => !shown.some((t) => t.station_id === s.station_id),
+    // A line may come back to a station (A - B - C - B), not stay there
+    const last = shown[shown.length - 1];
+    const available = stations.filter((s) => s.station_id !== last?.station_id);
+    const repeatsInARow = shown.some(
+        (s, i) => i > 0 && shown[i - 1].station_id === s.station_id,
     );
 
     const edit = (change: (list: LineStationType[]) => LineStationType[]) =>
@@ -109,7 +112,7 @@ export default function LineStopsEditor({
                                   )
                                 : "";
                         return (
-                            <li key={s.station_id}>
+                            <li key={`${s.station_id}-${i}`}>
                                 <Link to={`/station/${s.station_id}`}>
                                     {s.name}
                                 </Link>
@@ -166,9 +169,7 @@ export default function LineStopsEditor({
                                             onClick={() =>
                                                 edit((list) =>
                                                     list.filter(
-                                                        (t) =>
-                                                            t.station_id !==
-                                                            s.station_id,
+                                                        (_, j) => j !== i,
                                                     ),
                                                 )
                                             }
@@ -211,7 +212,7 @@ export default function LineStopsEditor({
                     <button
                         type="button"
                         className="button"
-                        disabled={busy || draft === null}
+                        disabled={busy || draft === null || repeatsInARow}
                         onClick={save}
                     >
                         Enregistrer l&apos;ordre
@@ -227,11 +228,18 @@ export default function LineStopsEditor({
                     >
                         {draft !== null ? "Annuler les changements" : "Fermer"}
                     </button>
+                    {repeatsInARow && (
+                        <p role="alert">
+                            Une gare ne peut pas se suivre elle-même : séparez
+                            les deux passages par une autre gare.
+                        </p>
+                    )}
                     <p>
                         <small>
                             Le premier et le dernier arrêt sont les deux
                             extrémités : c&apos;est là que s&apos;arrêtent les
-                            express (E).
+                            express (E). Une ligne peut repasser par une gare
+                            déjà desservie (par exemple A - B - C - B).
                         </small>
                     </p>
                 </>

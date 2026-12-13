@@ -2,7 +2,8 @@ import re
 from typing import Annotated, Optional
 
 from pydantic import (AfterValidator, BaseModel, ConfigDict, Field,
-                      PositiveInt, field_validator, model_validator)
+                      NonNegativeInt, PositiveInt, field_validator,
+                      model_validator)
 
 from ..misc import StationDimension, TrainAction, TrainService
 from .base import MAX_DESCRIPTION_LENGTH, PartialUpdate, UTCDatetime
@@ -95,16 +96,20 @@ class StopsUpdate(BaseModel):
 
     @field_validator("station_ids")
     @classmethod
-    def _no_repeat(cls, ids: list[int]) -> list[int]:
-        if len(ids) != len(set(ids)):
-            raise ValueError("A station can only appear once on a line")
+    def _no_stop_twice_in_a_row(cls, ids: list[int]) -> list[int]:
+        # A line may come back to a station (A - B - C - B), not stay there
+        if any(a == b for a, b in zip(ids, ids[1:])):
+            raise ValueError("A station cannot follow itself on a line")
         return ids
 
 
 class StopPlatforms(BaseModel):
-    """The platforms of one stop; None leaves the direction without one."""
+    """The platforms of one stop; None leaves the direction without one.
 
-    station_id: PositiveInt
+    The stop is its place on the line (0 = first end): a station the line
+    passes twice has two stops."""
+
+    position: NonNegativeInt
     platform_to_last_id: Optional[PositiveInt] = None
     platform_to_first_id: Optional[PositiveInt] = None
 
@@ -117,9 +122,9 @@ class StopPlatformsUpdate(BaseModel):
     @field_validator("stops")
     @classmethod
     def _no_repeat(cls, stops: list[StopPlatforms]) -> list[StopPlatforms]:
-        ids = [s.station_id for s in stops]
-        if len(ids) != len(set(ids)):
-            raise ValueError("A station can only appear once")
+        positions = [s.position for s in stops]
+        if len(positions) != len(set(positions)):
+            raise ValueError("A stop can only appear once")
         return stops
 
 

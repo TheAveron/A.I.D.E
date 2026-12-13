@@ -176,6 +176,16 @@ def update_line(db: Session, user: User, line: Line, data: LineUpdate) -> Line:
     return line
 
 
+def _stop_keys(station_ids: list[int]) -> list[tuple[int, int]]:
+    """(station, pass) for each stop: (B, 0) then (B, 1) on A - B - C - B."""
+    seen: dict[int, int] = {}
+    keys = []
+    for station_id in station_ids:
+        keys.append((station_id, seen.get(station_id, 0)))
+        seen[station_id] = seen.get(station_id, 0) + 1
+    return keys
+
+
 def set_stops(db: Session, line: Line, data: StopsUpdate) -> Line:
     if line.code == MAINTENANCE_LINE:
         raise _error(status.HTTP_409_CONFLICT, "The maintenance line has no stations")
@@ -188,27 +198,37 @@ def set_stops(db: Session, line: Line, data: StopsUpdate) -> Line:
     missing = [i for i in data.station_ids if i not in found]
     if missing:
         raise _error(status.HTTP_404_NOT_FOUND, f"Unknown stations: {missing}")
-    # The platforms of the stations that stay are kept. When those stations
-    # now run the other way round (the line was reversed), so do directions.
-    kept = {
-        stop.station_id: (stop.platform_to_last_id, stop.platform_to_first_id)
-        for stop in line.stops
-        if stop.station_id in data.station_ids
+    # The platforms of the stops that stay are kept. A station the line passes
+    # several times keeps them pass by pass (its first stop stays its first).
+    # When those stops now run the other way round (the line was reversed),
+    # so do the directions.
+    old_keys = _stop_keys([stop.station_id for stop in line.stops])
+    new_keys = _stop_keys(data.station_ids)
+    common = set(old_keys) & set(new_keys)
+    old_kept = [k for k in old_keys if k in common]
+    new_kept = [k for k in new_keys if k in common]
+    platforms = {
+        key: (stop.platform_to_last_id, stop.platform_to_first_id)
+        for key, stop in zip(old_keys, line.stops)
     }
-    old_order = [s.station_id for s in line.stops if s.station_id in kept]
-    new_order = [i for i in data.station_ids if i in kept]
-    reversed_line = len(new_order) > 1 and new_order == old_order[::-1]
+    old_stations = [station_id for station_id, _ in old_kept]
+    new_stations = [station_id for station_id, _ in new_kept]
+    reversed_line = len(new_stations) > 1 and new_stations == old_stations[::-1]
+    if reversed_line:
+        # The j-th kept stop is now what was the j-th from the other end
+        source = dict(zip(new_kept, old_kept[::-1]))
+        kept = {key: platforms[old][::-1] for key, old in source.items()}
+    else:
+        kept = {key: platforms[key] for key in new_kept}
     # A bulk delete runs now: the unit of work would insert before deleting and
-    # trip over the (line, station) uniqueness for stations that stay.
+    # trip over the (line, position) uniqueness for the places that stay.
     db.query(LineStop).filter(LineStop.line_id == line.line_id).delete(
         synchronize_session=False
     )
     db.expire(line, ["stops"])
     last = len(data.station_ids) - 1
-    for position, station_id in enumerate(data.station_ids):
-        to_last, to_first = kept.get(station_id, (None, None))
-        if reversed_line:
-            to_last, to_first = to_first, to_last
+    for position, (station_id, key) in enumerate(zip(data.station_ids, new_keys)):
+        to_last, to_first = kept.get(key, (None, None))
         db.add(
             LineStop(
                 line_id=line.line_id,
@@ -226,15 +246,16 @@ def set_stops(db: Session, line: Line, data: StopsUpdate) -> Line:
 
 
 def set_stop_platforms(db: Session, line: Line, data: StopPlatformsUpdate) -> Line:
-    """Name the platform of each direction at the listed stops of the line."""
-    stops = {stop.station_id: stop for stop in line.stops}
+    """Name the platform of each direction at the listed stops of the line
+    (given by their position)."""
+    stops = {stop.position: stop for stop in line.stops}
     last = len(line.stops) - 1
     for entry in data.stops:
-        stop = stops.get(entry.station_id)
+        stop = stops.get(entry.position)
         if stop is None:
             raise _error(
                 status.HTTP_404_NOT_FOUND,
-                f"Station {entry.station_id} is not on this line",
+                f"The line has no stop at position {entry.position}",
             )
         if entry.platform_to_last_id is not None and stop.position == last:
             raise _error(
