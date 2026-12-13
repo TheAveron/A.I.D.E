@@ -37,6 +37,13 @@ SCHEMATICS_DIR = Path(
     or Path(__file__).resolve().parent.parent.parent / "uploads" / "schematics"
 )
 
+# The Discord profile pictures of linked accounts, downloaded by the site
+# (crud/discord_avatar.py): a cache, downloaded again when missing.
+AVATARS_DIR = Path(
+    os.getenv("AVATARS_DIR")
+    or Path(__file__).resolve().parent.parent.parent / "uploads" / "avatars"
+)
+
 
 def _positive_int(name: str, default: int) -> int:
     try:

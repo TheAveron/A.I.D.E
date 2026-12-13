@@ -82,6 +82,7 @@ services:
       AIDE_DATABASE_INI: /tmp/aide/database.ini
       SCHEMATICS_DIR: /srv/data/schematics
       PREVIEWS_DIR: /srv/data/previews
+      AVATARS_DIR: /srv/data/avatars
       AIDE_BACKUP_DIR: /srv/backups
       # Logging in with Discord (optional, see the README)
       AIDE_SITE_URL: https://${AIDE_DOMAIN:-cubecrusader.serveminecraft.net}
@@ -102,6 +103,8 @@ services:
       - schematics:/srv/data/schematics
       # Images of the map links shared on Discord, kept as they were made.
       - previews:/srv/data/previews
+      # Discord profile pictures of linked accounts: a cache.
+      - avatars:/srv/data/avatars
       - logs:/srv/backend/logs
       # Map tiles: read-only, never copied into the image.
       - ${AIDE_MAPS_DIR:-./backend/documents/maps}:/srv/backend/documents/maps:ro
@@ -218,6 +221,7 @@ volumes:
   faction-docs:
   schematics:
   previews:
+  avatars:
   logs:
   caddy-data:
   caddy-config:

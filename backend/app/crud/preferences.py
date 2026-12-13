@@ -14,6 +14,7 @@ def get_preferences(db: Session, user_id: int) -> UserPreferences:
         row = UserPreferences(
             user_id=user_id,
             theme="dark",
+            hide_discord_avatar=False,
         )
     return row
 
@@ -25,6 +26,7 @@ def save_preferences(db: Session, user_id: int, changes: dict) -> UserPreference
         row = UserPreferences(
             user_id=user_id,
             theme="dark",
+            hide_discord_avatar=False,
         )
         db.add(row)
     for name, value in changes.items():
