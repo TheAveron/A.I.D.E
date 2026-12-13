@@ -3,7 +3,7 @@
 from test_bot_offer import ALICE, NEWBIE, RORY, SITE, oenv  # noqa: F401
 
 from app import discord_commands as commands
-from app.database import DiscordOutbox, Offer, Transaction
+from app.database import AddressCode, DiscordOutbox, Offer, Transaction
 from bot import commands as bot_commands
 from bot.client import build_view
 
@@ -108,3 +108,14 @@ def test_accepting_for_one_s_faction(oenv):  # noqa: F811
     (deal,) = s.query(Transaction).all()
     assert (deal.buyer_faction_id, deal.buyer_user_id, deal.quantity) == (1, None, 2)
     s.close()
+
+
+def test_selling_to_a_buy_offer_shows_where_to_deliver(oenv):  # noqa: F811
+    s = oenv.Session()
+    s.add(AddressCode(code="07", faction_id=1))
+    s.commit()
+    s.close()
+    offer_id = _publish(oenv, offer_type="BUY", delivery_address="07-gare")
+    reply = oenv.run(commands.accept_offer, SITE, NEWBIE, offer_id, False, "1")
+    assert reply.text.startswith("✅")
+    assert "À livrer à 07-gare." in reply.text

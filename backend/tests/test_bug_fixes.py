@@ -189,7 +189,12 @@ class TestAcceptOffer:
             headers=env.h("bob"),
         )
         assert r.status_code == 202, r.text
-        assert set(r.json()) == {"offer_id", "transaction_id", "status"}
+        assert set(r.json()) == {
+            "offer_id",
+            "transaction_id",
+            "status",
+            "delivery_address",
+        }
         assert r.json()["status"] == "OPEN"
         assert db_offer(env)[:2] == (6, "OPEN")
         s = env.Session()

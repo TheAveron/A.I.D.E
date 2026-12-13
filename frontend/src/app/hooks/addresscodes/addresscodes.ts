@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useApiGet } from "../../utils/useapiget";
 import { usePublicGet } from "../network/map";
 import type {
@@ -44,4 +45,28 @@ export function useAddressPlaces() {
         "Impossible de charger les territoires",
     );
     return { places: data ?? [], error };
+}
+
+/** The codes in use that a player (their own territories and projects) or
+ *  a faction holds: where goods bought on the market may be delivered.
+ *  Nothing is fetched while `enabled` is false. */
+export function useDeliveryCodes(
+    userId: number | null | undefined,
+    factionId: number | null | undefined,
+    enabled = true,
+) {
+    const { data, loading } = usePublicGet<AddressCodeType[]>(
+        enabled ? "/address-codes" : null,
+        "Impossible de charger les codes d'adresse",
+    );
+    const codes = useMemo(
+        () =>
+            (data ?? []).filter(
+                (c) =>
+                    (userId != null && c.owner_user_id === userId) ||
+                    (factionId != null && c.owner_faction_id === factionId),
+            ),
+        [data, userId, factionId],
+    );
+    return { codes, loading };
 }

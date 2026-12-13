@@ -83,6 +83,12 @@ function OfferRow({
             </td>
             <td data-label="Item" className="offer-item card-title">
                 {offer.item_description}
+                {offer.offer_type === "BUY" && offer.delivery_address && (
+                    <small title="Adresse de livraison de l'acheteur">
+                        {" "}
+                        📦 {offer.delivery_address}
+                    </small>
+                )}
                 {offer.is_private && (
                     <span
                         className="status"
@@ -122,6 +128,7 @@ function OfferRow({
                         offerType={offer.offer_type}
                         offerUserId={offer.user_id}
                         offerFactionId={offer.faction_id}
+                        offerDeliveryAddress={offer.delivery_address}
                         onAccepted={onAccepted}
                     />
                 ) : (

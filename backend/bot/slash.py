@@ -14,7 +14,7 @@ from typing import Any, Callable, Optional
 import discord
 from discord import app_commands
 
-from . import commands
+from . import commands, help_pages
 from .api import Api, ApiError, ApiUnavailable
 from .embeds import FOOTER, GREEN, _hex_color
 
@@ -719,3 +719,31 @@ class SlashCommands:
             if check.ok:
                 message["view"] = OfferConfirm(self, draft)
             await interaction.response.send_message(**message)
+
+        @tree.command(
+            name=help_pages.HELP_COMMAND,
+            description="Les commandes du bot, par thème",
+            guild=guild,
+        )
+        @app_commands.describe(theme="Ouvrir l'aide à ce thème")
+        @app_commands.choices(theme=help_pages.theme_choices())
+        async def aide(
+            interaction: discord.Interaction,
+            theme: Optional[app_commands.Choice[str]] = None,
+        ) -> None:
+            await interaction.response.send_message(**self.help_message(theme))
+
+    def help_message(
+        self, theme: Optional[app_commands.Choice[str]] = None
+    ) -> dict[str, Any]:
+        """The reply to /aide: built from the commands registered here, seen
+        by its reader only."""
+        pages = help_pages.build_pages(list(self.tree.get_commands(guild=self.guild)))
+        view = help_pages.HelpPages(
+            pages, help_pages.start_index(pages, theme and theme.value)
+        )
+        return {
+            "embed": help_pages.page_embed(pages, view.index),
+            "view": view,
+            "ephemeral": True,
+        }

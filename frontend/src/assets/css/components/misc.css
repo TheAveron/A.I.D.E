@@ -102,6 +102,15 @@ p.empty-state {
     text-align: center;
 }
 
+/* A visitor on a public page: what logging in adds (common/login_hint) */
+.login-hint {
+    color: var(--muted);
+}
+
+.login-hint a {
+    font-weight: 600;
+}
+
 /* Loading / error states of the profile pages */
 .profile-container {
     width: min(100%, 40rem);

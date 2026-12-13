@@ -25,6 +25,12 @@ export function OfferRow({ transaction }: { transaction: TransactionType }) {
             {/* The server sends what the row shows of the offer */}
             <td data-label="Offre">
                 {transaction.offer_item_description ?? "-"}
+                {transaction.delivery_address && (
+                    <small title="Adresse de livraison">
+                        {" "}
+                        📦 {transaction.delivery_address}
+                    </small>
+                )}
             </td>
             <td data-label="Créateur">
                 <Actor
