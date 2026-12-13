@@ -3,7 +3,7 @@
 import pytest
 
 from app.crud import train as crud_train
-from app.database import Faction, Line, Role, Train
+from app.database import AuditLog, Faction, Line, Role, Train
 
 
 def _names(env, **params):
@@ -400,6 +400,63 @@ def test_numbers_are_reused_after_a_retirement(tenv):
         ).status_code
         == 409
     )
+
+
+def test_a_retired_train_can_be_put_back_in_service(tenv):
+    tenv.line("A")
+    ids = [tenv.train(line="A", service="O").json()["train_id"] for _ in range(3)]
+    newbie = tenv.h("newbie")
+    r = tenv.client.post(f"/trains/{ids[0]}/restore", headers=newbie)
+    assert r.status_code == 409  # still running
+    for train_id in ids[:2]:
+        r = tenv.client.delete(f"/trains/{train_id}", headers=newbie)
+        assert r.status_code == 204
+    # A-O02 is free again: the train takes it back
+    r = tenv.client.post(f"/trains/{ids[1]}/restore", headers=tenv.h("rory"))
+    assert r.status_code == 403  # not the owner
+    r = tenv.client.post(f"/trains/{ids[1]}/restore", headers=newbie)
+    assert r.status_code == 200, r.text
+    assert r.json()["retired_at"] is None
+    assert r.json()["display_name"] == "A-O02"
+    # A-O01 was given to another train meanwhile: the next free number
+    assert tenv.train(line="A", service="F").json()["display_name"] == "A-F01"
+    r = tenv.client.post(f"/trains/{ids[0]}/restore", headers=newbie)
+    assert r.status_code == 200, r.text
+    assert r.json()["display_name"] == "A-O04"
+    hist = tenv.client.get(f"/trains/{ids[0]}/history").json()
+    assert [(h["action"], h["old_name"], h["new_name"]) for h in hist] == [
+        ("CREATED", None, "A-O01"),
+        ("RETIRED", "A-O01", None),
+        ("RESTORED", "A-O01", "A-O04"),
+    ]
+    assert _names(tenv) == ["A-F01", "A-O02", "A-O03", "A-O04"]
+
+
+def test_restoring_checks_the_old_name_and_logs_train_admins(tenv):
+    tenv.line("A")
+    first = tenv.train(line="A", service="O", legacy_id="MMP1-1").json()
+    r = tenv.client.delete(f"/trains/{first['train_id']}", headers=tenv.h("newbie"))
+    assert r.status_code == 204
+    other = tenv.train(line="A", service="O", legacy_id="MMP1-1")
+    assert other.status_code == 201
+    r = tenv.client.post(
+        f"/trains/{first['train_id']}/restore", headers=tenv.h("newbie")
+    )
+    assert r.status_code == 409  # its old name went to another train
+    r = tenv.client.put(
+        f"/trains/{other.json()['train_id']}",
+        json={"legacy_id": None},
+        headers=tenv.h("newbie"),
+    )
+    assert r.status_code == 200
+    r = tenv.client.post(
+        f"/trains/{first['train_id']}/restore", headers=tenv.h("rails")
+    )
+    assert r.status_code == 200, r.text
+    s = tenv.Session()
+    actions = [a.action for a in s.query(AuditLog)]
+    s.close()
+    assert actions[-1] == "train_restored"
 
 
 def test_a_full_line_suggests_a_branch(tenv, monkeypatch):
