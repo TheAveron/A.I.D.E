@@ -108,6 +108,11 @@ export default function AnnouncementBoard({
                                 <p className="announcement-meta">
                                     {a.author_name ?? "Compte supprimé"} ·{" "}
                                     {formatDate(a.created_at)}
+                                    {canManage &&
+                                        a.faction_id !== null &&
+                                        (a.is_public
+                                            ? " · publique"
+                                            : " · réservée aux membres")}
                                     {a.ends_at &&
                                         (expired
                                             ? " · expirée"

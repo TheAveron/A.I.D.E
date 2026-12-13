@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.api import events, follows, line_notices, notifications
+from app.api import announcements, events, follows, line_notices, notifications
 from app.database import (DiscordAccount, DiscordOutbox, Faction, Follow,
                           Notification)
 from app.database.clock import utcnow
@@ -214,3 +214,61 @@ def test_a_faction_event_reaches_its_followers_but_not_twice_its_members(fenv):
     s = fenv.Session()
     assert s.query(Notification).filter_by(user_id=44, kind="event").count() == 1
     s.close()
+
+
+# --- Public announcements of a faction -------------------------------------
+
+
+def _announce(env, who="alice", **kw):
+    body = {"faction_id": 1, "title": "Marché", "content": "Samedi"}
+    body.update(kw)
+    return env.client.post("/announcements", json=body, headers=env.h(who))
+
+
+def test_only_public_announcements_reach_followers(fenv):
+    fenv.client.app.include_router(announcements.router)
+    assert fenv.follow("faction", 1).status_code == 200
+    r = _announce(fenv, title="Réservé")
+    assert r.status_code == 201, r.text
+    assert r.json()["is_public"] is False
+    assert _notified(fenv, "followed_faction") == []
+    r = _announce(fenv, title="Ouvert à tous", is_public=True)
+    assert r.status_code == 201, r.text
+    assert _notified(fenv, "followed_faction") == [
+        (2, "Annonce de Alpha : Ouvert à tous", "/faction/1")
+    ]
+
+
+def test_making_an_announcement_public_tells_followers_once(fenv):
+    fenv.client.app.include_router(announcements.router)
+    assert fenv.follow("faction", 1).status_code == 200
+    aid = _announce(fenv).json()["announcement_id"]
+    for _ in range(2):
+        r = fenv.client.put(
+            f"/announcements/{aid}", json={"is_public": True}, headers=fenv.h("alice")
+        )
+        assert r.status_code == 200, r.text
+    assert len(_notified(fenv, "followed_faction")) == 1
+
+
+def test_non_members_read_the_public_announcements_only(fenv):
+    fenv.client.app.include_router(announcements.router)
+    assert _announce(fenv, title="Interne").status_code == 201
+    assert _announce(fenv, title="Publique", is_public=True).status_code == 201
+    r = fenv.client.get("/announcements/faction/1", headers=fenv.h("newbie"))
+    assert r.status_code == 200, r.text
+    assert [a["title"] for a in r.json()] == ["Publique"]
+    r = fenv.client.get("/announcements/faction/1", headers=fenv.h("rory"))
+    assert sorted(a["title"] for a in r.json()) == ["Interne", "Publique"]
+    r = fenv.client.get(
+        "/announcements/faction/1?include_expired=true", headers=fenv.h("newbie")
+    )
+    assert r.status_code == 403
+
+
+def test_server_announcements_ignore_the_public_flag(fenv):
+    fenv.client.app.include_router(announcements.router)
+    r = _announce(fenv, who="root", faction_id=None, is_public=True)
+    assert r.status_code == 201, r.text
+    assert r.json()["is_public"] is False
+    assert _notified(fenv, "followed_faction") == []

@@ -42,6 +42,12 @@ export default function Privacy() {
                     notifications) et les dates de création et de modification
                     du compte.
                 </li>
+                <li>
+                    Les lignes, gares et factions que vous suivez, pour vous
+                    notifier de ce qui les concerne. Cette liste n&apos;est
+                    visible que de vous (page Paramètres, où vous pouvez
+                    arrêter un suivi).
+                </li>
             </ul>
 
             <h3>Votre activité sur le site</h3>

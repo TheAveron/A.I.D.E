@@ -178,9 +178,11 @@ def test_faction_announcements_are_for_its_members_and_admins(aenv):
         r = aenv.client.get("/announcements/faction/1", headers=aenv.h(who))
         assert r.status_code == 200, who
         assert [a["title"] for a in r.json()] == ["Interne"]
+    # the others only read its public ones (tests/test_follows.py)
     for who in ("carl", "newbie"):
         r = aenv.client.get("/announcements/faction/1", headers=aenv.h(who))
-        assert r.status_code == 403, who
+        assert r.status_code == 200, who
+        assert r.json() == [], who
     r = aenv.client.get("/announcements/faction/1")
     assert r.status_code in (401, 403)
     # and they don't leak into the server list

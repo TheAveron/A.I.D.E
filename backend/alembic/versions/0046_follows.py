@@ -1,4 +1,5 @@
-"""follows: users follow a line, a station or a faction
+"""follows: users follow a line, a station or a faction; public faction
+announcements
 
 Revision ID: 0046
 Revises: 0045
@@ -18,6 +19,10 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    op.add_column(
+        "announcements",
+        sa.Column("is_public", sa.Boolean(), nullable=False, server_default=sa.false()),
+    )
     op.create_table(
         "follows",
         sa.Column("follow_id", sa.Integer(), primary_key=True),
@@ -63,3 +68,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("follows")
+    op.drop_column("announcements", "is_public")

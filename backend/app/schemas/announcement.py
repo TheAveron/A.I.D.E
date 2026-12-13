@@ -22,6 +22,8 @@ class AnnouncementCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=MAX_TITLE_LENGTH)
     content: str = Field(..., min_length=1, max_length=MAX_CONTENT_LENGTH)
     pinned: bool = False
+    # A faction's announcement readable by all, sent to its followers
+    is_public: bool = False
     ends_at: Optional[datetime] = None
 
     @field_validator("title", "content")
@@ -44,11 +46,12 @@ class AnnouncementCreate(BaseModel):
 
 
 class AnnouncementUpdate(PartialUpdate):
-    non_nullable = ("title", "content", "pinned")
+    non_nullable = ("title", "content", "pinned", "is_public")
 
     title: Optional[str] = Field(None, min_length=1, max_length=MAX_TITLE_LENGTH)
     content: Optional[str] = Field(None, min_length=1, max_length=MAX_CONTENT_LENGTH)
     pinned: Optional[bool] = None
+    is_public: Optional[bool] = None
     # null: stays up until deleted
     ends_at: Optional[datetime] = None
 
@@ -74,6 +77,7 @@ class AnnouncementOut(BaseModel):
     title: str
     content: str
     pinned: bool
+    is_public: bool
     ends_at: Optional[UTCDatetime]
     author_user_id: Optional[int]
     author_name: Optional[str]
