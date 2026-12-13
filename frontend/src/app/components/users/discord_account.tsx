@@ -133,9 +133,7 @@ export default function DiscordAccount() {
     const location = useLocation();
     const result = discordResult(location.search);
 
-    if (error) return null;
-    // Not offered by this site (no HTTPS, not set up): nothing to show
-    if (!link || (!link.enabled && !link.linked)) return null;
+    if (error || !link) return null;
 
     const start = async (password: string) => {
         const res = await axios.post<{ url: string }>("/auth/discord/link", {
@@ -193,6 +191,12 @@ export default function DiscordAccount() {
                         <PasswordForm action="Délier" send={unlink} />
                     </FormDialog>
                 </>
+            ) : !link.enabled ? (
+                <p>
+                    La liaison avec Discord est indisponible pour le moment :
+                    elle exige une connexion sécurisée (HTTPS) et n'est pas
+                    activée sur le site.
+                </p>
             ) : (
                 <>
                     <p>
