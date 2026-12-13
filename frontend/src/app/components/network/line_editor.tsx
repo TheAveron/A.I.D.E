@@ -3,17 +3,25 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 
 import { getErrorMessage } from "../../utils/apierror";
+import { MAINTENANCE_LINE } from "../../utils/trains";
 import type { LineType } from "../../types/trains";
 
-/** Change a line's name, colour or description, or delete it. */
+/**
+ * Change a line's letter, name, colour or description, or delete it. A new
+ * letter renames the line's trains (they keep their numbers).
+ */
 export default function LineEditor({
     line,
     onChanged,
+    onClose,
 }: {
     line: LineType;
     onChanged: () => void;
+    // Shuts the dialog, once the line moved to its new address
+    onClose?: () => void;
 }) {
     const navigate = useNavigate();
+    const [code, setCode] = useState(line.code);
     const [name, setName] = useState(line.name ?? "");
     const [useColor, setUseColor] = useState(line.color !== null);
     const [color, setColor] = useState(line.color ?? "#1ea2a9");
@@ -23,14 +31,34 @@ export default function LineEditor({
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
+        const newCode = code.trim().toUpperCase();
+        const renamed = newCode !== line.code;
+        if (
+            renamed &&
+            !window.confirm(
+                `Renommer la ligne ${line.code} en ${newCode} ? Ses trains ` +
+                    `garderont leur numéro et prendront la lettre ${newCode} ` +
+                    `(par exemple ${line.code}-O01 deviendra ${newCode}-O01).`,
+            )
+        ) {
+            return;
+        }
         setBusy(true);
         setMessage("");
         try {
             await axios.put(`/lines/${line.code}`, {
+                ...(renamed ? { code: newCode } : {}),
                 name: name.trim() || null,
                 color: useColor ? color : null,
                 description: description.trim() || null,
             });
+            if (renamed) {
+                onClose?.();
+                // The list of lines reloads: the page finds the new letter
+                onChanged();
+                await navigate(`/line/${newCode}`, { replace: true });
+                return;
+            }
             setMessage("✅ Ligne modifiée");
             onChanged();
         } catch (err) {
@@ -57,6 +85,21 @@ export default function LineEditor({
         <>
             <form onSubmit={submit}>
                 <div className="toolbar">
+                    {line.code !== MAINTENANCE_LINE && (
+                        <input
+                            type="text"
+                            aria-label="Lettre de la ligne"
+                            title="Lettre de la ligne (A ou A2)"
+                            placeholder="A ou A2"
+                            maxLength={2}
+                            size={3}
+                            value={code}
+                            onChange={(e) =>
+                                setCode(e.target.value.toUpperCase())
+                            }
+                            required
+                        />
+                    )}
                     <input
                         type="text"
                         aria-label="Nom de la ligne"
