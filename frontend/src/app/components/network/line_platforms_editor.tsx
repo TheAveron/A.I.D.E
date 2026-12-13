@@ -26,7 +26,7 @@ export default function LinePlatformsEditor({
     const [choices, setChoices] = useState<Record<number, Choice>>(() =>
         Object.fromEntries(
             stops.map((s) => [
-                s.station.station_id,
+                s.position,
                 {
                     toLast: String(s.platform_to_last?.platform_id ?? ""),
                     toFirst: String(s.platform_to_first?.platform_id ?? ""),
@@ -37,11 +37,23 @@ export default function LinePlatformsEditor({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
-    const choose = (stationId: number, change: Partial<Choice>) =>
+    // A stop is its place on the line: a station may be passed twice
+    const choose = (position: number, change: Partial<Choice>) =>
         setChoices((all) => ({
             ...all,
-            [stationId]: { ...all[stationId], ...change },
+            [position]: { ...all[position], ...change },
         }));
+
+    // "Spawn (2e passage)" when the line comes back to a station
+    const stopName = (index: number): string => {
+        const id = stops[index].station.station_id;
+        const passes = stops.filter((t) => t.station.station_id === id).length;
+        if (passes < 2) return stops[index].station.name;
+        const pass = stops
+            .slice(0, index + 1)
+            .filter((t) => t.station.station_id === id).length;
+        return `${stops[index].station.name} (${pass === 1 ? "1er" : `${pass}e`} passage)`;
+    };
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
@@ -50,9 +62,9 @@ export default function LinePlatformsEditor({
         try {
             await axios.put(`/lines/${line.code}/platforms`, {
                 stops: stops.map((s) => {
-                    const c = choices[s.station.station_id];
+                    const c = choices[s.position];
                     return {
-                        station_id: s.station.station_id,
+                        position: s.position,
                         platform_to_last_id: c.toLast ? Number(c.toLast) : null,
                         platform_to_first_id: c.toFirst
                             ? Number(c.toFirst)
@@ -114,16 +126,17 @@ export default function LinePlatformsEditor({
                     </thead>
                     <tbody>
                         {stops.map((s, i) => {
-                            const id = s.station.station_id;
+                            const id = s.position;
                             const c = choices[id];
+                            const name = stopName(i);
                             return (
                                 <tr key={id}>
-                                    <td data-label="Gare">{s.station.name}</td>
+                                    <td data-label="Gare">{name}</td>
                                     <td data-label={`Vers ${last}`}>
                                         {i === stops.length - 1
                                             ? "Terminus"
                                             : select(
-                                                  s.station.name,
+                                                  name,
                                                   s.station.platforms,
                                                   last,
                                                   c.toLast,
@@ -135,7 +148,7 @@ export default function LinePlatformsEditor({
                                         {i === 0
                                             ? "Terminus"
                                             : select(
-                                                  s.station.name,
+                                                  name,
                                                   s.station.platforms,
                                                   first,
                                                   c.toFirst,

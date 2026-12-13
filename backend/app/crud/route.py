@@ -122,26 +122,32 @@ def plan_route(
         if len(stops) < 2:
             continue
         for service in sorted(line.services & set(PASSENGER_SERVICES)):
-            served = stops if service == OMNIBUS else [stops[0], stops[-1]]
-            for station_id in served:
-                add_node((station_id, line.code, service))
+            # Places in the line's order: a station the line passes twice
+            # (A - B - C - B) is served at each pass, by the same node
+            served = (
+                list(range(len(stops))) if service == OMNIBUS else [0, len(stops) - 1]
+            )
+            for i in served:
+                add_node((stops[i], line.code, service))
             # Along the line, a stop at a time (the express has only one hop).
             # The distance is that of the line between the two, not as the crow
             # flies, so both services measure the same ride.
-            positions = {s: i for i, s in enumerate(stops)}
-            for a, b in zip(served, served[1:]):
+            for i, j in zip(served, served[1:]):
+                if stops[i] == stops[j]:
+                    continue  # an express on a loop line goes nowhere
                 length = sum(
-                    _distance(stations[stops[i]], stations[stops[i + 1]])
-                    for i in range(positions[a], positions[b])
+                    _distance(stations[stops[k]], stations[stops[k + 1]])
+                    for k in range(i, j)
                 )
-                na, nb = (a, line.code, service), (b, line.code, service)
+                na, nb = (stops[i], line.code, service), (stops[j], line.code, service)
                 edges[na].append((nb, 1, length))
                 edges[nb].append((na, 1, length))
 
     # Dijkstra on (transfers, stops, distance), compared in that order. Boarding
     # at the origin is free; changing node at one station is a transfer.
     best: dict[_Node, _Cost] = {}
-    came_from: dict[_Node, Optional[_Node]] = {}
+    # How each node was reached: the node before and the length ridden
+    came_from: dict[_Node, Optional[tuple[_Node, float]]] = {}
     queue: list[tuple[_Cost, _Node]] = []
     for node in nodes_at.get(origin, []):
         best[node] = (0, 0, 0.0)
@@ -158,42 +164,38 @@ def plan_route(
             break
         transfers, stops, distance = cost
         moves = [
-            (nxt, (transfers, stops + n, distance + d)) for nxt, n, d in edges[node]
+            (nxt, (transfers, stops + n, distance + d), d) for nxt, n, d in edges[node]
         ]
         moves += [
-            (other, (transfers + 1, stops, distance))
+            (other, (transfers + 1, stops, distance), 0.0)
             for other in nodes_at[node[0]]
             if other != node
         ]
-        for nxt, new_cost in moves:
+        for nxt, new_cost, length in moves:
             if nxt not in best or new_cost < best[nxt]:
                 best[nxt] = new_cost
-                came_from[nxt] = node
+                came_from[nxt] = (node, length)
                 heapq.heappush(queue, (new_cost, nxt))
 
     if reached is None:
         return None
 
-    path: list[_Node] = []
+    # Each node with the length ridden to reach it
+    path: list[tuple[_Node, float]] = []
     node: Optional[_Node] = reached
     while node is not None:
-        path.append(node)
-        node = came_from[node]
+        step = came_from[node]
+        path.append((node, step[1] if step else 0.0))
+        node = step[0] if step else None
     path.reverse()
 
     # Group the consecutive nodes of the same line and service into legs
     route = Route()
-    for (station, code, service), (prev_station, prev_code, prev_service) in zip(
-        path[1:], path
-    ):
+    for ((station, code, service), length), (
+        (prev_station, prev_code, prev_service),
+        _,
+    ) in zip(path[1:], path):
         if (code, service) == (prev_code, prev_service):
-            line = next(line for line in lines if line.code == code)
-            stops = [s for s in line.stops if s in stations]
-            i, j = stops.index(prev_station), stops.index(station)
-            length = sum(
-                _distance(stations[stops[k]], stations[stops[k + 1]])
-                for k in range(min(i, j), max(i, j))
-            )
             if route.legs and (
                 route.legs[-1].line_code,
                 route.legs[-1].service,

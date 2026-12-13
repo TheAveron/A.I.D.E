@@ -59,11 +59,15 @@ class Line(Base):
 
 
 class LineStop(Base):
-    """One station on a line, at a given place in the order (0 = first end)."""
+    """One station on a line, at a given place in the order (0 = first end).
+
+    A line may pass the same station more than once (A - B - C - B): each pass
+    is a stop of its own, with its own platforms.
+    """
 
     __tablename__ = "line_stops"
     __table_args__ = (
-        UniqueConstraint("line_id", "station_id", name="uq_line_stop_station"),
+        UniqueConstraint("line_id", "position", name="uq_line_stop_position"),
     )
 
     stop_id: Mapped[int] = mapped_column(Integer, primary_key=True)
