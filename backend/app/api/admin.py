@@ -13,13 +13,15 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..core import hash_password
-from ..core.permissions import Capability, capabilities_of, require
+from ..core.permissions import (ROLE_CAPABILITIES, ROOT_ROLE, Capability,
+                                capabilities_of, require)
 from ..crud import audit
 from ..crud import discord as discord_crud
 from ..crud import faction as faction_crud
 from ..crud.notification import notify
 from ..database import (AddressCodeRequest, AuditLog, DiscordAccount, Faction,
-                        GlobalRole, Offer, Role, Schematic, User, get_db)
+                        GlobalRole, GlobalRoleName, Offer, Role, Schematic,
+                        User, get_db)
 from ..database.clock import utcnow
 from ..misc import JoinRequestStatus, OfferStatus
 from ..schemas import (AdminFactionOut, AdminPasswordReset, AdminUserOut,
@@ -43,6 +45,9 @@ def _escape_like(text: str) -> str:
 def read_audit(
     action: Optional[str] = Query(None, max_length=40),
     target_type: Optional[str] = Query(None, max_length=20),
+    category: Optional[GlobalRoleName] = Query(
+        None, description="Only the actions of this role's category"
+    ),
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     db: Session = Depends(get_db),
@@ -54,6 +59,15 @@ def read_audit(
     held = capabilities_of(staff)
     if Capability.VIEW_FULL_AUDIT not in held:
         query = query.filter(AuditLog.action.in_(audit.visible_actions(held)))
+    if category is not None:
+        # The admin's own category: what no other category reads
+        query = query.filter(
+            AuditLog.action.in_(
+                audit.root_actions()
+                if category.value == ROOT_ROLE
+                else audit.visible_actions(ROLE_CAPABILITIES[category.value])
+            )
+        )
     if action:
         query = query.filter(AuditLog.action == action)
     if target_type:

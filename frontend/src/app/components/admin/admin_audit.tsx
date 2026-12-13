@@ -5,21 +5,48 @@ import ToolbarPanels from "../network/toolbar_panels";
 import { ADMIN_PAGE, useAuditLog } from "../../hooks/admin/admin";
 import { AUDIT_LABELS, TARGET_LABELS, targetLink } from "../../utils/audit";
 import { formatDateTime } from "../../utils/dates";
+import { CATEGORY_LABELS } from "../../utils/permissions";
 
-/** The staff audit trail, newest first. */
-export default function AdminAudit() {
+/** The staff audit trail, newest first; `categories`: the roles whose part
+ * of the trail the user reads (to filter by them). */
+export default function AdminAudit({ categories }: { categories: string[] }) {
+    const [category, setCategory] = useState("");
     const [action, setAction] = useState("");
     const [targetType, setTargetType] = useState("");
     const [page, setPage] = useState(1);
-    const { entries, loading, error } = useAuditLog(action, targetType, page);
+    const { entries, loading, error } = useAuditLog(
+        action,
+        targetType,
+        page,
+        category,
+    );
 
     return (
         <div className="snippet-container">
             <h2>Journal d&apos;audit</h2>
             <ToolbarPanels
-                activeFilters={[action, targetType].filter(Boolean).length}
+                activeFilters={
+                    [category, action, targetType].filter(Boolean).length
+                }
                 filters={
                     <>
+                        {categories.length > 1 && (
+                            <select
+                                aria-label="Filtrer par catégorie"
+                                value={category}
+                                onChange={(e) => {
+                                    setCategory(e.target.value);
+                                    setPage(1);
+                                }}
+                            >
+                                <option value="">Toutes les catégories</option>
+                                {categories.map((role) => (
+                                    <option key={role} value={role}>
+                                        {CATEGORY_LABELS[role] ?? role}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                         <select
                             aria-label="Filtrer par action"
                             value={action}

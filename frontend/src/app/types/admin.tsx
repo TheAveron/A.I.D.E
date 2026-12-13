@@ -112,3 +112,13 @@ export interface AdminFactionState {
     pending_join_requests: number;
     trains_owned: number;
 }
+
+/** A category of the staff's work (GET /global-roles/categories). */
+export interface RoleCategoryType {
+    role: string;
+    label: string;
+    description: string;
+    // The admin: every capability, whatever `capabilities` lists
+    root: boolean;
+    capabilities: string[];
+}

@@ -292,3 +292,84 @@
 .discord-factions .discord-lost {
     margin: 0.25rem 0 0;
 }
+
+/* Tabs grouped by category of the staff's work: a small label over each group */
+.admin-tabs .admin-tab-group {
+    flex: none;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+
+.admin-tabs .admin-tab-group + .admin-tab-group {
+    border-left: 1px solid var(--border);
+    padding-left: 0.25rem;
+}
+
+.admin-tabs .admin-tab-group-label {
+    padding: 0.35rem 1rem 0;
+    color: var(--text-500, var(--text-700));
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.admin-tabs .admin-tab-group-tabs {
+    flex-direction: row;
+    gap: 0.25rem;
+}
+
+/* The roles of an account: one line per category */
+.snippet-container .admin-roles ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.snippet-container .admin-roles li,
+.snippet-container .admin-roles li:last-child {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.snippet-container .admin-roles li.admin-role-root {
+    border-color: color-mix(in srgb, var(--danger) 50%, var(--border));
+}
+
+.admin-roles label {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.6rem;
+    cursor: pointer;
+}
+
+.admin-roles li p {
+    margin: 0.25rem 0 0 1.6rem;
+    color: var(--text-700);
+    font-size: 0.9rem;
+}
+
+.admin-role-badge {
+    margin-left: 0.5rem;
+    padding: 0.05rem 0.45rem;
+    color: var(--danger);
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+}
+
+.admin-moderation li + li {
+    margin-top: 0.5rem;
+}
+
+.snippet-container .admin-roles input[type="checkbox"] {
+    flex: none;
+    margin-right: 0.6rem;
+}

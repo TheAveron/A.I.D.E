@@ -41,11 +41,20 @@ export function isStaff(
 /** The server-wide roles an admin can hand out, in display order. */
 export const GLOBAL_ROLES = [
     "admin",
-    "train_admin",
     "money_admin",
+    "train_admin",
     "community_admin",
     "discord_admin",
 ] as const;
+
+/** The staff's category each role holds (core/permissions.CATEGORIES). */
+export const CATEGORY_LABELS: Record<string, string> = {
+    admin: "Comptes et rôles",
+    money_admin: "Économie",
+    train_admin: "Réseau",
+    community_admin: "Communauté",
+    discord_admin: "Discord",
+};
 
 /** What each server-wide role is called on screen. */
 export const GLOBAL_ROLE_LABELS: Record<string, string> = {

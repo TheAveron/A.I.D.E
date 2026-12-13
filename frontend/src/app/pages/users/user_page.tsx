@@ -9,7 +9,7 @@ function UserPage() {
     // /user/:userid - the page of the user in the URL (it used to always show
     // the logged-in user's own page, whoever's name was clicked).
     const { userid } = useParams();
-    const { user, loading, error } = useUser(userid ?? null);
+    const { user, loading, error, refresh } = useUser(userid ?? null);
     usePageTitle(user?.username);
     const { user: me } = useMe();
 
@@ -23,7 +23,13 @@ function UserPage() {
             </div>
         );
     }
-    return <PlayerProfile user={user} own={me?.user_id === user.user_id} />;
+    return (
+        <PlayerProfile
+            user={user}
+            own={me?.user_id === user.user_id}
+            onChanged={refresh}
+        />
+    );
 }
 
 export default UserPage;
