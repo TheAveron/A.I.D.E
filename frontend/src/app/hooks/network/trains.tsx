@@ -30,6 +30,7 @@ export function useTrains(filters: TrainFilters = {}, enabled = true) {
     const { data, loading, error, refresh } = useApiGet<TrainType[]>(
         enabled ? trainsUrl(filters) : null,
         "Erreur lors du chargement des trains",
+        { public: true },
     );
     return { trains: data ?? [], loading, error, refresh };
 }
@@ -54,6 +55,7 @@ export function useLines() {
     const { data, loading, error, refresh } = useApiGet<LineType[]>(
         "/lines",
         "Erreur lors du chargement des lignes",
+        { public: true },
     );
     return { lines: data ?? [], loading, error, refresh };
 }

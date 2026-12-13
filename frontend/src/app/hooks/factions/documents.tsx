@@ -8,6 +8,7 @@ export function useFactionDocuments(factionId: string | null) {
             ? `/documents/faction/${encodeURIComponent(factionId)}`
             : null,
         "Impossible de charger les documents",
+        { public: true },
     );
 
     return { documents: data ?? [], loading, error, refresh };

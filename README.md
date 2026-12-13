@@ -564,6 +564,7 @@ Le bot enregistre ses commandes sur le serveur `DISCORD_GUILD_ID` seulement, au 
 
 | Commande | Qui | Ce qu'elle fait |
 | --- | --- | --- |
+| `/aide [thème]` | tout le monde | Les commandes du bot, une page par thème (carte et réseau, marché, factions et profil, annonces et notifications), avec un menu et des boutons pour changer de page ; 🔒 marque celles qui demandent un compte lié. Réponse visible de vous seul, même quand le site est injoignable |
 | `/carte x z [dimension] [nom]` | tout le monde | Lien vers cette position de la carte, avec son aperçu |
 | `/ligne <ligne>` | tout le monde | État de la ligne et perturbations en cours |
 | `/itineraire <départ> <arrivée>` | tout le monde | Trajet en train entre deux gares, avec les perturbations sur le chemin |

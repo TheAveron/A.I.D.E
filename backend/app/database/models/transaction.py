@@ -85,6 +85,10 @@ class Transaction(Base):
     cancelled_by_name: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     cancel_reason: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
 
+    # Where the goods go: a package address of the buyer ("06" or "06-gare"),
+    # kept as text so that it stays even if the code is later freed
+    delivery_address: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+
     def __repr__(self) -> str:
         buyer = (
             self.buyer_user.username
