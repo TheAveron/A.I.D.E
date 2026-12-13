@@ -23,7 +23,15 @@ export function OfferRow({ transaction }: { transaction: TransactionType }) {
     return (
         <tr className={transaction.cancelled_at ? "train-retired" : undefined}>
             {/* The server sends what the row shows of the offer */}
-            <td>{transaction.offer_item_description ?? "-"}</td>
+            <td>
+                {transaction.offer_item_description ?? "-"}
+                {transaction.delivery_address && (
+                    <small title="Adresse de livraison">
+                        {" "}
+                        📦 {transaction.delivery_address}
+                    </small>
+                )}
+            </td>
             <td>
                 <Actor
                     userId={transaction.offer_user_id}

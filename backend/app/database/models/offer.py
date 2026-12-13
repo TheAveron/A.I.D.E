@@ -50,6 +50,9 @@ class Offer(Base):
     )
     item_description: Mapped[str] = mapped_column(String, nullable=False)
 
+    # A buy offer: the package address of its author where the goods go
+    delivery_address: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+
     currency_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("currencies.currency_id"), nullable=False, index=True
     )

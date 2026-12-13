@@ -9,6 +9,7 @@ export function useMemberCounts(): {
     const { data, loading, refresh } = useApiGet<Record<string, number>>(
         "/factions/member_counts",
         "Impossible de charger le nombre de membres",
+        { public: true },
     );
 
     return { counts: data ?? {}, loading, refresh };

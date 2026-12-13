@@ -1107,10 +1107,13 @@ def accept_offer(
     offer = db.get(Offer, offer_id)
     total = int(text) * offer.price_per_unit
     who = "votre faction" if for_faction else "vous"
+    address = result.get("delivery_address")
+    delivery = f" À livrer à {_plain(address)}." if address else ""
     return Reply(
         f"✅ Offre acceptée pour {who} : {int(text)} × {offer.price_per_unit:g} "
         f"= {total:g} {_plain(offer.currency_name)} "
-        f"(transaction n° {result['transaction_id']}). {site_url}/transactions"
+        f"(transaction n° {result['transaction_id']}).{delivery} "
+        f"{site_url}/transactions"
     )
 
 

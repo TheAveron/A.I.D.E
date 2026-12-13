@@ -20,6 +20,8 @@ export interface OfferCreateData extends OfferBase {
     allowed_faction_ids: number[] | null;
     // The open offer is cancelled after this moment (ISO date); null: never
     expires_at?: string | null;
+    // A buy offer: where its author wants the goods ("06-gare"); null: none
+    delivery_address?: string | null;
     user_id: number | null;
     faction_id: number | null;
 }
@@ -47,12 +49,15 @@ export interface OfferAcceptPayload {
     buyer_user_id?: number | null;
     buyer_faction_id?: number | null;
     quantity?: number;
+    // Buying through a sell offer: one of the buyer's package addresses
+    delivery_address?: string | null;
 }
 
 export interface OfferResponse {
     offer_id: number;
     transaction_id: number;
     status: string;
+    delivery_address?: string | null;
 }
 
 export interface OfferHook extends HookResult {
@@ -75,4 +80,7 @@ export interface OfferFormHook extends HookForm<OfferCreate> {
     // Value of a datetime-local input; empty: the offer never expires
     expiresAt: string;
     setExpiresAt: React.Dispatch<React.SetStateAction<string>>;
+    // A buy offer: "06" or "06-gare"; empty: none
+    deliveryAddress: string;
+    setDeliveryAddress: React.Dispatch<React.SetStateAction<string>>;
 }
