@@ -148,12 +148,12 @@ def test_closing_a_notice_tells_the_return_to_normal(fenv):
     )
     assert r.status_code == 200, r.text
     messages = [m for (_, m, _) in _notified(fenv, "followed_line")]
+    still_running = "d'autres avis restent en cours"
     assert sorted(messages) == sorted(
         [
             "Perturbation sur la ligne A : Voie fermée",
             "Fermeture sur la ligne A : Voie fermée",
-            "Ligne A : fin de l'avis « Perturbation », d'autres avis restent "
-            "en cours",
+            f"Ligne A : fin de l'avis « Perturbation », {still_running}",
             "Ligne A : fin de l'avis « Fermeture », retour à la normale",
         ]
     )
