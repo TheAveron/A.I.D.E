@@ -77,7 +77,12 @@ def read_user_projects(user_id: int, db: Session = Depends(get_db)):
     return crud_map.list_user_projects(db, user_id)
 
 
-@router.get("/faction/{faction_id}", response_model=list[UserPublic])
+@router.get(
+    "/faction/{faction_id}",
+    response_model=list[UserPublic],
+    # A faction's members are shown to players only (issue 201)
+    dependencies=[Depends(get_current_user)],
+)
 def get_users_by_faction(faction_id: int, db: Session = Depends(get_db)):
     users = crud_user.get_users_by_faction(db, faction_id)
     if not users:

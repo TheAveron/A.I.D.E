@@ -2,6 +2,8 @@ import { useNewOffer } from "../../hooks/offers/offers";
 import { useMe } from "../../hooks/users/me";
 import { useRole } from "../../hooks/factions/role";
 import { useCurrencies } from "../../hooks/currencies/currency_links";
+import { useDeliveryCodes } from "../../hooks/addresscodes/addresscodes";
+import { DeliveryAddressField } from "./delivery_address_field";
 
 export function NewOffer({ onCreated }: { onCreated?: () => void }) {
     const { user } = useMe();
@@ -24,14 +26,25 @@ export function NewOffer({ onCreated }: { onCreated?: () => void }) {
         setAudienceFactions,
         expiresAt,
         setExpiresAt,
+        deliveryAddress,
+        setDeliveryAddress,
     } = useNewOffer(onCreated);
     // Loaded when the form opens: the server refuses an unknown currency
     const { currencies, loading: currenciesLoading } = useCurrencies(isOpen);
 
     const {
         register,
+        watch,
         formState: { errors },
     } = form;
+    // A buy offer says where the goods go: one of its author's addresses
+    const isBuy = watch("offer_type") === "BUY";
+    const asFaction = forFaction && approved;
+    const { codes: deliveryCodes } = useDeliveryCodes(
+        asFaction ? null : user?.user_id,
+        asFaction ? user?.faction_id : null,
+        isOpen && isBuy,
+    );
 
     return (
         <div>
@@ -146,9 +159,11 @@ export function NewOffer({ onCreated }: { onCreated?: () => void }) {
                                                     ? undefined
                                                     : "offer-faction-pending"
                                             }
-                                            onChange={(e) =>
-                                                setForFaction(e.target.checked)
-                                            }
+                                            onChange={(e) => {
+                                                setForFaction(e.target.checked);
+                                                // The other one's codes
+                                                setDeliveryAddress("");
+                                            }}
                                         />
                                         Pour la faction
                                     </label>
@@ -165,6 +180,14 @@ export function NewOffer({ onCreated }: { onCreated?: () => void }) {
                                 </div>
                             ) : (
                                 <></>
+                            )}
+
+                            {isBuy && (
+                                <DeliveryAddressField
+                                    codes={deliveryCodes}
+                                    value={deliveryAddress}
+                                    onChange={setDeliveryAddress}
+                                />
                             )}
 
                             <div className="modal-field">

@@ -11,6 +11,11 @@ type Result<T> = {
     error: string | null;
 };
 
+export interface ApiGetOptions {
+    /** Requested without a login too: the API serves it to everybody. */
+    public?: boolean;
+}
+
 export interface ApiGetResult<T> {
     data: T | null;
     loading: boolean;
@@ -42,8 +47,8 @@ function sharedGet<T>(key: string, url: string): Promise<T> {
 /**
  * GET `url` (an absolute path such as "/users/me") for the logged-in user.
  *
- * - `url` null, or no user logged in: nothing is requested and there is no
- *   data, no error and no loading state.
+ * - `url` null, or no user logged in (unless `options.public`): nothing is
+ *   requested and there is no data, no error and no loading state.
  * - When the URL or the user changes, the previous answer is dropped at once
  *   (it belongs to someone else), and an answer that comes back late for a
  *   previous URL is ignored instead of overwriting the current one.
@@ -52,11 +57,14 @@ function sharedGet<T>(key: string, url: string): Promise<T> {
 export function useApiGet<T>(
     url: string | null,
     errorLabel = "Erreur de chargement",
+    options: ApiGetOptions = {},
 ): ApiGetResult<T> {
     const { token } = useAuth();
 
-    // The token is part of the key: another account never sees this one's data.
-    const key = token && url ? `${token}\n${url}` : null;
+    // The token is part of the key: another account never sees this one's data
+    // (a visitor's key has an empty token).
+    const key =
+        url && (token || options.public) ? `${token ?? ""}\n${url}` : null;
 
     const [refreshKey, setRefreshKey] = useState(0);
     const [result, setResult] = useState<Result<T> | null>(null);

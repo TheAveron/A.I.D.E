@@ -128,6 +128,7 @@ export function useNewOffer(onCreated?: () => void): OfferFormHook {
     const [audienceUsers, setAudienceUsers] = useState("");
     const [audienceFactions, setAudienceFactions] = useState("");
     const [expiresAt, setExpiresAt] = useState("");
+    const [deliveryAddress, setDeliveryAddress] = useState("");
 
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState("");
@@ -163,6 +164,10 @@ export function useNewOffer(onCreated?: () => void): OfferFormHook {
                 allowed_user_ids: userIds,
                 allowed_faction_ids: factionIds,
                 expires_at: fromLocalInput(expiresAt),
+                delivery_address:
+                    data.offer_type === "BUY" && deliveryAddress
+                        ? deliveryAddress
+                        : null,
                 user_id: forFaction ? null : user.user_id,
                 faction_id: forFaction ? user.faction_id : null,
                 init_quantity: data.quantity,
@@ -180,6 +185,7 @@ export function useNewOffer(onCreated?: () => void): OfferFormHook {
             setAudienceUsers("");
             setAudienceFactions("");
             setExpiresAt("");
+            setDeliveryAddress("");
             onCreated?.();
         } catch (error: unknown) {
             if (axios.isAxiosError(error) && error.response?.status === 409) {
@@ -209,5 +215,7 @@ export function useNewOffer(onCreated?: () => void): OfferFormHook {
         setAudienceFactions,
         expiresAt,
         setExpiresAt,
+        deliveryAddress,
+        setDeliveryAddress,
     };
 }

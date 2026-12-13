@@ -8,6 +8,7 @@ import { Pagination } from "../../components/common/pagination";
 import ToolbarPanels from "../../components/network/toolbar_panels";
 import { DIMENSIONS } from "../../types/trains";
 import PageHeader from "../../components/common/page_header";
+import { useAuth } from "../../utils/authcontext";
 
 const PER_PAGE = 20;
 
@@ -16,6 +17,7 @@ export default function StationsPage() {
     const [search, setSearch] = useState("");
     const [dimension, setDimension] = useState("");
     const { stations, loading, error } = useStations(search, dimension);
+    const { token } = useAuth();
     const { pageItems, page, totalPages, setPage } = usePagination(
         stations,
         PER_PAGE,
@@ -26,7 +28,7 @@ export default function StationsPage() {
             <PageHeader
                 title="Gares"
                 description="Toutes les gares enregistrées, avec leurs coordonnées et leurs quais. Tout joueur peut en ajouter une."
-                actions={<NewStation />}
+                actions={token ? <NewStation /> : undefined}
             />
             <div className="snippet-container">
                 <ToolbarPanels

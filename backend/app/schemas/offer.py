@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -8,6 +9,25 @@ from .base import INT32_MAX, MAX_PRICE, PartialUpdate, UTCDatetime
 
 # How far ahead an offer may be set to expire
 MAX_EXPIRY = timedelta(days=366)
+
+
+_DELIVERY_ADDRESS = re.compile(r"^[0-9]{2}(-\S.*)?$")
+
+
+def _delivery_address(value: Optional[str]) -> Optional[str]:
+    """A package address: a two-digit code, alone or followed by "-place"
+    ("06", "06-gare"); blank means none."""
+    if value is None:
+        return None
+    value = value.strip()
+    if not value:
+        return None
+    if len(value) > 40 or not _DELIVERY_ADDRESS.match(value):
+        raise ValueError(
+            "A delivery address is an address code, alone or followed by "
+            "a dash and a name, like 06 or 06-gare"
+        )
+    return value
 
 
 def _naive_utc_in_the_future(value: Optional[datetime]) -> Optional[datetime]:
@@ -45,8 +65,11 @@ class OfferCreate(OfferBase):
     faction_id: Optional[int] = None
     # Optional: the open offer is cancelled after this moment
     expires_at: Optional[datetime] = None
+    # A buy offer only: one of its author's package addresses
+    delivery_address: Optional[str] = None
 
     _check_expiry = field_validator("expires_at")(_naive_utc_in_the_future)
+    _check_address = field_validator("delivery_address")(_delivery_address)
 
 
 class OfferUpdate(PartialUpdate):
@@ -61,8 +84,11 @@ class OfferUpdate(PartialUpdate):
     allowed_faction_ids: Optional[list[PositiveInt]] = Field(None, max_length=200)
     # null clears the expiry
     expires_at: Optional[datetime] = None
+    # A buy offer only; null clears it
+    delivery_address: Optional[str] = None
 
     _check_expiry = field_validator("expires_at")(_naive_utc_in_the_future)
+    _check_address = field_validator("delivery_address")(_delivery_address)
 
 
 class OfferOut(OfferBase):
@@ -78,6 +104,7 @@ class OfferOut(OfferBase):
     # Who published it: shown on the market next to the item
     user_name: Optional[str] = None
     faction_name: Optional[str] = None
+    delivery_address: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -86,6 +113,10 @@ class OfferAccept(BaseModel):
     buyer_user_id: Optional[int] = None
     buyer_faction_id: Optional[int] = None
     quantity: Optional[int] = Field(None, gt=0, le=INT32_MAX)
+    # Buying through a sell offer: one of the buyer's package addresses
+    delivery_address: Optional[str] = None
+
+    _check_address = field_validator("delivery_address")(_delivery_address)
 
     model_config = ConfigDict(
         json_schema_extra={"example": {"buyer_user_id": 12, "quantity": 5}}
@@ -96,3 +127,4 @@ class OfferAcceptOut(BaseModel):
     offer_id: int
     transaction_id: int
     status: str
+    delivery_address: Optional[str] = None

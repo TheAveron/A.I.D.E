@@ -4,8 +4,8 @@ The hash of the Discord profile picture, read at each login or link (scope
 identify) and when the player uses the bot; the site downloads the image and
 serves it itself. A player may refuse it in their settings.
 
-Revision ID: 0046
-Revises: 0045
+Revision ID: 0048
+Revises: 0046
 Create Date: 2026-12-13 11:00:00.000000
 """
 
@@ -15,8 +15,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0046"
-down_revision: Union[str, Sequence[str], None] = "0045"
+revision: str = "0048"
+down_revision: Union[str, Sequence[str], None] = "0046"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

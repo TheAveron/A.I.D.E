@@ -344,7 +344,7 @@ def test_default_roles_and_the_role_api_know_the_permission(aenv):
         "Marchand": False,
         "Membre": False,
     }
-    r = aenv.client.get("/roles/faction/1")
+    r = aenv.client.get("/roles/faction/1", headers=aenv.h("alice"))
     assert all("manage_announcements" in role for role in r.json())
 
 

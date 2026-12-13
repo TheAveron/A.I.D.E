@@ -263,7 +263,8 @@ export default function Privacy() {
                 </li>
                 <li>
                     <strong>Vos choix d&apos;affichage</strong> (thème clair ou
-                    sombre, options de la carte), enregistrés dans votre
+                    sombre, options de la carte, dernière version des
+                    nouveautés que vous avez vue), enregistrés dans votre
                     navigateur et jamais envoyés au serveur.
                 </li>
             </ul>
