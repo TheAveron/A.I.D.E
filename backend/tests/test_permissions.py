@@ -345,7 +345,7 @@ def test_the_trail_filters_by_category(penv):
 
     s = penv.Session()
     actor = s.get(User, 60)
-    for action in audit.AuditAction:
+    for action in audit.AuditAction.__members__.values():
         audit.record(s, actor, action, "user", 2, "newbie")
     s.commit()
     s.close()
