@@ -42,6 +42,7 @@ def update_line(
     line = crud.get_line(db, code)
     crud.check_can_manage_line(current_user, line)
     override = crud.is_line_override(current_user, line)
+    old_code = line.code
     updated = crud.update_line(db, current_user, line, line_in)
     if override:
         audit.record(
@@ -51,6 +52,7 @@ def update_line(
             "line",
             updated.line_id,
             updated.code,
+            f"{old_code} -> {updated.code}" if updated.code != old_code else None,
         )
         db.commit()
     return updated
