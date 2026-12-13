@@ -11,3 +11,14 @@ class GlobalRoleOut(BaseModel):
     granted_at: UTCDatetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class GlobalRoleCategoryOut(BaseModel):
+    """A category of the staff's work, and the role that holds it."""
+
+    role: GlobalRoleName
+    label: str
+    description: str
+    # Root: every capability, whatever `capabilities` lists
+    root: bool
+    capabilities: list[str]

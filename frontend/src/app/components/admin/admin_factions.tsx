@@ -21,8 +21,15 @@ const STATES: [FactionState, string][] = [
     ["archived", "Archivées"],
 ];
 
-/** Every faction: approve them, review the archived ones, delete a faction. */
-export default function AdminFactions() {
+/** Every faction: approve them, review the archived ones, delete a faction
+ * (`canDelete`), remove an unsuitable emblem (`canRemoveEmblem`). */
+export default function AdminFactions({
+    canDelete,
+    canRemoveEmblem,
+}: {
+    canDelete: boolean;
+    canRemoveEmblem: boolean;
+}) {
     const [state, setState] = useState<FactionState>(DEFAULT_STATE);
     const [search, setSearch] = useState("");
     const [message, setMessage] = useState("");
@@ -215,16 +222,19 @@ export default function AdminFactions() {
                                                                 Approuver
                                                             </button>
                                                         )}{" "}
-                                                        <button
-                                                            type="button"
-                                                            className="button button-quiet button-danger"
-                                                            onClick={() =>
-                                                                remove(f)
-                                                            }
-                                                        >
-                                                            Supprimer
-                                                        </button>
-                                                        {f.emblem_url && (
+                                                        {canDelete && (
+                                                            <button
+                                                                type="button"
+                                                                className="button button-quiet button-danger"
+                                                                onClick={() =>
+                                                                    remove(f)
+                                                                }
+                                                            >
+                                                                Supprimer
+                                                            </button>
+                                                        )}
+                                                        {canRemoveEmblem &&
+                                                            f.emblem_url && (
                                                             <>
                                                                 {" "}
                                                                 <button

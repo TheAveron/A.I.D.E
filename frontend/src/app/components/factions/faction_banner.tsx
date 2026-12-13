@@ -1,7 +1,11 @@
+import axios from "axios";
+
 import PageHeader from "../common/page_header";
 import FormDialog from "../common/form_dialog";
 import { useMe } from "../../hooks/users/me";
 import { useRole } from "../../hooks/factions/role";
+import { getErrorMessage } from "../../utils/apierror";
+import { can } from "../../utils/permissions";
 import { isLeaderRole } from "../../utils/roles";
 import type { FactionType } from "../../types/factions";
 import { DeleteFactionButton } from "./deletefaction";
@@ -34,6 +38,18 @@ export default function FactionBanner({
         isLeaderRole(role) &&
         role?.faction_id === faction.faction_id;
 
+    // The community's moderators take an unsuitable emblem down (audited)
+    const moderateEmblem =
+        !archived && !canEdit && !!faction.emblem_url && can(user, "moderate_profiles");
+    const removeEmblem = async () => {
+        if (!window.confirm(`Retirer l'emblème de ${faction.name} ?`)) return;
+        try {
+            await axios.delete(`/factions/emblem/${faction.faction_id}`);
+            onChanged();
+        } catch (err) {
+            window.alert(getErrorMessage(err));
+        }
+    };
     // Members already get every announcement and event of their faction
     const canFollow = !archived && !!user && !inFaction;
 
@@ -60,13 +76,22 @@ export default function FactionBanner({
                 />
             }
             actions={
-                canFollow || canEdit || isLeader ? (
+                canFollow || canEdit || isLeader || moderateEmblem ? (
                     <>
                         {canFollow && (
                             <FollowButton
                                 target="faction"
                                 targetKey={String(faction.faction_id)}
                             />
+                        )}
+                        {moderateEmblem && (
+                            <button
+                                type="button"
+                                className="button button-quiet button-danger"
+                                onClick={removeEmblem}
+                            >
+                                Retirer l&apos;emblème
+                            </button>
                         )}
                         {canEdit && (
                             <FormDialog

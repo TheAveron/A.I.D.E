@@ -127,6 +127,12 @@ AUDIT_SCOPES: dict[Capability, frozenset[AuditAction]] = {
 }
 
 
+def root_actions() -> list[str]:
+    """The actions no category reads: roles, passwords, accounts..."""
+    scoped = {a for actions in AUDIT_SCOPES.values() for a in actions}
+    return sorted(a.value for a in AuditAction if a not in scoped)
+
+
 def visible_actions(held: Iterable[Capability]) -> list[str]:
     """The actions that `held` capabilities may read in the trail."""
     actions: set[str] = set()

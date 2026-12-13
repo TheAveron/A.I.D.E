@@ -21,7 +21,7 @@ from .faction_member import (FactionMemberBase, FactionMemberCreate,
 from .faction_role import RoleBase, RoleCreate, RoleOut, RoleUpdate
 from .factions import (FactionApprovalOut, FactionBase, FactionCreate,
                        FactionOut, FactionUpdate, LeadershipTransfer)
-from .global_role import GlobalRoleOut
+from .global_role import GlobalRoleCategoryOut, GlobalRoleOut
 from .join_request import JoinRequestCreate, JoinRequestOut
 from .line_notice import LineNoticeCreate, LineNoticeOut, LineNoticeUpdate
 from .map_overlay import (MarkerCreate, MarkerExplored, MarkerOut,

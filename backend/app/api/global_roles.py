@@ -3,11 +3,12 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from ..core.permissions import Capability, require, role_label
+from ..core.permissions import (CATEGORIES, ROOT_ROLE, Capability, require,
+                                role_label)
 from ..crud import audit
 from ..crud import discord as discord_crud
 from ..database import GlobalRole, GlobalRoleName, User, get_db
-from ..schemas import GlobalRoleOut
+from ..schemas import GlobalRoleCategoryOut, GlobalRoleOut
 
 router = APIRouter(prefix="/global-roles", tags=["Global roles"])
 
@@ -30,6 +31,22 @@ def _user_or_404(db: Session, user_id: int) -> User:
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
     return user
+
+
+@router.get("/categories", response_model=list[GlobalRoleCategoryOut])
+def list_categories(_: User = Depends(require())):
+    """The staff's categories, in order, with what each role allows (any
+    member of the staff: the administration panel is grouped by them)."""
+    return [
+        GlobalRoleCategoryOut(
+            role=c.role,
+            label=c.label,
+            description=c.description,
+            root=c.role == ROOT_ROLE,
+            capabilities=sorted(cap.value for cap in c.capabilities),
+        )
+        for c in CATEGORIES
+    ]
 
 
 @router.get("", response_model=list[GlobalRoleOut])

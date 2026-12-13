@@ -12,7 +12,13 @@ import AdminTransactions from "../../components/admin/admin_transactions";
 import AdminUsers from "../../components/admin/admin_users";
 import PageHeader from "../../components/common/page_header";
 import ServerAnnouncements from "../../components/announcements/server_announcements";
-import { GLOBAL_ROLE_LABELS, can, isStaff } from "../../utils/permissions";
+import {
+    CATEGORY_LABELS,
+    GLOBAL_ROLES,
+    GLOBAL_ROLE_LABELS,
+    can,
+    isStaff,
+} from "../../utils/permissions";
 
 type Tab =
     | "apercu"
@@ -23,8 +29,11 @@ type Tab =
     | "monnaies"
     | "trains"
     | "annonces"
+    | "moderation"
     | "discord"
     | "journal";
+
+type TabGroup = { label: string | null; tabs: [Tab, string][] };
 
 const ADMIN_SECTION = { id: "admin", label: "Administration" };
 
@@ -41,12 +50,14 @@ export default function AdminPage() {
     const accounts = can(user, "manage_accounts");
     const factions = can(user, "approve_factions");
     const market = can(user, "moderate_market");
-    const currencies = can(user, "manage_currencies") || market;
+    const currencies = can(user, "manage_currencies");
     const network = can(user, "manage_network");
-    // The network tab also tells whoever hands out roles who runs it
-    const networkTab = network || can(user, "manage_roles");
-    const announcements = can(user, "manage_announcements");
     const addressCodes = can(user, "manage_address_codes");
+    const announcements = can(user, "manage_announcements");
+    const community =
+        can(user, "manage_map") ||
+        can(user, "moderate_schematics") ||
+        can(user, "moderate_profiles");
     const discord = can(user, "manage_discord");
 
     if (!isStaff(user)) {
@@ -61,26 +72,44 @@ export default function AdminPage() {
         );
     }
 
-    const tabs: [Tab, string][] = [
-        ["apercu", "Aperçu"],
-        ...(accounts ? ([["comptes", "Comptes"]] as [Tab, string][]) : []),
-        ...(factions ? ([["factions", "Factions"]] as [Tab, string][]) : []),
-        ...(market
-            ? ([
-                  ["offres", "Offres"],
-                  ["transactions", "Transactions"],
-              ] as [Tab, string][])
-            : []),
-        ...(currencies ? ([["monnaies", "Monnaies"]] as [Tab, string][]) : []),
-        ...(networkTab
-            ? ([["trains", "Réseau ferré"]] as [Tab, string][])
-            : []),
-        ...(announcements
-            ? ([["annonces", "Annonces"]] as [Tab, string][])
-            : []),
-        ...(discord ? ([["discord", "Discord"]] as [Tab, string][]) : []),
-        ["journal", "Journal"],
+    // The tabs, by category of the staff's work: each shows when one of its
+    // capabilities is held (the admin, root, sees them all)
+    const when = (held: boolean, tab: Tab, label: string): [Tab, string][] =>
+        held ? [[tab, label]] : [];
+    const allGroups: TabGroup[] = [
+        { label: null, tabs: when(true, "apercu", "Aperçu") },
+        {
+            label: CATEGORY_LABELS.admin,
+            tabs: when(accounts, "comptes", "Comptes"),
+        },
+        {
+            label: CATEGORY_LABELS.money_admin,
+            tabs: [
+                ...when(factions, "factions", "Factions"),
+                ...when(market, "offres", "Offres"),
+                ...when(market, "transactions", "Transactions"),
+                ...when(currencies, "monnaies", "Monnaies"),
+            ],
+        },
+        {
+            label: CATEGORY_LABELS.train_admin,
+            tabs: when(network || addressCodes, "trains", "Réseau ferré"),
+        },
+        {
+            label: CATEGORY_LABELS.community_admin,
+            tabs: [
+                ...when(announcements, "annonces", "Annonces"),
+                ...when(community, "moderation", "Modération"),
+            ],
+        },
+        {
+            label: CATEGORY_LABELS.discord_admin,
+            tabs: when(discord, "discord", "Discord"),
+        },
+        { label: null, tabs: when(true, "journal", "Journal") },
     ];
+    const groups = allGroups.filter((g) => g.tabs.length > 0);
+    const tabs = groups.flatMap((g) => g.tabs);
     const requested = params.get("onglet");
     const tab: Tab = tabs.some(([value]) => value === requested)
         ? (requested as Tab)
@@ -131,22 +160,46 @@ export default function AdminPage() {
                 aria-label="Sections de l'administration"
                 onKeyDown={onKeyDown}
             >
-                {tabs.map(([value, label]) => (
-                    <button
-                        key={value}
-                        ref={(el) => {
-                            tabRefs.current[value] = el;
-                        }}
-                        id={`admin-tab-${value}`}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === value}
-                        aria-controls="admin-panel"
-                        tabIndex={tab === value ? 0 : -1}
-                        onClick={() => select(value)}
+                {groups.map((group, index) => (
+                    <div
+                        key={group.label ?? `g${index}`}
+                        className="admin-tab-group"
+                        role="presentation"
                     >
-                        {label}
-                    </button>
+                        {group.label && (
+                            <span
+                                id={`admin-group-${index}`}
+                                className="admin-tab-group-label"
+                                aria-hidden="true"
+                            >
+                                {group.label}
+                            </span>
+                        )}
+                        <div className="admin-tab-group-tabs" role="presentation">
+                            {group.tabs.map(([value, label]) => (
+                                <button
+                                    key={value}
+                                    ref={(el) => {
+                                        tabRefs.current[value] = el;
+                                    }}
+                                    id={`admin-tab-${value}`}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={tab === value}
+                                    aria-controls="admin-panel"
+                                    aria-describedby={
+                                        group.label
+                                            ? `admin-group-${index}`
+                                            : undefined
+                                    }
+                                    tabIndex={tab === value ? 0 : -1}
+                                    onClick={() => select(value)}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                 ))}
             </div>
 
@@ -161,23 +214,49 @@ export default function AdminPage() {
                         canAccounts={accounts}
                         canFactions={factions}
                         canAddressCodes={addressCodes}
-                        canTrains={networkTab}
+                        canTrains={network}
+                        canSchematics={can(user, "moderate_schematics")}
                         onOpen={select}
                     />
                 )}
                 {tab === "comptes" && accounts && <AdminUsers />}
-                {tab === "factions" && factions && <AdminFactions />}
+                {tab === "factions" && factions && (
+                    <AdminFactions
+                        canDelete={can(user, "delete_factions")}
+                        canRemoveEmblem={can(user, "moderate_profiles")}
+                    />
+                )}
                 {tab === "offres" && market && <AdminOffers />}
                 {tab === "transactions" && market && <AdminTransactions />}
                 {tab === "monnaies" && currencies && <AdminCurrencies />}
-                {tab === "trains" && <AdminTrains isTrainAdmin={network} />}
+                {tab === "trains" && (network || addressCodes) && (
+                    <AdminTrains
+                        canNetwork={network}
+                        canAddressCodes={addressCodes}
+                    />
+                )}
                 {tab === "annonces" && announcements && (
                     <ServerAnnouncements manage />
                 )}
                 {tab === "discord" && discord && (
                     <AdminDiscord canBotKey={can(user, "manage_bot_key")} />
                 )}
-                {tab === "journal" && <AdminAudit />}
+                {tab === "moderation" && community && (
+                    <AdminModeration
+                        canMap={can(user, "manage_map")}
+                        canSchematics={can(user, "moderate_schematics")}
+                        canProfiles={can(user, "moderate_profiles")}
+                    />
+                )}
+                {tab === "journal" && (
+                    <AdminAudit
+                        categories={
+                            can(user, "view_full_audit")
+                                ? GLOBAL_ROLES.slice()
+                                : GLOBAL_ROLES.filter((r) => roles.includes(r))
+                        }
+                    />
+                )}
             </div>
         </div>
     );
@@ -189,12 +268,14 @@ function AdminOverview({
     canFactions,
     canAddressCodes,
     canTrains,
+    canSchematics,
     onOpen,
 }: {
     canAccounts: boolean;
     canFactions: boolean;
     canAddressCodes: boolean;
     canTrains: boolean;
+    canSchematics: boolean;
     onOpen: (tab: Tab) => void;
 }) {
     const { overview, loading, error } = useAdminOverview();
@@ -284,12 +365,14 @@ function AdminOverview({
                             <Link to="/codes-adresse">Registre des codes d&apos;adresse</Link>
                         </li>
                     )}
-                    <li>
-                        <Link to="/schematiques">Galerie de schematics</Link>{" "}
-                        <span className="admin-note">
-                            (un admin peut supprimer un schematic depuis sa page)
-                        </span>
-                    </li>
+                    {canSchematics && (
+                        <li>
+                            <Link to="/schematiques">Galerie de schematics</Link>{" "}
+                            <span className="admin-note">
+                                (supprimer un schematic depuis sa page)
+                            </span>
+                        </li>
+                    )}
                     <li>
                         <button type="button" className="link-button" onClick={() => onOpen("journal")}>
                             Consulter le journal
@@ -301,26 +384,97 @@ function AdminOverview({
     );
 }
 
-function AdminTrains({ isTrainAdmin }: { isTrainAdmin: boolean }) {
+function AdminTrains({
+    canNetwork,
+    canAddressCodes,
+}: {
+    canNetwork: boolean;
+    canAddressCodes: boolean;
+}) {
     return (
         <div className="snippet-container">
             <h2>Réseau ferré</h2>
-            <p>
-                {isTrainAdmin
-                    ? "En tant qu'admin réseau, vous pouvez modifier ou retirer tous les trains, lignes et gares depuis leurs pages. Ces actions sont inscrites au journal."
-                    : "Seul un admin réseau peut modifier les trains, lignes et gares des autres. Donnez ce rôle depuis l'onglet Comptes."}
+            {canNetwork && (
+                <>
+                    <p>
+                        Vous pouvez modifier ou retirer tous les trains, lignes et
+                        gares, publier des perturbations sur toutes les lignes et
+                        dire si un schematic est conforme aux normes
+                        ferroviaires, depuis leurs pages. Les actions sur ce qui
+                        appartient à d&apos;autres sont inscrites au journal.
+                    </p>
+                    <div className="toolbar">
+                        <Link className="button" to="/trains">
+                            Trains
+                        </Link>
+                        <Link className="button" to="/lines">
+                            Lignes
+                        </Link>
+                        <Link className="button" to="/stations">
+                            Gares
+                        </Link>
+                    </div>
+                </>
+            )}
+            {canAddressCodes && (
+                <>
+                    <h3>Codes d&apos;adresse</h3>
+                    <p>
+                        Attribuez, modifiez ou libérez les codes d&apos;adresse
+                        des colis, et répondez aux demandes des joueurs.
+                    </p>
+                    <div className="toolbar">
+                        <Link className="button" to="/codes-adresse">
+                            Registre des codes d&apos;adresse
+                        </Link>
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
+
+/** The community's moderation: where each tool lives on the site. */
+function AdminModeration({
+    canMap,
+    canSchematics,
+    canProfiles,
+}: {
+    canMap: boolean;
+    canSchematics: boolean;
+    canProfiles: boolean;
+}) {
+    return (
+        <div className="snippet-container">
+            <h2>Modération</h2>
+            <p className="admin-note">
+                Ces actions se font depuis les pages concernées et sont inscrites
+                au journal quand elles touchent ce qui appartient à d&apos;autres.
             </p>
-            <div className="toolbar">
-                <Link className="button" to="/trains">
-                    Trains
-                </Link>
-                <Link className="button" to="/lines">
-                    Lignes
-                </Link>
-                <Link className="button" to="/stations">
-                    Gares
-                </Link>
-            </div>
+            <ul className="admin-moderation">
+                {canMap && (
+                    <li>
+                        <Link to="/actual">Carte</Link> : modifier ou supprimer les
+                        territoires et points de tout le monde, placer le spawn.
+                    </li>
+                )}
+                {canSchematics && (
+                    <li>
+                        <Link to="/schematiques">Galerie de schematics</Link> :
+                        modifier ou supprimer un schematic depuis sa page,
+                        afficher de nouveau les{" "}
+                        <Link to="/schematiques?masques=1">schematics masqués</Link>.
+                    </li>
+                )}
+                {canProfiles && (
+                    <li>
+                        Profils : le bouton « Effacer le profil » de la page
+                        d&apos;un joueur retire son pseudo Minecraft et sa
+                        présentation ; « Retirer l&apos;emblème » sur la page
+                        d&apos;une faction retire une image inadaptée.
+                    </li>
+                )}
+            </ul>
         </div>
     );
 }

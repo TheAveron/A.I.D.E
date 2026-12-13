@@ -179,6 +179,7 @@ ROUTES = [
     ("PUT", "/admin/currencies/999", ECONOMY),
     ("DELETE", "/admin/currencies/999", ECONOMY),
     ("GET", "/global-roles", ROOT),
+    ("GET", "/global-roles/categories", STAFF),
     ("PUT", "/global-roles/2/train_admin", ROOT),
     ("DELETE", "/global-roles/2/train_admin", ROOT),
     ("GET", "/address-codes/next", NETWORK),
@@ -337,6 +338,66 @@ def test_each_category_reads_its_part_of_the_trail(penv):
     assert "profile_cleared" in actions("u_community")
     assert "address_code_freed" in actions("u_train")
     assert "discord_bot_key_changed" in actions("u_discord")
+
+
+def test_the_trail_filters_by_category(penv):
+    from app.crud import audit
+
+    s = penv.Session()
+    actor = s.get(User, 60)
+    for action in audit.AuditAction.__members__.values():
+        audit.record(s, actor, action, "user", 2, "newbie")
+    s.commit()
+    s.close()
+
+    def actions(name, category):
+        r = penv.client.get(
+            "/admin/audit",
+            params={"limit": 200, "category": category},
+            headers=penv.h(name),
+        )
+        assert r.status_code == 200, r.text
+        return {e["action"] for e in r.json()}
+
+    assert actions("u_admin", "admin") == set(audit.root_actions())
+    assert "role_granted" in audit.root_actions()
+    assert actions("u_admin", "money_admin") == set(
+        audit.visible_actions(ROLE_CAPABILITIES["money_admin"])
+    )
+    # A category never widens what one reads
+    assert actions("u_money", "admin") == set()
+    assert actions("u_money", "train_admin") == set()
+    r = penv.client.get(
+        "/admin/audit", params={"category": "nope"}, headers=penv.h("u_admin")
+    )
+    assert r.status_code == 422
+
+
+def test_the_categories_describe_each_role(penv):
+    r = penv.client.get("/global-roles/categories", headers=penv.h("u_discord"))
+    assert r.status_code == 200, r.text
+    rows = r.json()
+    assert [c["role"] for c in rows] == [
+        "admin",
+        "money_admin",
+        "train_admin",
+        "community_admin",
+        "discord_admin",
+    ]
+    assert [c["label"] for c in rows] == [
+        "Comptes et rôles",
+        "Économie",
+        "Réseau",
+        "Communauté",
+        "Discord",
+    ]
+    assert [c["root"] for c in rows] == [True, False, False, False, False]
+    assert rows[1]["capabilities"] == [
+        "approve_factions",
+        "manage_currencies",
+        "moderate_market",
+    ]
+    assert all(c["description"] for c in rows)
 
 
 # ------------------------------------------------------------- staff alerts

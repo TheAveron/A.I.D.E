@@ -2,6 +2,7 @@ import axios from "axios";
 import { Fragment, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
+import AdminRolesDialog from "./admin_roles";
 import { UserState } from "./admin_state";
 import ToolbarPanels from "../network/toolbar_panels";
 import { ADMIN_PAGE, useAdminUsers } from "../../hooks/admin/admin";
@@ -191,7 +192,7 @@ export default function AdminUsers() {
                 }
                 filters={
                     <select
-                        aria-label="Filtrer par rôle global"
+                        aria-label="Filtrer par rôle de l'équipe"
                         value={role}
                         onChange={(e) => {
                             setRole(e.target.value);
@@ -215,7 +216,7 @@ export default function AdminUsers() {
                             <th>Compte</th>
                             <th>Email</th>
                             <th>Faction</th>
-                            <th>Rôles globaux</th>
+                            <th>Rôles de l&apos;équipe</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -264,22 +265,20 @@ export default function AdminUsers() {
                                         </td>
                                         <td
                                             className="card-wide"
-                                            data-label="Rôles globaux"
+                                            data-label="Rôles de l'équipe"
                                         >
-                                            {GLOBAL_ROLES.map((r) => (
-                                                <label key={r}>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={u.global_roles.includes(
-                                                            r,
-                                                        )}
-                                                        onChange={() =>
-                                                            toggleRole(u, r)
-                                                        }
-                                                    />{" "}
-                                                    {GLOBAL_ROLE_LABELS[r]}{" "}
-                                                </label>
-                                            ))}
+                                            {GLOBAL_ROLES.filter((r) =>
+                                                u.global_roles.includes(r),
+                                            )
+                                                .map(
+                                                    (r) =>
+                                                        GLOBAL_ROLE_LABELS[r],
+                                                )
+                                                .join(", ") || "-"}{" "}
+                                            <AdminRolesDialog
+                                                user={u}
+                                                onToggle={toggleRole}
+                                            />
                                         </td>
                                         <td className="card-actions">
                                             <button
