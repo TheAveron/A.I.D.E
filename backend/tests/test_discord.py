@@ -84,8 +84,11 @@ def _announce(env, **kw):
 
 def test_only_discord_admins_reach_the_settings(denv):
     assert denv.client.get("/discord/settings").status_code == 401
-    # Being an admin (or a train admin) is not enough
-    for who in ("root", "rails", "alice"):
+    # A train admin is not enough; the admin is root
+    assert (
+        denv.client.get("/discord/settings", headers=denv.h("root")).status_code == 200
+    )
+    for who in ("rails", "alice"):
         r = denv.client.get("/discord/settings", headers=denv.h(who))
         assert r.status_code == 403, who
         r = denv.feed("line_notices", RAILS, who=who)
@@ -99,6 +102,7 @@ def test_only_discord_admins_reach_the_settings(denv):
         "network_board",
         "events",
         "site_status",
+        "staff_alerts",
     ]
     assert all(not f["enabled"] and f["channel_id"] is None for f in settings["feeds"])
     # Channels without a category first, then by position
@@ -233,7 +237,7 @@ def test_a_faction_announcement_goes_to_the_faction_channel_once_switched_on(den
 
 def test_who_may_set_up_a_faction_channel(denv):
     # Giving the channel: discord admins only
-    for who in ("alice", "root", "rails"):
+    for who in ("alice", "rails"):
         assert _give_channel(denv, RAILS, who=who).status_code == 403, who
     assert _give_channel(denv, RAILS).status_code == 200
     # Switching it on: who writes the announcements, an admin, a discord admin
@@ -355,7 +359,7 @@ def test_a_test_message(denv):
     assert r.status_code == 409  # one at a time
     ((feed, channel, payload),) = _outbox(denv)
     assert payload["type"] == "test" and channel == RAILS
-    r = denv.client.post("/discord/feeds/line_notices/test", headers=denv.h("root"))
+    r = denv.client.post("/discord/feeds/line_notices/test", headers=denv.h("rails"))
     assert r.status_code == 403
 
 
@@ -391,7 +395,7 @@ def test_a_failed_message_can_be_tried_again(denv):
 
     r = denv.client.post("/discord/outbox/8/retry", headers=denv.h("disco"))
     assert r.status_code == 404  # not failed
-    r = denv.client.post("/discord/outbox/7/retry", headers=denv.h("root"))
+    r = denv.client.post("/discord/outbox/7/retry", headers=denv.h("rails"))
     assert r.status_code == 403
     r = denv.client.post("/discord/outbox/7/retry", headers=denv.h("disco"))
     assert r.status_code == 204

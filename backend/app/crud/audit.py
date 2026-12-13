@@ -70,26 +70,69 @@ class AuditAction(str, Enum):
     ADDRESS_CODE_REFUSED = "address_code_refused"
 
 
-# What each capability lets its holder read in the trail (target types,
-# actions), for somebody without view_full_audit. Schematics are not part
-# of the network: their reviewers only see the reviews they give.
-AUDIT_SCOPES: dict[Capability, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    Capability.MANAGE_NETWORK: (("train", "line", "station"), ()),
-    Capability.REVIEW_SCHEMATICS: ((), (AuditAction.SCHEMATIC_COMPLIANCE.value,)),
-    Capability.MANAGE_CURRENCIES: (("currency",), ()),
-    Capability.MANAGE_DISCORD: (("discord",), ()),
+A = AuditAction
+
+# What each capability lets its holder read in the trail, for somebody
+# without view_full_audit (who reads everything, including what no scope
+# lists: roles, passwords, accounts, deleted factions).
+AUDIT_SCOPES: dict[Capability, frozenset[AuditAction]] = {
+    Capability.APPROVE_FACTIONS: frozenset({A.FACTION_APPROVED, A.FACTION_UNAPPROVED}),
+    Capability.MODERATE_MARKET: frozenset({A.OFFER_CANCELLED, A.TRANSACTION_CANCELLED}),
+    Capability.MANAGE_CURRENCIES: frozenset(
+        {
+            A.CURRENCY_CREATED,
+            A.CURRENCY_CHANGED,
+            A.CURRENCY_DELETED,
+            A.CURRENCY_FACTION_ADDED,
+            A.CURRENCY_FACTION_REMOVED,
+            A.CURRENCY_ISSUER_CHANGED,
+        }
+    ),
+    Capability.MANAGE_NETWORK: frozenset(
+        {
+            A.TRAIN_CHANGED,
+            A.TRAIN_RETIRED,
+            A.TRAIN_RESTORED,
+            A.LINE_CHANGED,
+            A.LINE_DELETED,
+            A.LINE_NOTICE_CHANGED,
+            A.STATION_CHANGED,
+            A.STATION_DELETED,
+            A.STATION_TRANSFERRED,
+        }
+    ),
+    Capability.MANAGE_ADDRESS_CODES: frozenset(
+        {A.ADDRESS_CODE_CHANGED, A.ADDRESS_CODE_FREED, A.ADDRESS_CODE_REFUSED}
+    ),
+    Capability.REVIEW_SCHEMATICS: frozenset({A.SCHEMATIC_COMPLIANCE}),
+    Capability.MANAGE_ANNOUNCEMENTS: frozenset(
+        {A.ANNOUNCEMENT_CHANGED, A.ANNOUNCEMENT_DELETED, A.EVENT_CHANGED}
+    ),
+    Capability.MANAGE_MAP: frozenset(
+        {A.TERRITORY_CHANGED, A.TERRITORY_DELETED, A.MARKER_CHANGED, A.MARKER_DELETED}
+    ),
+    Capability.MODERATE_SCHEMATICS: frozenset(
+        {A.SCHEMATIC_CHANGED, A.SCHEMATIC_DELETED}
+    ),
+    Capability.MODERATE_PROFILES: frozenset(
+        {A.PROFILE_CLEARED, A.FACTION_EMBLEM_REMOVED}
+    ),
+    Capability.MANAGE_DISCORD: frozenset(
+        {
+            A.DISCORD_FEED_CHANGED,
+            A.DISCORD_FACTION_CHANNEL_CHANGED,
+            A.DISCORD_BOT_KEY_CHANGED,
+        }
+    ),
 }
 
 
-def visible_scope(held: Iterable[Capability]) -> tuple[list[str], list[str]]:
-    """The target types and actions that `held` capabilities may read."""
-    targets: list[str] = []
-    actions: list[str] = []
+def visible_actions(held: Iterable[Capability]) -> list[str]:
+    """The actions that `held` capabilities may read in the trail."""
+    actions: set[str] = set()
     for capability in held:
-        scope_targets, scope_actions = AUDIT_SCOPES.get(capability, ((), ()))
-        targets += scope_targets
-        actions += scope_actions
-    return sorted(set(targets)), sorted(set(actions))
+        actions |= {a.value for a in AUDIT_SCOPES.get(capability, ())}
+    return sorted(actions)
 
 
 def record(

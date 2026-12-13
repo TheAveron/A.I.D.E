@@ -57,7 +57,6 @@ def test_who_can_write_a_notice(nenv):
     assert nenv.client.post("/lines/A/notices", json={}).status_code == 401
     assert nenv.notice(who="rory").status_code == 403  # no manage_trains
     assert nenv.notice(who="newbie").status_code == 403
-    assert nenv.notice(who="root").status_code == 403  # admin is not train admin
     assert nenv.notice(who="mina").status_code == 201  # holds manage_trains
     assert nenv.notice(who="rails").status_code == 201  # train admin
     # mina does not run line B

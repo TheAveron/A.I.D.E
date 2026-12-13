@@ -112,7 +112,6 @@ def test_only_creator_or_train_admin_can_change_or_delete(env):
         url, json={"x": 5}, headers=env.h(who)
     )  # noqa: E731
     assert put("newbie").status_code == 403
-    assert put("root").status_code == 403  # global admin is not a train admin
     assert env.client.put(url, json={"x": 5}).status_code == 401
     assert put("alice").json()["x"] == 5
     assert put("rails").status_code == 200  # train admin changes anything
@@ -315,7 +314,6 @@ def test_transfer_checks(env):
     _mount(env)
     sid = _create(env, "alice").json()["station_id"]
     assert _transfer(env, sid, "newbie", "newbie").status_code == 403
-    assert _transfer(env, sid, "root", "newbie").status_code == 403
     r = env.client.post(f"/stations/{sid}/transfer", json={"username": "newbie"})
     assert r.status_code == 401
     assert _transfer(env, sid, "alice", "nobody").status_code == 404

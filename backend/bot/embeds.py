@@ -83,6 +83,8 @@ def _color(payload: dict[str, Any]) -> int:
         return GREY
     if kind == "event_reminder":
         return ORANGE
+    if kind == "staff_alert":
+        return RED
     return _hex_color(faction.get("color")) or GREEN
 
 

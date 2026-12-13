@@ -2,13 +2,16 @@
 
 A server-wide role (`user_global_roles`) grants *capabilities*, and the code
 only ever asks for a capability ("may this user moderate the market?"), never
-for a role. Changing what a role allows is then a change of `ROLE_CAPABILITIES`
-alone, and the matrix is frozen by tests/test_permissions.py.
+for a role. The roles are the staff's categories (`CATEGORIES`): Accounts and
+roles (`admin`, root: every capability), Economy, Network, Community and
+Discord. Changing what a role allows is a change of `CATEGORIES` alone, and
+the matrix is frozen by tests/test_permissions.py.
 
 What comes from a faction role (manage_trains, manage_funds...) is not here:
 see misc.check_faction_permission.
 """
 
+from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
@@ -63,31 +66,90 @@ class Capability(str, Enum):
 
 C = Capability
 
+
+@dataclass(frozen=True)
+class Category:
+    """A part of the staff's work, held through one server-wide role."""
+
+    role: str
+    label: str
+    # What the role allows, in a sentence for the role screen
+    description: str
+    capabilities: frozenset[Capability]
+
+
+# The staff's work, by category. The admin is root: they hold every
+# capability, the others hold the capabilities of their category.
+CATEGORIES: tuple[Category, ...] = (
+    Category(
+        GlobalRoleName.ADMIN.value,
+        "Comptes et rôles",
+        "Accès complet : comptes, rôles de l'équipe, suppression de factions, "
+        "clé du bot, tout le journal, et tout ce que permettent les autres "
+        "catégories.",
+        frozenset(
+            {
+                C.MANAGE_ACCOUNTS,
+                C.MANAGE_ROLES,
+                C.DELETE_FACTIONS,
+                C.MANAGE_BOT_KEY,
+                C.VIEW_FULL_AUDIT,
+            }
+        ),
+    ),
+    Category(
+        GlobalRoleName.MONEY_ADMIN.value,
+        "Économie",
+        "Monnaies, modération des offres et des transactions, approbation "
+        "des factions.",
+        frozenset({C.APPROVE_FACTIONS, C.MODERATE_MARKET, C.MANAGE_CURRENCIES}),
+    ),
+    Category(
+        GlobalRoleName.TRAIN_ADMIN.value,
+        "Réseau",
+        "Trains, lignes, gares et perturbations de tout le monde, codes "
+        "d'adresse, conformité des schematics aux normes ferroviaires.",
+        frozenset({C.MANAGE_NETWORK, C.MANAGE_ADDRESS_CODES, C.REVIEW_SCHEMATICS}),
+    ),
+    Category(
+        GlobalRoleName.COMMUNITY_ADMIN.value,
+        "Communauté",
+        "Annonces et événements du serveur (et ceux des factions), calques de "
+        "la carte, modération des schematics, des profils et des emblèmes.",
+        frozenset(
+            {
+                C.MANAGE_ANNOUNCEMENTS,
+                C.MANAGE_MAP,
+                C.MODERATE_SCHEMATICS,
+                C.MODERATE_PROFILES,
+            }
+        ),
+    ),
+    Category(
+        GlobalRoleName.DISCORD_ADMIN.value,
+        "Discord",
+        "Salons où le site publie, état du bot, messages en échec.",
+        frozenset({C.MANAGE_DISCORD}),
+    ),
+)
+
+ROOT_ROLE = GlobalRoleName.ADMIN.value
+
 # What each server-wide role allows.
 ROLE_CAPABILITIES: dict[str, frozenset[Capability]] = {
-    GlobalRoleName.ADMIN.value: frozenset(
-        {
-            C.MANAGE_ACCOUNTS,
-            C.MANAGE_ROLES,
-            C.DELETE_FACTIONS,
-            C.MANAGE_BOT_KEY,
-            C.VIEW_FULL_AUDIT,
-            C.APPROVE_FACTIONS,
-            C.MODERATE_MARKET,
-            C.MANAGE_ADDRESS_CODES,
-            C.REVIEW_SCHEMATICS,
-            C.MANAGE_ANNOUNCEMENTS,
-            C.MANAGE_MAP,
-            C.MODERATE_SCHEMATICS,
-            C.MODERATE_PROFILES,
-        }
-    ),
-    GlobalRoleName.TRAIN_ADMIN.value: frozenset(
-        {C.MANAGE_NETWORK, C.REVIEW_SCHEMATICS}
-    ),
-    GlobalRoleName.MONEY_ADMIN.value: frozenset({C.MANAGE_CURRENCIES}),
-    GlobalRoleName.DISCORD_ADMIN.value: frozenset({C.MANAGE_DISCORD}),
+    category.role: (
+        frozenset(Capability) if category.role == ROOT_ROLE else category.capabilities
+    )
+    for category in CATEGORIES
 }
+
+
+def role_label(role: str) -> str:
+    """The category a role stands for, as the team calls it."""
+    for category in CATEGORIES:
+        if category.role == role:
+            return category.label
+    return role
 
 
 def capabilities_of(user: Optional[User]) -> frozenset[Capability]:

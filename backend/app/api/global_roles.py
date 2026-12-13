@@ -3,8 +3,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from ..core.permissions import Capability, require
+from ..core.permissions import Capability, require, role_label
 from ..crud import audit
+from ..crud import discord as discord_crud
 from ..database import GlobalRole, GlobalRoleName, User, get_db
 from ..schemas import GlobalRoleOut
 
@@ -68,6 +69,13 @@ def grant_global_role(
             user.username,
             role.value,
         )
+        discord_crud.staff_alert(
+            db,
+            admin,
+            f"Rôle donné : {role_label(role.value)}",
+            f"{user.username} reçoit le rôle {role_label(role.value)} "
+            f"({role.value}) de {admin.username}.",
+        )
     user.add_global_role(role.value)
     db.commit()
     db.refresh(user)
@@ -100,6 +108,13 @@ def revoke_global_role(
             user.user_id,
             user.username,
             role.value,
+        )
+        discord_crud.staff_alert(
+            db,
+            admin,
+            f"Rôle retiré : {role_label(role.value)}",
+            f"{admin.username} retire le rôle {role_label(role.value)} "
+            f"({role.value}) à {user.username}.",
         )
     user.remove_global_role(role.value)
     db.commit()

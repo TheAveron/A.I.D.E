@@ -45,6 +45,9 @@ class DiscordFeed(str, Enum):
     # Posted by the bot itself, not queued: the site stopped answering, and
     # when it answers again
     SITE_STATUS = "site_status"
+    # For the team only: a role given or taken back, a password reset by an
+    # admin
+    STAFF_ALERTS = "staff_alerts"
 
 
 # Feeds posted to a forum channel (the others go to text channels)
