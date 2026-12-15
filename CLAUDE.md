@@ -60,7 +60,7 @@ docker compose up -d db          # PostgreSQL de compose.yaml, port 5433 ; base 
 cd backend
 .venv/bin/python -m pytest -q -p no:warnings tests/test_trains.py      # un fichier
 .venv/bin/python -m pytest -q -p no:warnings -k "notice or watch"       # par nom
-.venv/bin/black --check . && .venv/bin/isort --check-only .
+../scripts/dev/check.sh --fix --only backend                         # black puis isort (pas `black --check` seul : faux échecs)
 cd ../frontend && npx tsc --noEmit -p . && npx eslint . && npm run build
 ```
 

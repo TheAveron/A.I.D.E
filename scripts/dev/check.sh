@@ -198,6 +198,10 @@ frontend() {
 if [ "$only" != frontend ] && touches '^(backend/|\.claude/hooks/)'; then backend; fi
 if [ "$only" != backend ] && touches '^frontend/'; then frontend; fi
 
+if [ $((${#passed[@]} + ${#failed[@]} + ${#skipped[@]})) -eq 0 ]; then
+  echo "No backend or frontend file changed: nothing to check."
+  exit 0
+fi
 echo
 for s in "${passed[@]}"; do echo "✓ $s"; done
 for s in "${skipped[@]}"; do echo "- $s (skipped)"; done
