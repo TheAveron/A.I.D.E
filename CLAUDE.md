@@ -8,9 +8,10 @@ Ce fichier est une carte rapide : lire le code seulement là où la tâche l'exi
 - **Langues** : interface, documentation, descriptions de PR en **français** ; code, commentaires, `detail` des erreurs de l'API, commits en **anglais** (le frontend affiche `detail` tel quel, `utils/apierror.ts`).
 - Petites étapes ; discuter avant de coder une nouvelle fonctionnalité ; ne pas changer de paradigme sans demander (**l'argent reste en `float`**).
 - **Ne jamais supprimer un fichier jugé inutilisé** sans accord.
-- **Ne jamais toucher `backend/documents/maps/`** (tuiles de carte, hors git, édition refusée par `.claude/settings.json`).
+- **Ne jamais toucher `backend/documents/maps/`** (tuiles de carte, hors git : édition refusée par `.claude/settings.json`, commandes shell par `.claude/hooks/guard_bash.py`).
 - Python : **black puis isort, réglages par défaut** (le hook `.claude/hooks/format_python.sh` le fait après chaque édition, lancé depuis `backend/`). Jamais `isort --profile black`.
 - Git : partir de `main` à jour (protégée, pas de push direct) ; une branche par sujet ; PR fusionnées en *squash* (donc `git branch -D` seulement après vérification de la fusion).
+- Garde-fou `.claude/hooks/guard_bash.py` (testé par `tests/test_claude_hooks.py`) : refuse push sur `main`, push forcé, fusion de PR, `git clean -x`, `isort --profile` ; suppression de branche = confirmation de l'utilisateur.
 
 ## Feuille de route
 

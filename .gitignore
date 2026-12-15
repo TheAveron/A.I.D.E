@@ -239,3 +239,7 @@ backend/uploads/
 # Docker production deployment (compose.prod.yaml)
 .env.prod
 /backups/
+
+# Claude Code: personal permissions and worktrees, never shared
+.claude/settings.local.json
+.claude/worktrees/
