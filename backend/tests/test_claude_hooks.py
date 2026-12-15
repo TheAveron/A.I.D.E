@@ -167,3 +167,51 @@ def test_stop_hook_never_loops(tmp_path):
         timeout=30,
     )
     assert (r.returncode, r.stdout, r.stderr) == (0, "", "")
+
+
+MIGRATION_HOOK = HOOK.parent / "check_migration.py"
+BACKEND = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def versions(tmp_path):
+    """A copy of the migrations: the real folder is read by other tests
+    running at the same time (pytest-xdist)."""
+    backend = tmp_path / "backend"
+    shutil.copytree(
+        BACKEND / "alembic",
+        backend / "alembic",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    shutil.copy(BACKEND / "alembic.ini", backend / "alembic.ini")
+    return backend / "alembic" / "versions"
+
+
+def add_migration(versions, down):
+    """Write the migration after the last one, with this down_revision."""
+    last = sorted(versions.glob("0*.py"))[-1]
+    number, previous = int(last.name[:4]), int(last.name[:4]) - 1
+    source = last.read_text(encoding="utf-8")
+    source = source.replace(f'= "{number:04d}"', f'= "{number + 1:04d}"', 1)
+    source = source.replace(f'= "{previous:04d}"', f'= "{down(number):04d}"', 1)
+    path = versions / f"{number + 1:04d}_hook_test.py"
+    path.write_text(source, encoding="utf-8")
+    event = {"tool_name": "Write", "tool_input": {"file_path": str(path)}}
+    return subprocess.run(
+        [sys.executable, "-I", str(MIGRATION_HOOK)],
+        input=json.dumps(event),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def test_migration_hook_accepts_the_next_migration(versions):
+    r = add_migration(versions, down=lambda last: last)
+    assert (r.returncode, r.stderr) == (0, "")
+
+
+def test_migration_hook_refuses_a_second_head(versions):
+    r = add_migration(versions, down=lambda last: last - 1)
+    assert r.returncode == 2
+    assert "down_revision" in r.stderr and "Several migration heads" in r.stderr
