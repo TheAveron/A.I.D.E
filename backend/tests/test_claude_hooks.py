@@ -3,6 +3,8 @@ commands the project never lets an agent run, and lets the others through."""
 
 import importlib.util
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -118,3 +120,33 @@ def test_hook_protocol(tmp_path):
     r = run_hook("gh pr merge 3", str(tmp_path))
     assert r.returncode == 2
     assert "Refused" in r.stderr
+
+
+FORMAT_PYTHON = HOOK.parent / "format_python.sh"
+
+
+@pytest.mark.skipif(
+    shutil.which("jq") is None, reason="the hook reads its input with jq"
+)
+def test_format_python_without_venv(tmp_path):
+    # Cloud sessions have no backend/.venv: the hook falls back on the black
+    # and isort of the PATH.
+    source = tmp_path / "backend" / "mod.py"
+    source.parent.mkdir()
+    source.write_text("import sys\nimport os\nx = {  'a':1 }\n")
+    env = {
+        **os.environ,
+        "CLAUDE_PROJECT_DIR": str(tmp_path),
+        "PATH": os.path.dirname(sys.executable) + os.pathsep + os.environ["PATH"],
+    }
+    event = {"tool_name": "Write", "tool_input": {"file_path": str(source)}}
+    r = subprocess.run(
+        [str(FORMAT_PYTHON)],
+        input=json.dumps(event),
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+    )
+    assert (r.returncode, r.stdout) == (0, "")
+    assert source.read_text() == 'import os\nimport sys\n\nx = {"a": 1}\n'

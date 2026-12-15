@@ -9,7 +9,7 @@ Ce fichier est une carte rapide : lire le code seulement là où la tâche l'exi
 - Petites étapes ; discuter avant de coder une nouvelle fonctionnalité ; ne pas changer de paradigme sans demander (**l'argent reste en `float`**).
 - **Ne jamais supprimer un fichier jugé inutilisé** sans accord.
 - **Ne jamais toucher `backend/documents/maps/`** (tuiles de carte, hors git : édition refusée par `.claude/settings.json`, commandes shell par `.claude/hooks/guard_bash.py`).
-- Python : **black puis isort, réglages par défaut** (le hook `.claude/hooks/format_python.sh` le fait après chaque édition, lancé depuis `backend/`). Jamais `isort --profile black`.
+- Python : **black puis isort, réglages par défaut** (le hook `.claude/hooks/format_python.sh` le fait après chaque édition, lancé depuis `backend/`, avec le venv ou à défaut le PATH ; `format_frontend.sh` applique `eslint --fix` aux fichiers du frontend). Jamais `isort --profile black`.
 - Git : partir de `main` à jour (protégée, pas de push direct) ; une branche par sujet ; PR fusionnées en *squash* (donc `git branch -D` seulement après vérification de la fusion).
 - Garde-fou `.claude/hooks/guard_bash.py` (testé par `tests/test_claude_hooks.py`) : refuse push sur `main`, push forcé, fusion de PR, `git clean -x`, `isort --profile` ; suppression de branche = confirmation de l'utilisateur.
 
