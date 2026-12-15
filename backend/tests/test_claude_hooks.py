@@ -150,3 +150,20 @@ def test_format_python_without_venv(tmp_path):
     )
     assert (r.returncode, r.stdout) == (0, "")
     assert source.read_text() == 'import os\nimport sys\n\nx = {"a": 1}\n'
+
+
+@pytest.mark.skipif(
+    shutil.which("jq") is None, reason="the hook reads its input with jq"
+)
+def test_stop_hook_never_loops(tmp_path):
+    # When Claude already goes on because of this hook, the turn may end:
+    # nothing runs, whatever the state of the repository.
+    r = subprocess.run(
+        [str(HOOK.parent / "check_on_stop.sh")],
+        input=json.dumps({"stop_hook_active": True}),
+        capture_output=True,
+        text=True,
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(tmp_path)},
+        timeout=30,
+    )
+    assert (r.returncode, r.stdout, r.stderr) == (0, "", "")
