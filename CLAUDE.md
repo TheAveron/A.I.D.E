@@ -12,7 +12,6 @@ Ce fichier est une carte rapide : lire le code seulement là où la tâche l'exi
 - Python : **black puis isort, réglages par défaut** (le hook `.claude/hooks/format_python.sh` le fait après chaque édition, lancé depuis `backend/`, avec le venv ou à défaut le PATH ; `format_frontend.sh` applique `eslint --fix` aux fichiers du frontend). Jamais `isort --profile black`.
 - Git : partir de `main` à jour (protégée, pas de push direct) ; une branche par sujet ; PR fusionnées en *squash* (donc `git branch -D` seulement après vérification de la fusion).
 - Garde-fou `.claude/hooks/guard_bash.py` (testé par `tests/test_claude_hooks.py`) : refuse push sur `main`, push forcé, fusion de PR, `git clean -x`, `isort --profile` ; suppression de branche = confirmation de l'utilisateur.
-
 - **Skills du projet** (`.claude/skills/`) : `/check` (vérifier), `/pr` (ouvrir la PR), `/issue`, `/migration`, `/feature-backend`, `/discord-command`, `/nouveautes`, `/release-notes`.
 
 ## Feuille de route
