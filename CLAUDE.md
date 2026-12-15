@@ -71,40 +71,9 @@ Autre base : `AIDE_TEST_DATABASE_URL` (nom finissant par `_test`). Dans Docker :
 
 Test connecté sur la base locale (celle de l'utilisateur) : compte temporaire créé en base (mot de passe aléatoire, jeton via `create_access_token`), **supprimé** à la fin avec ses données.
 
-## Backend : pièges
+## Backend et frontend
 
-- **Tests** : fixtures communes dans `tests/conftest.py`, sans import : `env` (`env.client`, `env.h("alice")` pour les en-têtes, `PW_HASH` via `from conftest import PW_HASH`) et `tenv` (env + trains, lignes, gares). Ajouter les routeurs nécessaires dans une fixture dérivée (exemples : `nenv` de `test_line_notices.py`, `senv` de `test_schematics.py`).
-- **CodeQL** refuse les effets de bord dans un `assert` : `r = client.put(...)` puis `assert r.status_code == 200` (un hook le bloque).
-- gzip dans les tests : `gzip.compress(data, mtime=0)`.
-- Migrations : skill `/migration` ; `down_revision` = la précédente, numéro au-dessus de `origin/main` à jour (plusieurs PR en parallèle) : le hook `check_migration.py` le vérifie avec la tête unique après chaque écriture.
-- **Rôles globaux** = catégories de l'équipe (`admin` = root, a toutes les capacités ; `money_admin` Économie, `train_admin` Réseau, `community_admin` Communauté, `discord_admin` Discord) → **capacités** (`core/permissions.py`, matrice figée par `tests/test_permissions.py`) : le code vérifie une capacité (`can`, `require`), jamais un rôle ; le frontend lit `capabilities` de `/users/me` (`utils/permissions.ts`). Nouvelle action d'équipe → capacité dans une catégorie (`CATEGORIES`), action du journal dans `AUDIT_SCOPES`. Action d'un membre de l'équipe sur ce qui appartient à un autre joueur → journal (`crud/audit.py`).
-- Noms de documents passés par `normalize()` (minuscules, sans accents, chiffres ni ponctuation, `_` gardé).
-- Fichiers envoyés par les joueurs : stockage sous un nom aléatoire, vérification par le contenu (`core/nbt.py`, `crud/schematic.py`).
-- Commande Discord : la logique va dans `app/discord_commands.py` en réutilisant les fonctions de l'API (mêmes contrôles, notifications, journal) ; le bot ne fait qu'afficher.
-- Nouvelle donnée personnelle collectée → mettre à jour les pages `/confidentialite` et `/mentions-legales` (`pages/legal/`).
-
-## Frontend : pièges CSS
-
-Règles globales sur des **balises** :
-- `header` (fixe, `layout/header.css`) et `nav` (`flex: 1; space-between`) : ne pas les réutiliser sans neutraliser (`PageHeader` est une `<div>`, `.section-tabs` annule `nav`).
-- `section` prend toute la hauteur d'écran (`components/sections.css`) ; `div` est en `flex-direction: column` (`base/layout.css`).
-- `.snippet-container ul/li` transforme les listes en lignes bordées : surcharger par un sélecteur plus précis.
-- `layout/grid.css` est chargé après les composants et gagne à spécificité égale.
-- Les sélecteurs descendants d'un composant atteignent ce qu'on y place (ex. `<dialog>` dans `.page-header`) : cibler précisément.
-
-## Frontend : conventions
-
-- **Thèmes** : `data-theme` sur `<html>`, couleurs en variables CSS. En clair, `--primary`/`--secondary` sont pâles : texte coloré en `--success-fg` ou `color-mix`. Un `<img>` (SVG compris) ne voit pas les variables : lui donner un fond clair.
-- Lint `react-refresh/only-export-components` : un fichier de page/composant n'exporte que des composants ; utilitaires dans `utils/`.
-- Site et API sur la même origine, sans `/api` : une page a une adresse distincte des routes d'API (pages `/schematiques`, API `/schematics`).
-- Navigation : `utils/navigation.ts` (`NAV_SECTIONS`) alimente menu, onglets et accueil.
-- Composants communs : `components/common/page_header.tsx`, `form_dialog.tsx` (création dans un `<dialog>` derrière un bouton, jamais un formulaire ouvert en permanence), `markdown_table.tsx`.
-- Requêtes authentifiées : `useApiGet` ; fichier ou image réservé aux connectés → axios en `blob` (`hooks/schematics/schematics.ts`).
-- **CSP** (`backend/app/core/csp.py`) : site, Google Fonts, `data:`, `blob:` seulement ; pas de script ni `<style>` en ligne ajouté à la main. `CSP_MODE=report-only` pour diagnostiquer.
-- Animations : seulement sous `prefers-reduced-motion: no-preference`, sur `opacity`/`transform`, rien en continu.
-- **UX** : penser l'organisation de la page et le parcours ; ne pas entasser les éléments.
-- Un changement du frontend ou de `public/` n'est visible côté backend qu'après `npm run build`.
-- **Vérifier l'interface** : après un changement visible, lancer le sous-agent `ui-checker` (`.claude/agents/ui-checker.md`). Il prend des captures téléphone et bureau, thèmes sombre et clair, avec `scripts/dev/screenshots.mjs` (Playwright, installé une fois avec `npm install --no-save playwright` dans `frontend/`), et rend un rapport sans rien modifier.
+Les pièges et conventions de chaque côté sont dans **`backend/CLAUDE.md`** (tests, CodeQL, migrations, capacités et journal, fichiers envoyés, Discord, données personnelles) et **`frontend/CLAUDE.md`** (CSS global, thèmes, lint, navigation, composants communs, CSP, animations, UX, vérification de l'interface). Claude les charge en travaillant dans ces dossiers ; à lire avant une tâche qui touche les deux.
 
 ## Domaine
 
