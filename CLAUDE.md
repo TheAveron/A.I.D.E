@@ -101,6 +101,7 @@ Règles globales sur des **balises** :
 - Animations : seulement sous `prefers-reduced-motion: no-preference`, sur `opacity`/`transform`, rien en continu.
 - **UX** : penser l'organisation de la page et le parcours ; ne pas entasser les éléments.
 - Un changement du frontend ou de `public/` n'est visible côté backend qu'après `npm run build`.
+- **Vérifier l'interface** : après un changement visible, lancer le sous-agent `ui-checker` (`.claude/agents/ui-checker.md`). Il prend des captures téléphone et bureau, thèmes sombre et clair, avec `scripts/dev/screenshots.mjs` (Playwright, installé une fois avec `npm install --no-save playwright` dans `frontend/`), et rend un rapport sans rien modifier.
 
 ## Domaine
 
