@@ -1,8 +1,35 @@
 {
     "permissions": {
+        "allow": [
+            "Bash(.venv/bin/python -m pytest *)",
+            "Bash(python -m pytest *)",
+            "Bash(.venv/bin/black *)",
+            "Bash(.venv/bin/isort *)",
+            "Bash(black *)",
+            "Bash(isort *)",
+            "Bash(npx tsc *)",
+            "Bash(npx eslint *)",
+            "Bash(npm run lint)",
+            "Bash(npm run build)",
+            "Bash(git status *)",
+            "Bash(git diff *)",
+            "Bash(git log *)",
+            "Bash(git show *)"
+        ],
+        "ask": [
+            "Bash(git branch -d *)",
+            "Bash(git branch -D *)",
+            "Bash(git push origin --delete *)"
+        ],
         "deny": [
-            "Edit(/backend/documents/maps/**/*.jpeg)",
-            "Edit(/backend/documents/maps/**/*.png)"
+            "Edit(/backend/documents/maps/**)",
+            "Bash(git push --force *)",
+            "Bash(git push -f *)",
+            "Bash(git push --force-with-lease *)",
+            "Bash(git push origin main)",
+            "Bash(git push origin main *)",
+            "Bash(gh pr merge *)",
+            "Bash(isort --profile *)"
         ]
     },
     "hooks": {
@@ -13,6 +40,15 @@
                     {
                         "type": "command",
                         "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/codeql_assert.py\""
+                    }
+                ]
+            },
+            {
+                "matcher": "Bash",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_bash.py\""
                     }
                 ]
             }
