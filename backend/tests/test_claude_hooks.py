@@ -215,3 +215,18 @@ def test_migration_hook_refuses_a_second_head(versions):
     r = add_migration(versions, down=lambda last: last - 1)
     assert r.returncode == 2
     assert "down_revision" in r.stderr and "Several migration heads" in r.stderr
+
+
+def test_cloud_setup_does_nothing_on_a_developer_machine(tmp_path):
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_REMOTE"}
+    env.update(CLAUDE_PROJECT_DIR=str(tmp_path), CLAUDE_ENV_FILE=str(tmp_path / "env"))
+    for step in ("env", "install"):
+        r = subprocess.run(
+            [str(HOOK.parent / "cloud_setup.sh"), step],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=30,
+        )
+        assert (r.returncode, r.stdout, r.stderr) == (0, "", "")
+    assert list(tmp_path.iterdir()) == []
