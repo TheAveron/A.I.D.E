@@ -47,29 +47,17 @@ jobs:
         run: pip install -r requirements-dev.txt
         working-directory: backend
 
-      # Same commands, in the same order, as the Claude Code hook
-      # (.claude/hooks/format_python.sh): black, then isort in its default
-      # style. Nothing is pushed: the job fails if they would change a file.
-      - name: Formatting (black + isort)
-        run: |
-          black -q .
-          isort -q .
-          git diff --exit-code --stat -- . || {
-            echo "::error::Run black then isort in backend/ and commit the result."
-            exit 1
-          }
-        working-directory: backend
-
       - name: Settings
         run: |
           printf '[postgresql]\nhost=localhost\nport=5432\ndatabase=aide\nuser=aide\npassword=aide\n' > "$AIDE_DATABASE_INI"
           echo "SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> "$GITHUB_ENV"
 
-      # One process per CPU (pytest-xdist), each with its own database
-      # (tests/conftest.py).
-      - name: Pytest
-        run: python -m pytest -q -p no:warnings -n auto
-        working-directory: backend
+      # The same script as on a developer's machine and in Claude Code:
+      # black then isort (fails if they would change a file, changes nothing),
+      # then the whole suite, one process per CPU (pytest-xdist), each with
+      # its own database (tests/conftest.py).
+      - name: Formatting and tests (scripts/dev/check.sh)
+        run: scripts/dev/check.sh --full --only backend
 
   frontend:
     runs-on: ubuntu-latest
@@ -87,11 +75,6 @@ jobs:
 
       - run: npm ci
 
-      - name: Typecheck
-        run: npx tsc --noEmit -p .
-
-      - name: Lint
-        run: npx eslint .
-
-      - name: Build
-        run: npm run build
+      # tsc, eslint and build, through the same script as locally.
+      - name: Typecheck, lint and build (scripts/dev/check.sh)
+        run: ../scripts/dev/check.sh --full --only frontend

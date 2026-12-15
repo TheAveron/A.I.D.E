@@ -51,6 +51,8 @@ Ajouter une fonctionnalité backend = modèle + migration + schéma + crud + rou
 
 ## Vérifier (seulement ce qui est touché ; la CI lance tout)
 
+**`scripts/dev/check.sh`** fait tout : il compare à `origin/main` et lance black puis isort (sans rien modifier), les tests liés aux fichiers touchés, tsc, eslint et build si le frontend change. `--quick` sans build, `--fix` pour formater, `--full` pour tout (c'est ce que lance la CI), `--only backend|frontend`. Sans PostgreSQL, les tests sont signalés comme sautés. Les commandes à la main restent possibles :
+
 Clone neuf : `cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`, un `app/config/database.ini` factice avec une section `[postgresql]` (ou `AIDE_DATABASE_INI=chemin`), et `SECRET_KEY` (≥ 32 caractères) dans l'environnement.
 
 ```bash
@@ -58,7 +60,7 @@ docker compose up -d db          # PostgreSQL de compose.yaml, port 5433 ; base 
 cd backend
 .venv/bin/python -m pytest -q -p no:warnings tests/test_trains.py      # un fichier
 .venv/bin/python -m pytest -q -p no:warnings -k "notice or watch"       # par nom
-.venv/bin/black --check . && .venv/bin/isort --check-only .
+../scripts/dev/check.sh --fix --only backend                         # black puis isort (pas `black --check` seul : faux échecs)
 cd ../frontend && npx tsc --noEmit -p . && npx eslint . && npm run build
 ```
 
