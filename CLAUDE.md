@@ -54,6 +54,8 @@ Ajouter une fonctionnalité backend = modèle + migration + schéma + crud + rou
 
 **`scripts/dev/check.sh`** fait tout : il compare à `origin/main` et lance black puis isort (sans rien modifier), les tests liés aux fichiers touchés, tsc, eslint et build si le frontend change. `--quick` sans build, `--fix` pour formater, `--full` pour tout (c'est ce que lance la CI), `--only backend|frontend`. Sans PostgreSQL, les tests sont signalés comme sautés. Le hook de fin de tâche (`.claude/hooks/check_on_stop.sh`) lance `--quick` avant que Claude ne rende la main, et le relance seulement si les fichiers ont changé depuis le dernier passage réussi ; en cas d'échec, Claude corrige (une seule relance). Les commandes à la main restent possibles :
 
+Sessions cloud : le hook `.claude/hooks/cloud_setup.sh` (SessionStart, seulement si `CLAUDE_CODE_REMOTE=true`) prépare tout au démarrage : PostgreSQL de test sur le port 5433 dans `/tmp`, `AIDE_DATABASE_INI` et `SECRET_KEY`, puis venv et `node_modules` en arrière-plan (journal `/tmp/aide-setup.log`).
+
 Clone neuf : `cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`, un `app/config/database.ini` factice avec une section `[postgresql]` (ou `AIDE_DATABASE_INI=chemin`), et `SECRET_KEY` (≥ 32 caractères) dans l'environnement.
 
 ```bash
