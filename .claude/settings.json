@@ -2,6 +2,7 @@
     "permissions": {
         "allow": [
             "Bash(scripts/dev/check.sh *)",
+            "Bash(node scripts/dev/screenshots.mjs *)",
             "Bash(.venv/bin/python -m pytest *)",
             "Bash(python -m pytest *)",
             "Bash(.venv/bin/black *)",
